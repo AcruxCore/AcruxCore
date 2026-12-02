@@ -1,0 +1,4 @@
+{"t": 1795500018.87, "line": "~/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/asyncio/events.py:88: UserWarning: [acruxcore] trace report failed \u2014 retrying: All connection attempts failed"}
+{"t": 1795500018.87, "line": "  self._context.run(self._callback, *self._args)"}
+{"t": 1795500268.37, "line": "<repo>/packages/sdk-python/src/acruxcore/traces_api.py:49: UserWarning: [acruxcore] trace buffer is full (10000 spans) \u2014 dropping the oldest spans"}
+{"t": 1795500268.37, "line": "  self._step_sink: Sink = lambda payload: client._span_queue.enqueue(dict(payload))"}

@@ -1,0 +1,399 @@
+{"t": 1795493231.4, "stored": 0}
+{"t": 1795493236.5, "stored": 101}
+{"t": 1795493241.5, "stored": 202}
+{"t": 1795493246.6, "stored": 302}
+{"t": 1795493251.7, "stored": 404}
+{"t": 1795493256.7, "stored": 506}
+{"t": 1795493261.8, "stored": 606}
+{"t": 1795493266.9, "stored": 708}
+{"t": 1795493271.9, "stored": 809}
+{"t": 1795493277.0, "stored": 911}
+{"t": 1795493282.1, "stored": 1012}
+{"t": 1795493287.2, "stored": 1113}
+{"t": 1795493292.2, "stored": 1216}
+{"t": 1795493297.3, "stored": 1316}
+{"t": 1795493302.4, "stored": 1418}
+{"t": 1795493307.4, "stored": 1520}
+{"t": 1795493312.5, "stored": 1622}
+{"t": 1795493317.6, "stored": 1723}
+{"t": 1795493322.7, "stored": 1825}
+{"t": 1795493327.7, "stored": 1926}
+{"t": 1795493332.8, "stored": 2027}
+{"t": 1795493337.9, "stored": 2129}
+{"t": 1795493343.0, "stored": 2229}
+{"t": 1795493348.0, "stored": 2332}
+{"t": 1795493353.1, "stored": 2433}
+{"t": 1795493358.2, "stored": 2535}
+{"t": 1795493363.3, "stored": 2636}
+{"t": 1795493368.3, "stored": 2737}
+{"t": 1795493373.4, "stored": 2838}
+{"t": 1795493378.5, "stored": 2941}
+{"t": 1795493383.6, "stored": 3041}
+{"t": 1795493388.6, "stored": 3144}
+{"t": 1795493393.7, "stored": 3244}
+{"t": 1795493398.8, "stored": 3347}
+{"t": 1795493403.9, "stored": 3449}
+{"t": 1795493409.0, "stored": 3549}
+{"t": 1795493414.0, "stored": 3651}
+{"t": 1795493419.1, "stored": 3753}
+{"t": 1795493424.2, "stored": 3855}
+{"t": 1795493429.3, "stored": 3956}
+{"t": 1795493434.4, "stored": 4057}
+{"t": 1795493439.5, "stored": 4160}
+{"t": 1795493444.5, "stored": 4262}
+{"t": 1795493449.6, "stored": 4363}
+{"t": 1795493454.7, "stored": 4465}
+{"t": 1795493459.8, "stored": 4566}
+{"t": 1795493464.9, "stored": 4668}
+{"t": 1795493470.0, "stored": 4771}
+{"t": 1795493475.0, "stored": 4871}
+{"t": 1795493480.1, "stored": 4974}
+{"t": 1795493485.2, "stored": 5076}
+{"t": 1795493490.3, "stored": 5175}
+{"t": 1795493495.4, "stored": 5279}
+{"t": 1795493500.5, "stored": 5379}
+{"t": 1795493505.6, "stored": 5482}
+{"t": 1795493510.6, "stored": 5584}
+{"t": 1795493515.7, "stored": 5686}
+{"t": 1795493520.8, "stored": 5787}
+{"t": 1795493525.9, "stored": 5889}
+{"t": 1795493531.0, "stored": 5990}
+{"t": 1795493536.1, "stored": null}
+{"t": 1795493541.1, "stored": null}
+{"t": 1795493546.1, "stored": null}
+{"t": 1795493551.1, "stored": null}
+{"t": 1795493556.2, "stored": null}
+{"t": 1795493561.2, "stored": null}
+{"t": 1795493566.2, "stored": null}
+{"t": 1795493571.2, "stored": null}
+{"t": 1795493576.2, "stored": null}
+{"t": 1795493581.2, "stored": null}
+{"t": 1795493586.3, "stored": null}
+{"t": 1795493591.3, "stored": null}
+{"t": 1795493596.3, "stored": null}
+{"t": 1795493601.3, "stored": null}
+{"t": 1795493606.3, "stored": null}
+{"t": 1795493611.3, "stored": null}
+{"t": 1795493616.3, "stored": null}
+{"t": 1795493621.4, "stored": null}
+{"t": 1795493626.4, "stored": null}
+{"t": 1795493631.4, "stored": null}
+{"t": 1795493636.4, "stored": null}
+{"t": 1795493641.4, "stored": null}
+{"t": 1795493646.4, "stored": null}
+{"t": 1795493651.4, "stored": null}
+{"t": 1795493656.5, "stored": null}
+{"t": 1795493661.5, "stored": null}
+{"t": 1795493666.5, "stored": null}
+{"t": 1795493671.5, "stored": null}
+{"t": 1795493676.5, "stored": null}
+{"t": 1795493681.5, "stored": null}
+{"t": 1795493686.6, "stored": null}
+{"t": 1795493691.6, "stored": null}
+{"t": 1795493696.6, "stored": null}
+{"t": 1795493701.6, "stored": null}
+{"t": 1795493706.6, "stored": null}
+{"t": 1795493711.6, "stored": null}
+{"t": 1795493716.6, "stored": null}
+{"t": 1795493721.7, "stored": null}
+{"t": 1795493726.7, "stored": null}
+{"t": 1795493731.7, "stored": null}
+{"t": 1795493736.7, "stored": null}
+{"t": 1795493741.7, "stored": null}
+{"t": 1795493746.7, "stored": null}
+{"t": 1795493751.7, "stored": null}
+{"t": 1795493756.8, "stored": null}
+{"t": 1795493761.8, "stored": null}
+{"t": 1795493766.8, "stored": null}
+{"t": 1795493771.8, "stored": null}
+{"t": 1795493776.8, "stored": null}
+{"t": 1795493781.8, "stored": null}
+{"t": 1795493786.9, "stored": null}
+{"t": 1795493791.9, "stored": null}
+{"t": 1795493796.9, "stored": null}
+{"t": 1795493801.9, "stored": null}
+{"t": 1795493806.9, "stored": null}
+{"t": 1795493811.9, "stored": null}
+{"t": 1795493816.9, "stored": null}
+{"t": 1795493822.0, "stored": null}
+{"t": 1795493827.0, "stored": null}
+{"t": 1795493832.0, "stored": 5998}
+{"t": 1795493837.1, "stored": 5998}
+{"t": 1795493842.2, "stored": 5998}
+{"t": 1795493847.3, "stored": 5999}
+{"t": 1795493852.4, "stored": 5999}
+{"t": 1795493857.4, "stored": 6000}
+{"t": 1795493862.5, "stored": 6000}
+{"t": 1795493867.6, "stored": 6001}
+{"t": 1795493872.7, "stored": 6001}
+{"t": 1795493877.8, "stored": 6002}
+{"t": 1795493882.9, "stored": 6002}
+{"t": 1795493888.0, "stored": 6003}
+{"t": 1795493893.1, "stored": 6003}
+{"t": 1795493898.1, "stored": 6004}
+{"t": 1795493903.2, "stored": 6004}
+{"t": 1795493908.3, "stored": 6005}
+{"t": 1795493913.4, "stored": 6005}
+{"t": 1795493918.5, "stored": 6006}
+{"t": 1795493923.6, "stored": 6006}
+{"t": 1795493928.7, "stored": 6007}
+{"t": 1795493933.8, "stored": 6008}
+{"t": 1795493938.9, "stored": 6008}
+{"t": 1795493943.9, "stored": 6009}
+{"t": 1795493949.0, "stored": 6009}
+{"t": 1795493954.1, "stored": 6010}
+{"t": 1795493959.2, "stored": 6010}
+{"t": 1795493964.3, "stored": 6011}
+{"t": 1795493969.4, "stored": 6011}
+{"t": 1795493974.5, "stored": 6012}
+{"t": 1795493979.6, "stored": 6012}
+{"t": 1795493984.7, "stored": 6013}
+{"t": 1795493989.7, "stored": 6013}
+{"t": 1795493994.8, "stored": 6014}
+{"t": 1795493999.9, "stored": 6014}
+{"t": 1795494005.0, "stored": 6015}
+{"t": 1795494010.1, "stored": 6015}
+{"t": 1795494015.2, "stored": 6016}
+{"t": 1795494020.3, "stored": 6016}
+{"t": 1795494025.4, "stored": 6017}
+{"t": 1795494030.5, "stored": 6017}
+{"t": 1795494035.5, "stored": 6018}
+{"t": 1795494040.6, "stored": 6018}
+{"t": 1795494045.7, "stored": 6019}
+{"t": 1795494050.8, "stored": 6019}
+{"t": 1795494055.9, "stored": 6020}
+{"t": 1795494061.0, "stored": 6020}
+{"t": 1795494066.1, "stored": 6021}
+{"t": 1795494071.2, "stored": 6021}
+{"t": 1795494076.3, "stored": 6022}
+{"t": 1795494081.3, "stored": 6022}
+{"t": 1795494086.4, "stored": 6023}
+{"t": 1795494091.5, "stored": 6023}
+{"t": 1795494096.6, "stored": 6024}
+{"t": 1795494101.7, "stored": 6024}
+{"t": 1795494106.8, "stored": 6025}
+{"t": 1795494111.9, "stored": 6025}
+{"t": 1795494117.0, "stored": 6026}
+{"t": 1795494122.1, "stored": 6026}
+{"t": 1795494127.1, "stored": 6027}
+{"t": 1795494132.2, "stored": 6027, "backlog_stored": 6027}
+{"t": 1795494137.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494142.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494147.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494152.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494157.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494162.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494167.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494173.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494178.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494183.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494188.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494193.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494198.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494203.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494208.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494213.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494218.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494223.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494229.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494234.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494239.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494244.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494249.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494254.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494259.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494264.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494269.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494274.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494279.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494285.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494290.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494295.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494300.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494305.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494310.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494315.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494320.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494325.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494330.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494335.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494341.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494346.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494351.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494356.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494361.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494366.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494371.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494376.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494381.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494386.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494391.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494397.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494402.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494407.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494412.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494417.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494422.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494427.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494432.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494437.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494442.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494447.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494453.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494458.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494463.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494468.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494473.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494478.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494483.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494488.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494493.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494498.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494503.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494509.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494514.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494519.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494524.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494529.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494534.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494539.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494544.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494549.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494554.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494559.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494565.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494570.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494575.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494580.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494585.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494590.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494595.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494600.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494605.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494610.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494615.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494621.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494626.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494631.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494636.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494641.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494646.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494651.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494656.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494661.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494666.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494671.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494677.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494682.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494687.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494692.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494697.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494702.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494707.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494712.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494717.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494722.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494727.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494733.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494738.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494743.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494748.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494753.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494758.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494763.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494768.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494773.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494778.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494783.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494789.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494794.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494799.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494804.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494809.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494814.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494819.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494824.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494829.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494834.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494839.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494845.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494850.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494855.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494860.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494865.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494870.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494875.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494880.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494885.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494890.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494895.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494901.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494906.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494911.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494916.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494921.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494926.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494931.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494936.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494941.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494946.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494951.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494957.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494962.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494967.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494972.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494977.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494982.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494987.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494992.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795494997.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495002.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495007.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495013.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495018.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495023.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495028.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495033.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495038.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495043.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495048.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495053.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495058.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495063.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495069.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495074.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495079.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495084.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495089.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495094.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495099.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495104.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495109.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495114.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495119.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495125.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495130.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495135.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495140.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495145.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495150.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495155.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495160.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495165.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495170.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495176.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495181.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495186.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495191.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495196.3, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495201.4, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495206.5, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495211.6, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495216.7, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495221.8, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495226.9, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495232.0, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495237.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495242.1, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495247.2, "stored": 6080, "backlog_stored": 6080}
+{"t": 1795495252.3, "stored": 6080, "backlog_stored": 6080}

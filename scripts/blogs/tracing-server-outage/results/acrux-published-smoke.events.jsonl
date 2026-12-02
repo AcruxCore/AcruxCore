@@ -1,0 +1,17 @@
+{"kind": "stack_up", "t": 1796196889.22, "seconds": 153.9, "ready": true, "image_tag": "2026.11.14"}
+{"kind": "app_env", "t": 1796196920.88, "non_default_settings": {}, "packages": ["acruxcore==0.24.0", "anyio==4.16.0", "certifi==2026.11.20", "h11==0.16.0", "httpcore==1.0.9", "httpx==0.28.1", "idna==3.20", "typing-extensions==4.16.0"]}
+{"kind": "app_ready", "t": 1796196921.03, "at": 1796196921.0285864, "rss_mib": 34.6}
+{"kind": "phase", "t": 1796196921.03, "name": "baseline", "at": 1796196921.0285864}
+{"kind": "proxy", "t": 1796196981.03, "mode": "down"}
+{"kind": "phase", "t": 1796196981.03, "name": "down"}
+{"kind": "stack_stopped", "t": 1796196991.97, "seconds": 10.9}
+{"kind": "stack_started", "t": 1796197052.68, "seconds": 11.6, "ready": true}
+{"kind": "proxy", "t": 1796197052.68, "mode": "slow"}
+{"kind": "phase", "t": 1796197052.68, "name": "slow"}
+{"kind": "proxy", "t": 1796197101.03, "mode": "pass"}
+{"kind": "phase", "t": 1796197101.03, "name": "recovery", "first_seq": 3600}
+{"kind": "phase", "t": 1796197161.03, "name": "end_of_load"}
+{"kind": "app_done", "t": 1796197161.11, "done": true, "sent": 4800, "sent_end": 1796197160.9792123, "unfinished": 0, "shutdown_s": 0.01, "rss_mib": 45.6}
+{"kind": "app_exit", "t": 1796197161.11, "code": 0}
+{"kind": "drained", "t": 1796197191.6, "seconds": 30.5, "stored": 4800, "stable_for": 30.4}
+{"kind": "stored", "t": 1796197191.67, "roots": 4800}

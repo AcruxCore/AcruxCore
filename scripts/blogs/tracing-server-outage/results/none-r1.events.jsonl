@@ -1,0 +1,6 @@
+{"kind": "app_env", "t": 1795489802.88, "non_default_settings": {}, "packages": ["anyio==4.16.0", "certifi==2026.11.20", "h11==0.16.0", "httpcore==1.0.9", "httpx==0.28.1", "idna==3.20", "typing-extensions==4.16.0"]}
+{"kind": "app_ready", "t": 1795489802.99, "at": 1795489802.9885945, "rss_mib": 31.6}
+{"kind": "phase", "t": 1795489802.99, "name": "baseline", "at": 1795489802.9885945}
+{"kind": "phase", "t": 1795490402.99, "name": "end_of_load"}
+{"kind": "app_done", "t": 1795490403.06, "done": true, "sent": 12000, "sent_end": 1795490402.93964, "unfinished": 0, "shutdown_s": 0.0, "rss_mib": 40.7}
+{"kind": "app_exit", "t": 1795490403.06, "code": 0}

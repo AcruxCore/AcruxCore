@@ -1,0 +1,17 @@
+{"kind": "stack_up", "t": 1795508037.7, "seconds": 16.0, "ready": true, "image_tag": null}
+{"kind": "app_env", "t": 1795508069.22, "non_default_settings": {"PHOENIX_BATCH": "1"}, "packages": ["anyio==4.16.0", "arize-phoenix-otel==0.17.3", "certifi==2026.11.20", "charset-normalizer==3.5.3", "googleapis-common-protos==1.76.0", "grpcio==1.85.3", "h11==0.16.0", "httpcore==1.0.9", "httpx==0.28.1", "idna==3.20", "openinference-instrumentation==0.1.83", "openinference-semantic-conventions==0.1.47", "opentelemetry-api==1.45.2", "opentelemetry-exporter-http-transport==0.66b2", "opentelemetry-exporter-otlp==1.45.2", "opentelemetry-exporter-otlp-common==0.66b2", "opentelemetry-exporter-otlp-proto-common==1.45.2", "opentelemetry-exporter-otlp-proto-grpc==1.45.2", "opentelemetry-exporter-otlp-proto-http==1.45.2", "opentelemetry-proto==1.45.2", "opentelemetry-sdk==1.45.2", "opentelemetry-semantic-conventions==0.66b2", "protobuf==7.36.2", "requests==2.34.2", "typing-extensions==4.16.0", "urllib3==2.8.0", "wrapt==2.5.2"]}
+{"kind": "app_ready", "t": 1795508069.37, "at": 1795508069.364553, "rss_mib": 57.0}
+{"kind": "phase", "t": 1795508069.37, "name": "baseline", "at": 1795508069.364553}
+{"kind": "proxy", "t": 1795508369.37, "mode": "down"}
+{"kind": "phase", "t": 1795508369.37, "name": "down"}
+{"kind": "stack_stopped", "t": 1795508372.0, "seconds": 2.6}
+{"kind": "stack_started", "t": 1795508677.71, "seconds": 8.3, "ready": true}
+{"kind": "proxy", "t": 1795508677.71, "mode": "slow"}
+{"kind": "phase", "t": 1795508677.71, "name": "slow"}
+{"kind": "proxy", "t": 1795508969.37, "mode": "pass"}
+{"kind": "phase", "t": 1795508969.37, "name": "recovery", "first_seq": 18000}
+{"kind": "phase", "t": 1795509269.36, "name": "end_of_load"}
+{"kind": "app_done", "t": 1795509269.46, "done": true, "sent": 24000, "sent_end": 1795509269.314682, "unfinished": 0, "shutdown_s": 0.01, "rss_mib": 66.6}
+{"kind": "app_exit", "t": 1795509269.46, "code": 0}
+{"kind": "drained", "t": 1795509398.64, "seconds": 129.2, "stored": 18096, "stable_for": 123.9}
+{"kind": "stored", "t": 1795509398.8, "roots": 18096}

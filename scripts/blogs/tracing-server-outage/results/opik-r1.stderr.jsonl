@@ -1,0 +1,11 @@
+{"t": 1795496949.9, "line": "OPIK: The `url` parameter is deprecated. Please use `url_override` instead."}
+{"t": 1795496949.94, "line": "OPIK: Configuration saved to file: ~/.opik.config"}
+{"t": 1795496949.94, "line": "OPIK: Configuration completed successfully. Traces will be logged to 'Opik Demo Agent Observability' project. To change the destination project, see: https://www.comet.com/docs/opik/tracing/advanced/log_traces#logging-to-a-specific-project"}
+{"t": 1795496949.96, "line": "OPIK: Started logging traces to the \"outage\" project at http://127.0.0.1:47200/api/v1/session/redirect/projects/?trace_id=01a20bf5-38bb-7b88-a6e6-8f5e1b8ece07&path=aHR0cDovLzEyNy4wLjAuMTo0NzIwMC9hcGkv."}
+{"t": 1795497262.18, "line": "OPIK: Failed to process message: 'CreateTraceBatchMessage' due to connection error. Will be retried later when connection is restored."}
+{"t": 1795497262.19, "line": "OPIK: Failed to process message: 'CreateSpansBatchMessage' due to connection error. Will be retried later when connection is restored."}
+{"t": 1795497264.27, "line": "OPIK: Failed to process message: 'CreateSpansBatchMessage' due to connection error. Will be retried later when connection is restored."}
+{"t": 1795497264.28, "line": "OPIK: Failed to process message: 'CreateTraceBatchMessage' due to connection error. Will be retried later when connection is restored."}
+{"t": 1795497769.19, "line": "OPIK: Replayed 508 message(s) that were not sent due to server connection issues"}
+{"t": 1795497830.71, "line": "OPIK: Replayed 556 message(s) that were not sent due to server connection issues"}
+{"t": 1795497862.26, "line": "OPIK: Replayed 574 message(s) that were not sent due to server connection issues"}

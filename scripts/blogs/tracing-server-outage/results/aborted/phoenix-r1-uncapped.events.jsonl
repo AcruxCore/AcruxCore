@@ -1,0 +1,13 @@
+{"kind": "stack_up", "t": 1795493199.68, "seconds": 15.9, "ready": true, "image_tag": null}
+{"kind": "app_env", "t": 1795493231.2, "non_default_settings": {}, "packages": ["anyio==4.16.0", "arize-phoenix-otel==0.17.3", "certifi==2026.11.20", "charset-normalizer==3.5.3", "googleapis-common-protos==1.76.0", "grpcio==1.85.3", "h11==0.16.0", "httpcore==1.0.9", "httpx==0.28.1", "idna==3.20", "openinference-instrumentation==0.1.83", "openinference-semantic-conventions==0.1.47", "opentelemetry-api==1.45.2", "opentelemetry-exporter-http-transport==0.66b2", "opentelemetry-exporter-otlp==1.45.2", "opentelemetry-exporter-otlp-common==0.66b2", "opentelemetry-exporter-otlp-proto-common==1.45.2", "opentelemetry-exporter-otlp-proto-grpc==1.45.2", "opentelemetry-exporter-otlp-proto-http==1.45.2", "opentelemetry-proto==1.45.2", "opentelemetry-sdk==1.45.2", "opentelemetry-semantic-conventions==0.66b2", "protobuf==7.36.2", "requests==2.34.2", "typing-extensions==4.16.0", "urllib3==2.8.0", "wrapt==2.5.2"]}
+{"kind": "app_ready", "t": 1795493231.39, "at": 1795493231.388943, "rss_mib": 56.9}
+{"kind": "phase", "t": 1795493231.39, "name": "baseline", "at": 1795493231.388943}
+{"kind": "proxy", "t": 1795493531.39, "mode": "down"}
+{"kind": "phase", "t": 1795493531.39, "name": "down"}
+{"kind": "stack_stopped", "t": 1795493533.82, "seconds": 2.4}
+{"kind": "stack_started", "t": 1795493838.74, "seconds": 7.3, "ready": true}
+{"kind": "proxy", "t": 1795493838.74, "mode": "slow"}
+{"kind": "phase", "t": 1795493838.74, "name": "slow"}
+{"kind": "proxy", "t": 1795494131.39, "mode": "pass"}
+{"kind": "phase", "t": 1795494131.39, "name": "recovery", "first_seq": 18000}
+{"kind": "phase", "t": 1795494431.39, "name": "end_of_load"}

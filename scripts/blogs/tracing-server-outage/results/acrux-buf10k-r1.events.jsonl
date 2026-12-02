@@ -1,0 +1,17 @@
+{"kind": "stack_up", "t": 1795499686.62, "seconds": 12.3, "ready": true, "image_tag": "fix-6cb8969"}
+{"kind": "app_env", "t": 1795499718.27, "non_default_settings": {}, "packages": ["-e", "file://<repo>/packages/sdk-python", "anyio==4.16.0", "certifi==2026.11.20", "h11==0.16.0", "httpcore==1.0.9", "httpx==0.28.1", "idna==3.20", "typing-extensions==4.16.0"]}
+{"kind": "app_ready", "t": 1795499718.36, "at": 1795499718.3628695, "rss_mib": 33.8}
+{"kind": "phase", "t": 1795499718.36, "name": "baseline", "at": 1795499718.3628695}
+{"kind": "proxy", "t": 1795500018.36, "mode": "down"}
+{"kind": "phase", "t": 1795500018.36, "name": "down"}
+{"kind": "stack_stopped", "t": 1795500029.11, "seconds": 10.7}
+{"kind": "stack_started", "t": 1795500329.97, "seconds": 11.6, "ready": true}
+{"kind": "proxy", "t": 1795500329.97, "mode": "slow"}
+{"kind": "phase", "t": 1795500329.97, "name": "slow"}
+{"kind": "proxy", "t": 1795500618.36, "mode": "pass"}
+{"kind": "phase", "t": 1795500618.36, "name": "recovery", "first_seq": 18000}
+{"kind": "phase", "t": 1795500918.36, "name": "end_of_load"}
+{"kind": "app_done", "t": 1795500918.44, "done": true, "sent": 24000, "sent_end": 1795500918.31338, "unfinished": 0, "shutdown_s": 0.01, "rss_mib": 45.1}
+{"kind": "app_exit", "t": 1795500918.44, "code": 0}
+{"kind": "drained", "t": 1795501042.21, "seconds": 123.8, "stored": 22200, "stable_for": 123.6}
+{"kind": "stored", "t": 1795501042.36, "roots": 22200}

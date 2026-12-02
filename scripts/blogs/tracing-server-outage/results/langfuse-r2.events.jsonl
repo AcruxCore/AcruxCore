@@ -1,0 +1,17 @@
+{"kind": "stack_up", "t": 1795501081.26, "seconds": 27.6, "ready": true, "image_tag": null}
+{"kind": "app_env", "t": 1795501112.78, "non_default_settings": {}, "packages": ["annotated-types==0.8.0", "anyio==4.16.0", "backoff==2.2.1", "certifi==2026.11.20", "charset-normalizer==3.5.3", "googleapis-common-protos==1.76.0", "h11==0.16.0", "httpcore==1.0.9", "httpx==0.28.1", "idna==3.20", "langfuse==5.2.0", "opentelemetry-api==1.45.2", "opentelemetry-exporter-http-transport==0.66b2", "opentelemetry-exporter-otlp-common==0.66b2", "opentelemetry-exporter-otlp-proto-common==1.45.2", "opentelemetry-exporter-otlp-proto-http==1.45.2", "opentelemetry-proto==1.45.2", "opentelemetry-sdk==1.45.2", "opentelemetry-semantic-conventions==0.66b2", "packaging==26.4", "protobuf==7.36.2", "pydantic==2.14.4", "pydantic-core==2.50.5", "requests==2.34.2", "typing-extensions==4.16.0", "typing-inspection==0.4.5", "urllib3==2.8.0", "wrapt==2.5.2"]}
+{"kind": "app_ready", "t": 1795501112.98, "at": 1795501112.9760811, "rss_mib": 56.1}
+{"kind": "phase", "t": 1795501112.98, "name": "baseline", "at": 1795501112.9760811}
+{"kind": "proxy", "t": 1795501412.98, "mode": "down"}
+{"kind": "phase", "t": 1795501412.98, "name": "down"}
+{"kind": "stack_stopped", "t": 1795501426.48, "seconds": 13.5}
+{"kind": "stack_started", "t": 1795501728.81, "seconds": 15.8, "ready": true}
+{"kind": "proxy", "t": 1795501728.82, "mode": "slow"}
+{"kind": "phase", "t": 1795501728.82, "name": "slow"}
+{"kind": "proxy", "t": 1795502012.98, "mode": "pass"}
+{"kind": "phase", "t": 1795502012.98, "name": "recovery", "first_seq": 18000}
+{"kind": "phase", "t": 1795502312.98, "name": "end_of_load"}
+{"kind": "app_done", "t": 1795502313.09, "done": true, "sent": 24000, "sent_end": 1795502312.927086, "unfinished": 0, "shutdown_s": 0.02, "rss_mib": 68.4}
+{"kind": "app_exit", "t": 1795502313.09, "code": 0}
+{"kind": "drained", "t": 1795502440.88, "seconds": 127.8, "stored": 17799, "stable_for": 122.6}
+{"kind": "stored", "t": 1795502440.99, "roots": 17799}

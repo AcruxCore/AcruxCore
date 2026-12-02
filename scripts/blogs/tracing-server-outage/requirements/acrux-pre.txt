@@ -1,0 +1,2 @@
+-r base.txt
+acruxcore==0.23.0

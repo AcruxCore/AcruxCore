@@ -1,0 +1,2 @@
+-r base.txt
+arize-phoenix-otel==0.17.3
