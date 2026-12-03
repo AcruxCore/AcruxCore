@@ -35,7 +35,10 @@ const config: Config = {
   // the LAST `/node_modules/` segment too — `jose` and `@noble` must be named
   // explicitly or they are skipped and re-introduce the same syntax error.
   transformIgnorePatterns: [
-    '/node_modules/(?!(better-auth|better-call|@better-auth|@better-fetch|nanostores|defu|jose|@noble|rou3|kysely)/)',
+    // linkedom (the DOM the API's website extractor parses pages into) ships CJS but pins
+    // ESM-only copies of its HTML parser and CSS selector packages under its own
+    // node_modules, and unpdf is ESM-only: the same list as apps/api/jest.config.ts.
+    '/node_modules/(?!(better-auth|better-call|@better-auth|@better-fetch|nanostores|defu|jose|@noble|rou3|kysely|unpdf|linkedom|htmlparser2|css-select|css-what|dom-serializer|domhandler|domutils|entities|nth-check|boolbase|html-escaper|uhyphen|cssomnom|domelementtype)/)',
   ],
   maxWorkers: 1,
 };

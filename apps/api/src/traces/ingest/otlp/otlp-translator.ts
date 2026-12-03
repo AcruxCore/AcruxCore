@@ -7,6 +7,7 @@ const OPENINFERENCE_KIND_MAP: Record<string, SpanKind> = {
   LLM: 'llm',
   TOOL: 'tool',
   RETRIEVER: 'retrieval',
+  RERANKER: 'rerank',
   EMBEDDING: 'embedding',
   AGENT: 'agent',
   CHAIN: 'chain',

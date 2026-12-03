@@ -46,7 +46,7 @@ export interface PrerenderRoute {
    *
    * `scripts/prerender.mjs` takes the **newest** change date across them as the
    * page's sitemap `<lastmod>`. A list rather than a single file because most
-   * pages here render copy that does not live in their own component: all seven
+   * pages here render copy that does not live in their own component: all eight
    * pillar pages are `features.tsx` poured into `FeaturePage.tsx`, the landing
    * page's pillar grid comes from `features.tsx` too, and `/compare` renders
    * `comparisons.tsx`. Naming only the component meant editing the copy moved
@@ -101,7 +101,7 @@ export const ROUTES: PrerenderRoute[] = [
     out: 'index.html',
     title: LANDING_TITLE,
     description:
-      'AcruxCore is an open-source, Apache-2.0, self-hostable LLMOps platform: version prompts, route calls through an OpenAI-compatible gateway, trace and evaluate.',
+      'AcruxCore is an open-source, self-hostable LLMOps platform: version prompts, route calls via an OpenAI-compatible gateway, run AI agents, trace and evaluate.',
     component: LandingPage,
     sourceFiles: ['src/marketing/LandingPage.tsx', 'src/marketing/features.tsx'],
     priority: 1.0,

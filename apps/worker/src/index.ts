@@ -36,6 +36,13 @@ import { checkDistFreshness, formatStaleBuildWarning } from '@acruxcore/api/shar
 import { ONLINE_EVAL_QUEUE, type OnlineEvalJobData } from '@acruxcore/api/evaluations/online/queue';
 import { processOnlineEval } from '@acruxcore/api/evaluations/online/processor';
 import {
+  KB_INGEST_QUEUE,
+  kbIngestWorkerProcessor,
+  markDocumentFailed,
+  type KbIngestJobData,
+} from '@acruxcore/api/knowledge/ingest';
+import { KB_CRAWL_QUEUE, kbCrawlWorkerProcessor, registerCrawlSchedule, type KbCrawlJobData } from '@acruxcore/api/knowledge/website';
+import {
   EMAIL_QUEUE,
   assertEmailConfig,
   assertUnsubscribeSecret,
@@ -60,7 +67,7 @@ import {
   type RetentionJobData,
 } from '@acruxcore/api/traces/retention';
 
-/** The nine live BullMQ Workers booted by {@link startWorkers}. */
+/** The eleven live BullMQ Workers booted by {@link startWorkers}. */
 export interface EvalWorkers {
   /** Consumes `EVAL_CELLS_QUEUE`, running one gateway call per grid x example cell. */
   cellWorker: Worker<CellJobData>;
@@ -80,6 +87,10 @@ export interface EvalWorkers {
   retentionWorker: Worker<RetentionJobData>;
   /** Consumes `STALE_RUNS_QUEUE`: the periodic sweep that fails runs whose jobs were lost. */
   staleRunsWorker: Worker<StaleRunsJobData>;
+  /** Consumes `KB_INGEST_QUEUE` (phase 6): chunks and embeds one uploaded document per job. */
+  kbIngestWorker: Worker<KbIngestJobData>;
+  /** Consumes `KB_CRAWL_QUEUE` (phase 6): crawls one base's sitemap per job, and runs the due check. */
+  kbCrawlWorker: Worker<KbCrawlJobData | Record<string, never>>;
 }
 
 const runsRepo = new RunsRepository();
@@ -98,7 +109,8 @@ const runsRepo = new RunsRepository();
  * `cellWorker` bounds concurrency via `EVAL_WORKER_CONCURRENCY` (default 4):
  * concurrency here means simultaneously in-flight gateway calls, so it must
  * stay low enough not to blow through provider rate limits. Every team shares
- * the queue, so `cellWorker`, `judgeWorker` and `onlineEvalWorker` run their
+ * the queue, so `cellWorker`, `judgeWorker` and `onlineEvalWorker` (and the
+ * knowledge-base `kbIngestWorker` and `kbCrawlWorker`) run their
  * processor through `withTeamSlot`: one team runs at most
  * `perTeamInFlightCap(concurrency)` jobs at once in this process (half the concurrency,
  * or `EVAL_PER_TEAM_MAX_IN_FLIGHT`), and a job over its team's cap is re-delayed
@@ -425,6 +437,50 @@ export async function startWorkers(): Promise<EvalWorkers> {
   });
   await waitForWorkerReady(staleRunsWorker);
 
+  // Knowledge-base ingestion: one embeddings call per 64 chunks, so concurrency is
+  // "documents embedding at once". Per-team slots (kbIngestWorkerProcessor) keep one
+  // team's backlog to half of it. The last attempt's error is written onto the
+  // document, which is what the dashboard shows; earlier attempts leave it retrying.
+  const kbIngestConcurrency = Number(process.env.KB_INGEST_WORKER_CONCURRENCY ?? 2);
+  const kbIngestWorker = new Worker<KbIngestJobData>(KB_INGEST_QUEUE, kbIngestWorkerProcessor(kbIngestConcurrency), {
+    connection,
+    prefix,
+    concurrency: kbIngestConcurrency,
+  });
+  kbIngestWorker.on('error', (err) => {
+    console.error(`[${kbIngestWorker.name}] worker error`, err);
+    Sentry.captureException(err);
+  });
+  kbIngestWorker.on('failed', async (job: Job<KbIngestJobData> | undefined, error: Error) => {
+    if (!job || !isTerminalCellFailure(job.attemptsMade, job.opts.attempts ?? 1, error)) return;
+    try {
+      await markDocumentFailed(job.data.teamId, job.data.documentId, error.message);
+    } catch (err) {
+      console.error('[kbIngestWorker] failed to mark document failed', err);
+    }
+  });
+  await waitForWorkerReady(kbIngestWorker);
+
+  // Website crawls: each job reads one sitemap and fetches its pages two at a time, so
+  // concurrency is "sites crawled at once". Default 2 with per-team slots
+  // (kbCrawlWorkerProcessor, a cap of 1 per team): one team's slow site never holds every
+  // slot, so other teams' crawls and the due check still run. A crawl stores its own
+  // errors on the sitemap.
+  const kbCrawlConcurrency = Number(process.env.KB_CRAWL_WORKER_CONCURRENCY ?? 2);
+  const kbCrawlWorker = new Worker<KbCrawlJobData | Record<string, never>>(KB_CRAWL_QUEUE, kbCrawlWorkerProcessor(kbCrawlConcurrency), {
+    connection,
+    prefix,
+    concurrency: kbCrawlConcurrency,
+  });
+  kbCrawlWorker.on('error', (err) => {
+    console.error(`[${kbCrawlWorker.name}] worker error`, err);
+    Sentry.captureException(err);
+  });
+  kbCrawlWorker.on('failed', (_job, error: Error) => {
+    Sentry.captureException(error);
+  });
+  await waitForWorkerReady(kbCrawlWorker);
+
   return {
     cellWorker,
     runWorker,
@@ -435,6 +491,8 @@ export async function startWorkers(): Promise<EvalWorkers> {
     digestWorker,
     retentionWorker,
     staleRunsWorker,
+    kbIngestWorker,
+    kbCrawlWorker,
   };
 }
 
@@ -492,12 +550,18 @@ export async function registerSchedules(): Promise<void> {
       .catch((err) => {
         console.error('[worker] failed to register the gateway cache sweep schedule', err);
       }),
+    registerCrawlSchedule()
+      .then(() => console.log('[worker] website refresh check scheduled (every 15 minutes, UTC)'))
+      .catch((err) => {
+        console.error('[worker] failed to register the website refresh schedule', err);
+        Sentry.captureException(err);
+      }),
     registerStaleRunSchedule(staleRunConfig)
       .then((registered) => {
         console.log(
           registered
             ? `[worker] stale run sweep scheduled (${staleRunConfig.cron} UTC, ${staleRunConfig.staleMinutes} min without progress)`
-            : '[worker] stale run sweep disabled (EVAL_STALE_RUN_REAPER_ENABLED)',
+            : '[worker] eval stale run sweep disabled (EVAL_STALE_RUN_REAPER_ENABLED); abandoned agent run sweep scheduled',
         );
       })
       .catch((err) => {
@@ -619,6 +683,8 @@ if (require.main === module) {
           workers.digestWorker,
           workers.retentionWorker,
           workers.staleRunsWorker,
+          workers.kbIngestWorker,
+          workers.kbCrawlWorker,
         ].map((w) => w.close()),
       );
       process.exit(0);

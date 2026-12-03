@@ -291,7 +291,8 @@ function renderLlmsTxt(
     '',
     '> AcruxCore is an open-source platform for teams building on LLMs: version your' +
       ' prompts, route every model call through one OpenAI-compatible gateway, trace' +
-      ' what happened, catalog the tools your models can call, evaluate the result, and' +
+      ' what happened, catalog the tools your models can call, run agents that answer' +
+      ' from your documents, spreadsheets and website, evaluate the result, and' +
       ' read an audit trail of every change a person made. Apache 2.0, self-hostable,' +
       ' with published SDKs for Python and TypeScript.',
     '',

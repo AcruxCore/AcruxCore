@@ -21,7 +21,7 @@ const KEY_NOUN: Partial<Record<AnalyticsGroupBy, string>> = {
 };
 
 /** Step kinds offered by the "By step" kind filter, in the order a trace usually runs. */
-const STEP_KINDS: SpanKind[] = ['agent', 'chain', 'llm', 'tool', 'retrieval', 'embedding', 'other'];
+const STEP_KINDS: SpanKind[] = ['agent', 'chain', 'llm', 'tool', 'retrieval', 'embedding', 'rerank', 'decision', 'other'];
 
 /** One totals tile (requests, error rate, tokens, cost, latency percentiles). */
 function Stat({ label, value }: { label: string; value: string }) {

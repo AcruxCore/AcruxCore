@@ -470,7 +470,7 @@ describe('openai_compatible connections send config.headers to the provider (iss
       await request(app)
         .post('/api/v1/gateway/models')
         .set(authHeaders(ctx))
-        .send({ publicName: 'go-model', upstreamModel: 'go-model', credentialId: conn.body.id })
+        .send({ kind: 'chat', publicName: 'go-model', upstreamModel: 'go-model', credentialId: conn.body.id })
         .expect(201);
 
       await request(app)
@@ -545,7 +545,7 @@ describe('openai_compatible connections send config.headers to the provider (iss
       await request(app)
         .post('/api/v1/gateway/models')
         .set(authHeaders(ctx))
-        .send({ publicName: 'go-model', upstreamModel: 'go-model', credentialId: conn.body.id })
+        .send({ kind: 'chat', publicName: 'go-model', upstreamModel: 'go-model', credentialId: conn.body.id })
         .expect(201);
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 

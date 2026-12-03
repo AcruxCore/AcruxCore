@@ -34,7 +34,7 @@ async function createConnection(agent: ReturnType<typeof request.agent>): Promis
   return res.body.id;
 }
 async function registerModel(agent: ReturnType<typeof request.agent>, credentialId: string): Promise<void> {
-  await agent.post('/api/v1/gateway/models').send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId }).expect(201);
+  await agent.post('/api/v1/gateway/models').send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId }).expect(201);
 }
 
 async function truncateTables(): Promise<void> {

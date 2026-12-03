@@ -122,7 +122,7 @@ describe('Runware provider', () => {
     // The list only prefills the form: what is stored is what the caller sends.
     const model = await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'm3', upstreamModel: 'minimax-m3', credentialId, inputPricePerM: 0.3, outputPricePerM: 1.2 })
+      .send({ kind: 'chat', publicName: 'm3', upstreamModel: 'minimax-m3', credentialId, inputPricePerM: 0.3, outputPricePerM: 1.2 })
       .expect(201);
 
     const res = await agent
@@ -150,7 +150,7 @@ describe('Runware provider', () => {
     const { agent, credentialId } = await arrange();
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'm3', upstreamModel: 'minimax-m3', credentialId, inputPricePerM: 0.3, outputPricePerM: 1.2 })
+      .send({ kind: 'chat', publicName: 'm3', upstreamModel: 'minimax-m3', credentialId, inputPricePerM: 0.3, outputPricePerM: 1.2 })
       .expect(201);
 
     const res = await agent
@@ -186,7 +186,7 @@ describe('Runware provider', () => {
 
   it('always calls Runware, whatever base_url the connection stores', async () => {
     const { agent, credentialId } = await arrange({ base_url: 'https://attacker.example.com/v1' });
-    await agent.post('/api/v1/gateway/models').send({ publicName: 'm3', upstreamModel: 'minimax-m3', credentialId }).expect(201);
+    await agent.post('/api/v1/gateway/models').send({ kind: 'chat', publicName: 'm3', upstreamModel: 'minimax-m3', credentialId }).expect(201);
 
     await agent.get(`/api/v1/gateway/connections/${credentialId}/models`).expect(200);
     await agent.post('/api/v1/gateway/chat/completions').send({ model: 'm3', messages: [{ role: 'user', content: 'hi' }] }).expect(200);
@@ -206,7 +206,7 @@ describe('Runware provider', () => {
     const { agent, credentialId } = await arrange();
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'haiku', upstreamModel: 'anthropic-claude-haiku-4-5', credentialId })
+      .send({ kind: 'chat', publicName: 'haiku', upstreamModel: 'anthropic-claude-haiku-4-5', credentialId })
       .expect(201);
 
     await agent
@@ -240,7 +240,7 @@ describe('Runware provider', () => {
 
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'm3', upstreamModel: 'minimax-m3', credentialId: conn.body.id })
+      .send({ kind: 'chat', publicName: 'm3', upstreamModel: 'minimax-m3', credentialId: conn.body.id })
       .expect(201);
     const res = await agent.post('/api/v1/gateway/chat/completions').send({ model: 'm3', messages: [{ role: 'user', content: 'hi' }] });
     // 409, not 401: the gateway's own key was fine; the stored Runware key was refused.
@@ -251,7 +251,7 @@ describe('Runware provider', () => {
 
   it('names Runware when Runware answers 200 with an error and no completion', async () => {
     const { agent, credentialId } = await arrange();
-    await agent.post('/api/v1/gateway/models').send({ publicName: 'b', upstreamModel: 'broken', credentialId }).expect(201);
+    await agent.post('/api/v1/gateway/models').send({ kind: 'chat', publicName: 'b', upstreamModel: 'broken', credentialId }).expect(201);
     const res = await agent.post('/api/v1/gateway/chat/completions').send({ model: 'b', messages: [{ role: 'user', content: 'hi' }] });
     // 503: a 5xx from the only upstream leaves nothing to fall back to.
     expect(res.status).toBe(503);

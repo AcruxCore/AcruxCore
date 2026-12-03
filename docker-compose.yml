@@ -2,9 +2,13 @@
 #
 # Auth is in-app (Better Auth, sessions in our own `auth_sessions` table), so
 # there is no identity vendor to configure — only BETTER_AUTH_SECRET. The
-# database is plain Postgres reached over DATABASE_URL / DIRECT_URL: a managed
-# service (Neon, RDS, Supabase-as-DB) or a container you add yourself. This
-# stack runs only Redis, which BullMQ needs for the email and eval queues.
+# database is Postgres with the pgvector extension, reached over DATABASE_URL /
+# DIRECT_URL: a managed service that offers pgvector (Neon, RDS, Supabase-as-DB)
+# or a container you add yourself (the pgvector/pgvector image). A migration
+# runs `CREATE EXTENSION IF NOT EXISTS vector`, which needs a superuser unless
+# the extension already exists in the database, so on a managed service create
+# it once as the admin user; without it the API fails at boot. This stack runs
+# only Redis, which BullMQ needs for the email and eval queues.
 #
 # Quick start (full walkthrough:
 # https://docs.acruxcore.com/docs/getting-started/self-host-with-docker):
@@ -101,6 +105,13 @@ services:
       REDIS_URL: redis://acruxcore-redis:6379
       # Required — the API fails fast at boot if this is missing or not base64-32.
       GATEWAY_ENCRYPTION_KEY: ${GATEWAY_ENCRYPTION_KEY}
+      # Optional. SQL_* tune the tables-base query runners.
+      SQL_MAX_CONCURRENCY: ${SQL_MAX_CONCURRENCY:-}
+      SQL_MAX_QUEUE: ${SQL_MAX_QUEUE:-}
+      SQL_MAX_PER_TEAM: ${SQL_MAX_PER_TEAM:-}
+      SQL_MEMORY_LIMIT: ${SQL_MEMORY_LIMIT:-}
+      # Optional. File uploads held in memory at once, until each is processed; past it 503 UPLOAD_BUSY.
+      UPLOAD_MAX_IN_FLIGHT: ${UPLOAD_MAX_IN_FLIGHT:-}
       # Signs session cookies. Required in production: the API refuses to boot
       # without it, so a deploy that forgets it crash-loops rather than issuing
       # sessions nobody can revoke.

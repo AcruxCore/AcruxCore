@@ -108,3 +108,97 @@ export async function resolvePromptIdAndName(
   const id = await resolvePromptRef(client, trimmed);
   return { id, name: trimmed };
 }
+
+/** The model kinds the gateway registers; each picker accepts only its own kind. */
+export type ModelKind = 'chat' | 'embedding' | 'decision' | 'rerank';
+
+/**
+ * Resolves a gateway model reference — a UUID or a public name — to a model id.
+ *
+ * Knowledge bases and agents store model ids, but a person names a model by its public
+ * name. Only models of the given kind are matched, so naming a chat model where an
+ * embedding model belongs fails here with the list of names that would work.
+ *
+ * @param client - REST client.
+ * @param ref - Model UUID or exact public name.
+ * @param kind - The kind the caller needs.
+ * @returns The model's UUID.
+ * @throws {AcruxCoreApiError} `NOT_FOUND` when no model of that kind has that name.
+ */
+export async function resolveModelRef(
+  client: AcruxCoreClient,
+  ref: string,
+  kind: ModelKind,
+): Promise<string> {
+  const trimmed = ref.trim();
+  if (isUuid(trimmed)) return trimmed;
+
+  const models = await client.get<Array<{ id: string; publicName: string }>>('/gateway/models', { kind });
+  const exact = models.find((model) => model.publicName === trimmed);
+  if (exact) return exact.id;
+
+  const names = models.map((model) => model.publicName).slice(0, 20);
+  const hint =
+    names.length > 0
+      ? ` ${kind} models in this team: ${names.join(', ')}.`
+      : ` This team has no ${kind} models; register one in Gateway → Models.`;
+  throw new AcruxCoreApiError(
+    `GET /gateway/models?kind=${kind}`,
+    404,
+    'NOT_FOUND',
+    `No ${kind} model named "${trimmed}".${hint}`,
+  );
+}
+
+/**
+ * Resolves a knowledge-base reference — a UUID or a base name — to a base id.
+ *
+ * @param client - REST client.
+ * @param ref - Knowledge base UUID or exact name.
+ * @returns The base's UUID.
+ * @throws {AcruxCoreApiError} `NOT_FOUND` when no base carries that name.
+ */
+export async function resolveKnowledgeBaseRef(client: AcruxCoreClient, ref: string): Promise<string> {
+  return resolveFromFullList(client, '/knowledge-bases', ref, 'knowledge base');
+}
+
+/**
+ * Resolves an agent reference — a UUID or an agent name — to an agent id.
+ *
+ * @param client - REST client.
+ * @param ref - Agent UUID or exact name.
+ * @returns The agent's UUID.
+ * @throws {AcruxCoreApiError} `NOT_FOUND` when no agent carries that name.
+ */
+export async function resolveAgentRef(client: AcruxCoreClient, ref: string): Promise<string> {
+  return resolveFromFullList(client, '/agents', ref, 'agent');
+}
+
+/**
+ * Name→id lookup for collections that return every row at once and take no `?search=`.
+ *
+ * @param client - REST client.
+ * @param path - Collection path, e.g. `/agents`.
+ * @param ref - UUID or name.
+ * @param noun - Singular noun for error messages.
+ * @returns The resolved UUID.
+ * @throws {AcruxCoreApiError} `NOT_FOUND` when the name matches nothing exactly.
+ */
+async function resolveFromFullList(
+  client: AcruxCoreClient,
+  path: string,
+  ref: string,
+  noun: string,
+): Promise<string> {
+  const trimmed = ref.trim();
+  if (isUuid(trimmed)) return trimmed;
+
+  const page = await client.get<{ data?: NamedRow[] }>(path);
+  const rows = page.data ?? [];
+  const exact = rows.find((row) => row.name === trimmed);
+  if (exact) return exact.id;
+
+  const names = rows.map((row) => row.name).slice(0, 20);
+  const hint = names.length > 0 ? ` Names in this team: ${names.join(', ')}.` : '';
+  throw new AcruxCoreApiError(`GET ${path}`, 404, 'NOT_FOUND', `No ${noun} named "${trimmed}".${hint}`);
+}

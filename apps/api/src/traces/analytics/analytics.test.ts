@@ -76,7 +76,7 @@ async function registerModel(
 ): Promise<void> {
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: name, upstreamModel: name, credentialId })
+    .send({ kind: 'chat', publicName: name, upstreamModel: name, credentialId })
     .expect(201);
 }
 

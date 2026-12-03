@@ -178,3 +178,39 @@ export type {
   LocalComparison,
   JudgeScorerOptions,
 } from './eval-types';
+
+export { AgentsNamespace } from './agents-api';
+export type {
+  Agent,
+  AgentKnowledgeBase,
+  AgentRun,
+  AgentRunEvent,
+  AgentRunPage,
+  AgentStep,
+  CreateAgentInput,
+  RunAgentOptions,
+  UpdateAgentInput,
+} from './agents-api';
+export { ModelsNamespace } from './models-api';
+export type { GatewayModel, GatewayModelKind } from './models-api';
+export { KnowledgeBasesNamespace } from './knowledge-bases-api';
+export type {
+  ChunkStrategy,
+  CreateDocumentsBaseInput,
+  CreateKnowledgeBaseInput,
+  CreateTablesBaseInput,
+  KnowledgeBase,
+  KnowledgeBaseKind,
+  KnowledgeChunk,
+  KnowledgeDocument,
+  KnowledgeDocumentWithText,
+  KnowledgeSearchHit,
+  KnowledgeSearchOptions,
+  KnowledgeSearchResult,
+  SqlResult,
+  StageOutcome,
+  TableRowsPage,
+  UpdatedKnowledgeBase,
+  UpdateKnowledgeBaseInput,
+  UploadFile,
+} from './knowledge-bases-api';

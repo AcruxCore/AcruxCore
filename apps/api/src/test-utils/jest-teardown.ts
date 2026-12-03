@@ -3,6 +3,8 @@ import { closeEmailQueue } from '../email/email.queue';
 import { closeDigestQueue } from '../notifications/digest/digest.queue';
 import { closeRateLimitRedis } from '../shared/auth/rate-limit.storage';
 import { settleAuditWrites } from '../shared/audit';
+import { closeKbIngestQueue } from '../knowledge/ingest/ingest.queue';
+import { closeKbCrawlQueue } from '../knowledge/website/crawl.queue';
 import prisma from '../shared/db/client';
 
 /**
@@ -43,6 +45,8 @@ afterEach(async () => {
 afterAll(async () => {
   await closeEmailQueue();
   await closeDigestQueue();
+  await closeKbIngestQueue();
+  await closeKbCrawlQueue();
   await closeRedisConnection();
   await closeRateLimitRedis();
   await prisma.$disconnect();

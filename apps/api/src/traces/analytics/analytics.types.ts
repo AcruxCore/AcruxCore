@@ -17,6 +17,8 @@ export const SpanKindSchema = z.enum([
   'agent',
   'chain',
   'other',
+  'rerank',
+  'decision',
 ]);
 export type SpanKind = z.infer<typeof SpanKindSchema>;
 

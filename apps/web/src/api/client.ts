@@ -39,6 +39,33 @@ export function setUnauthorizedHandler(cb: (() => void) | null): void {
   onUnauthorized = cb;
 }
 
+/**
+ * Turns a non-2xx response into an {@link ApiError}, for the few requests that cannot go
+ * through {@link api} (a streamed run, a multipart upload). Fires the global unauthorized
+ * handler on a 401 exactly as `api()` does, so an expired session signs out everywhere, and
+ * keeps the envelope's extra fields (`missing[]` and the like) on `ApiError.extra`.
+ *
+ * Consumes the response body. A body that is not JSON (a proxy's HTML 413 or 502 page)
+ * yields code `UNKNOWN` with a status-based message instead of a parse error.
+ *
+ * @param res - A response with `ok === false`.
+ * @param fallback - The message prefix when the body carries none, e.g. `Run failed`.
+ * @returns The error to throw.
+ */
+export async function responseError(res: Response, fallback = 'Request failed'): Promise<ApiError> {
+  if (res.status === 401 && onUnauthorized) onUnauthorized();
+  const text = await res.text().catch(() => '');
+  let data: unknown;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    data = undefined;
+  }
+  const err = ((data as { error?: unknown } | undefined)?.error ?? {}) as { code?: string; message?: string; [k: string]: unknown };
+  const { code, message, ...extra } = err;
+  return new ApiError(res.status, code || 'UNKNOWN', message || `${fallback} (${res.status})`, extra);
+}
+
 /** A single query-param value: scalar, a repeatable array, or a bracket-notation object. */
 export type ApiQueryValue = string | number | string[] | Record<string, string> | undefined;
 /** The full query-param map accepted by {@link api}. */

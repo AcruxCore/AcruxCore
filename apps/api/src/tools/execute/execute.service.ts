@@ -8,12 +8,13 @@ import { safeFetch } from './safe-fetch';
 import { compileTransform, evaluateTransform } from './js-transform';
 import { NotFoundError, ValidationError, AppError } from '../../shared/errors';
 import { SpansRepository } from '../../traces/spans/spans.repository';
+import { TraceSettingsRepository } from '../../traces/settings/settings.repository';
 import { buildFailureAttributes, type SpanFailure } from '../../traces/spans/span-failure';
 import { validateAgainstSchema } from './result-schema';
 import { runInTransaction } from '../../shared/db/unit-of-work';
 import type { Executor } from '../versions/versions.types';
 import type { ToolVersionRow } from '../versions/versions.types';
-import type { ExecuteBodyDto, ExecuteResult } from './execute.types';
+import type { ExecuteBodyDto, ExecuteOptions, ExecuteResult } from './execute.types';
 
 /** Wall-clock budget given to each requestTransform/responseTransform evaluation. */
 const TRANSFORM_TIMEOUT_MS = 1000;
@@ -46,6 +47,7 @@ export class ToolExecuteService {
   private readonly aliases = new ToolAliasesRepository();
   private readonly secrets = new SecretsRepository();
   private readonly spans = new SpansRepository();
+  private readonly traceSettings = new TraceSettingsRepository();
 
   /**
    * Resolves the target version (explicit number → alias → 'production'), validates
@@ -56,12 +58,14 @@ export class ToolExecuteService {
    * @param toolId - UUID of the tool to execute.
    * @param teamId - UUID of the authenticated user's team (isolation boundary).
    * @param dto - Validated execute body (arguments, optional alias/versionNumber/traceContext).
+   * @param opts - Server-side options no request body can set: `capturePayloads` overrides the
+   *   team's capture setting for this call's span payload (an agent run passes its own choice).
    * @returns The transformed result, the upstream HTTP status, latency, and the executed toolVersionId.
    * @throws {NotFoundError} Tool/version/alias missing.
    * @throws {ValidationError} Args fail the schema, or a transform/request errors (400).
    * @throws {AppError} 422 `NOT_EXECUTABLE` — the resolved version has no server-side (`client`) executor.
    */
-  async execute(toolId: string, teamId: string, dto: ExecuteBodyDto): Promise<ExecuteResult> {
+  async execute(toolId: string, teamId: string, dto: ExecuteBodyDto, opts: ExecuteOptions = {}): Promise<ExecuteResult> {
     const tool = await this.tools.findById(toolId, teamId);
     if (!tool) throw new NotFoundError('Tool not found.');
 
@@ -194,7 +198,7 @@ export class ToolExecuteService {
     );
 
     // 6) tool span (best-effort — tracing must never fail the execution it observes)
-    await this.recordSpan(teamId, tool.name, dto, body, result, latencyMs, {
+    await this.recordSpan(teamId, tool.name, dto, opts, body, result, latencyMs, {
       attributes,
       status: spanStatus,
       errorMessage,
@@ -504,11 +508,15 @@ export class ToolExecuteService {
    * derived here, so the platform executor and the SDK's client-side executor write the
    * identical span shape — the thing that keeps `error_type:` filters and per-tool error
    * rate counting one population instead of two.
+   *
+   * The payload (arguments, sent body, upstream answer) follows the same capture rule as the
+   * gateway's spans: the call's own override, else the team's `capture_payloads` setting.
    */
   private async recordSpan(
     teamId: string,
     toolName: string,
     dto: ExecuteBodyDto,
+    opts: ExecuteOptions,
     sentBody: unknown,
     result: unknown,
     latencyMs: number,
@@ -561,6 +569,9 @@ export class ToolExecuteService {
           },
           tx,
         );
+        // An absent settings row means the default: capture on.
+        const capture = opts.capturePayloads ?? (await this.traceSettings.get(teamId, tx))?.capturePayloads ?? true;
+        if (!capture) return;
         await this.spans.writePayload(
           span.id,
           teamId,

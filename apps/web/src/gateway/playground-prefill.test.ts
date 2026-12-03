@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildPrefillFromSpan, resolveModelPublicName } from './playground-prefill';
+import { buildPrefillFromSpan, canOpenInPlayground, resolveModelPublicName } from './playground-prefill';
 
 describe('buildPrefillFromSpan', () => {
   it('prefers prompt lineage', () => {
@@ -12,6 +12,17 @@ describe('buildPrefillFromSpan', () => {
   });
   it('model-only when nothing captured', () => {
     expect(buildPrefillFromSpan({ model: 'gpt' } as never)).toEqual({ model: 'gpt' });
+  });
+});
+
+describe('canOpenInPlayground', () => {
+  it('offers the chat Playground for a span with a chat model', () => {
+    expect(canOpenInPlayground({ kind: 'llm', model: 'gpt' })).toBe(true);
+    expect(canOpenInPlayground({ kind: 'other', model: 'gpt' })).toBe(true);
+  });
+  it('not for a span without a model, or one whose model cannot chat', () => {
+    expect(canOpenInPlayground({ kind: 'llm', model: null })).toBe(false);
+    for (const kind of ['embedding', 'rerank', 'decision'] as const) expect(canOpenInPlayground({ kind, model: 'm' })).toBe(false);
   });
 });
 

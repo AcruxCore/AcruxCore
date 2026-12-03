@@ -188,16 +188,27 @@ export const gatewayTools: AnyToolDefinition[] = [
     toolset: 'gateway',
     readOnlyHint: true,
     description:
-      'List the models registered for this team, with the provider connection each one ' +
-      'routes to. Only these public names are valid in run_prompt, chat_completion, or a ' +
-      'version\'s bound default model.',
-    inputSchema: {},
-    async handler(_args, { client, config }) {
-      const models = await client.get<unknown>('/gateway/models');
+      'List the models registered for this team, with each one\'s kind and the provider ' +
+      'connection it routes to. Only "chat" models are valid in run_prompt, ' +
+      'chat_completion, a version\'s bound default model or an agent; a documents ' +
+      'knowledge base needs an "embedding" model; "rerank" and "decision" models refine ' +
+      'knowledge-base search.',
+    inputSchema: {
+      kind: z
+        .enum(['chat', 'embedding', 'decision', 'rerank'])
+        .optional()
+        .describe('Keep only models of this kind.'),
+    },
+    async handler({ kind }, { client, config }) {
+      const models = await client.get<unknown>('/gateway/models', { kind });
       const count = Array.isArray(models)
         ? models.length
         : ((models as { data?: unknown[] })?.data?.length ?? 0);
-      return okResult(`${count} registered model(s).`, models, config.maxTextBytes);
+      return okResult(
+        `${count} registered${kind ? ` ${kind}` : ''} model(s).`,
+        models,
+        config.maxTextBytes,
+      );
     },
   }),
 

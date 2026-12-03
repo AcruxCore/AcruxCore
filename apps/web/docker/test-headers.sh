@@ -33,6 +33,7 @@ echo '<html>about page</html>' >"$work/html/about/index.html"
 echo 'console.log(1)' >"$work/html/assets/app-abc123.js"
 echo '# AcruxCore' >"$work/html/llms.txt"
 echo 'window.__ACRUXCORE_CONFIG__ = {};' >"$work/html/runtime-config.js"
+echo '(function(){})();' >"$work/html/widget.js"
 echo '{"linkset":[]}' >"$work/html/.well-known/api-catalog"
 printf 'jpg' >"$work/html/media/intro-poster.jpg"
 
@@ -61,7 +62,7 @@ base="http://localhost:$port"
 check "nginx is running" test "$(docker inspect -f '{{.State.Running}}' "$name")" = true
 
 # Every location that has its own add_header, plus the plain and redirect cases.
-for path in / /about /no-such-page /prompts/abc123 /assets/app-abc123.js /llms.txt /runtime-config.js \
+for path in / /about /no-such-page /prompts/abc123 /assets/app-abc123.js /llms.txt /runtime-config.js /widget.js \
   /.well-known/api-catalog /about/ /features; do
   echo "# $path"
   check "$path sends HSTS on acruxcore.com" \
@@ -81,6 +82,8 @@ check "the app shell stays noindex" grep -q noindex <(header "$base/prompts/abc1
 check "/assets/ keep the long immutable cache" \
   grep -q immutable <(header "$base/assets/app-abc123.js" cache-control)
 check "/runtime-config.js stays no-store" test "$(header "$base/runtime-config.js" cache-control)" = no-store
+check "/widget.js has a five-minute cache" test "$(header "$base/widget.js" cache-control)" = "public, max-age=300"
+check "/widget.js is JavaScript" grep -q javascript <(header "$base/widget.js" content-type)
 check "the API catalog keeps its CORS header" \
   test "$(header "$base/.well-known/api-catalog" access-control-allow-origin)" = '*'
 

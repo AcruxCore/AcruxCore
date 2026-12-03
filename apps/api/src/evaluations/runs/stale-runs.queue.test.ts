@@ -22,7 +22,7 @@ async function sweepJobs() {
 }
 
 describe('registerStaleRunSchedule', () => {
-  it('enabled: false registers nothing and returns false', async () => {
+  it('enabled: false registers no eval sweep and returns false', async () => {
     expect(await registerStaleRunSchedule({ enabled: false, cron: '*/10 * * * *' })).toBe(false);
     expect(await sweepJobs()).toHaveLength(0);
   });
@@ -44,5 +44,28 @@ describe('registerStaleRunSchedule', () => {
 
     await registerStaleRunSchedule({ enabled: false, cron: '*/5 * * * *' });
     expect(await sweepJobs()).toHaveLength(0);
+  });
+});
+
+describe('the abandoned agent-run sweep', () => {
+  const agentSweepJobs = async () => (await getStaleRunsQueue().getRepeatableJobs()).filter((j) => j.name === 'reap-stale-agent-runs');
+
+  it('is scheduled even when the eval stale-run sweep is switched off', async () => {
+    await registerStaleRunSchedule({ enabled: false, cron: '*/10 * * * *' });
+
+    expect(await sweepJobs()).toHaveLength(0);
+    const jobs = await agentSweepJobs();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].pattern).toBe('*/10 * * * *');
+  });
+
+  it('is registered once, alongside the eval sweep, however often the worker boots', async () => {
+    await registerStaleRunSchedule({ enabled: true, cron: '*/10 * * * *' });
+    await registerStaleRunSchedule({ enabled: true, cron: '*/5 * * * *' });
+
+    expect(await sweepJobs()).toHaveLength(1);
+    const jobs = await agentSweepJobs();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].pattern).toBe('*/5 * * * *');
   });
 });

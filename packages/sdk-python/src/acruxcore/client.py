@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import warnings
-from typing import Any, Dict, Optional, Set
+from typing import Any, AsyncIterator, Dict, Optional, Set
 from urllib.parse import urlparse
 
 import httpx
@@ -25,6 +25,9 @@ from .gateway_api import GatewayNamespace
 from .http import request_with_retry
 from .prompts_api import PromptsNamespace
 from .sessions_api import SessionsNamespace
+from .agents_api import AgentRun, AgentRunEvent, AgentsNamespace
+from .knowledge_bases_api import KnowledgeBasesNamespace
+from .models_api import ModelsNamespace
 from .span_queue import DEFAULT_MAX_QUEUED_SPANS, SpanQueue
 from .tools_api import ToolsNamespace
 from .traces_api import TracesNamespace
@@ -162,6 +165,9 @@ class AcruxCore:
         self.traces = TracesNamespace(self)
         self.sessions = SessionsNamespace(self)
         self.gateway = GatewayNamespace(self)
+        self.agents = AgentsNamespace(self)
+        self.knowledge_bases = KnowledgeBasesNamespace(self)
+        self.models = ModelsNamespace(self)
 
     # ── host interface ─────────────────────────────────────────────────────
 
@@ -203,19 +209,48 @@ class AcruxCore:
                 f"acruxcore: network error {error_context} — {err}", NETWORK_ERROR
             )
 
+    async def _request_raw(
+        self,
+        method: str,
+        path: str,
+        content: bytes,
+        content_type: str,
+        error_context: str,
+    ) -> httpx.Response:
+        """Authenticated request with a pre-encoded body (e.g. multipart), retried like
+        :meth:`_request`, that maps transport errors to ``NETWORK_ERROR``."""
+        url = f"{self._base_url}{path}"
+        headers = self._auth_headers({"Content-Type": content_type})
+        try:
+            return await request_with_retry(
+                self._client, method, url, headers=headers, content=content,
+                max_retries=self._max_retries, retry_interval_ms=self._retry_interval,
+            )
+        except httpx.TransportError as err:
+            raise AcruxCoreError(
+                f"acruxcore: network error {error_context} — {err}", NETWORK_ERROR
+            )
+
     def _parse_json_or_throw(self, response: httpx.Response, error_context: str) -> Any:
         """Raise ``API_ERROR`` for a non-2xx response; otherwise return parsed JSON.
 
         The API's own ``error.message`` is appended when there is one. Without it the
         raised message was only a status and a gerund — ``acruxcore API error 404
         resolving tools`` — while the sentence naming the tool and the cause sat unread
-        in ``body`` (issue #349).
+        in ``body`` (issue #349). A 413 with no JSON body (a proxy's HTML page) says the
+        request body was too large.
         """
         if response.status_code >= 400:
             body = self._safe_json(response)
+            # A 413 that is not our JSON came from a proxy in front of the API (nginx
+            # answers with HTML), so there is no server message: say what it means instead.
+            detail = (
+                ": the request body is too large for a proxy between this client and AcruxCore"
+                if response.status_code == 413 and body is None
+                else server_detail(body)
+            )
             raise AcruxCoreError(
-                f"acruxcore API error {response.status_code} {error_context}"
-                f"{server_detail(body)}",
+                f"acruxcore API error {response.status_code} {error_context}{detail}",
                 API_ERROR,
                 response.status_code,
                 body,
@@ -261,6 +296,38 @@ class AcruxCore:
             )
 
     # ── lifecycle ──────────────────────────────────────────────────────────
+
+    async def run_agent(
+        self,
+        agent: str,
+        *,
+        message: Optional[str] = None,
+        variables: Optional[Dict[str, Any]] = None,
+        conversation_id: Optional[str] = None,
+        new_conversation: bool = False,
+    ) -> AgentRun:
+        """Runs a server-side agent and waits for its answer. Same as ``client.agents.run``.
+
+        :raises AcruxCoreError: ``API_ERROR`` when the run is refused before it starts;
+            ``STREAM_ENDED`` when the connection closes before the run finishes.
+        """
+        return await self.agents.run(
+            agent, message=message, variables=variables, conversation_id=conversation_id, new_conversation=new_conversation
+        )
+
+    def stream_agent(
+        self,
+        agent: str,
+        *,
+        message: Optional[str] = None,
+        variables: Optional[Dict[str, Any]] = None,
+        conversation_id: Optional[str] = None,
+        new_conversation: bool = False,
+    ) -> AsyncIterator[AgentRunEvent]:
+        """Runs a server-side agent and yields each step. Same as ``client.agents.stream``."""
+        return self.agents.stream(
+            agent, message=message, variables=variables, conversation_id=conversation_id, new_conversation=new_conversation
+        )
 
     async def __aenter__(self) -> "AcruxCore":
         return self

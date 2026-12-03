@@ -28,7 +28,7 @@ async function signupWithConnection(): Promise<ReturnType<typeof request.agent>>
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
   return agent;
 }

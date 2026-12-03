@@ -48,6 +48,23 @@ export const AUDIT_EVENT_GROUPS: AuditEventGroup[] = [
     ],
   },
   {
+    id: 'agents',
+    label: 'Agents & knowledge',
+    events: [
+      'agent_created',
+      'agent_updated',
+      'agent_deleted',
+      'knowledge_base_created',
+      'knowledge_base_updated',
+      'knowledge_base_deleted',
+      'knowledge_document_updated',
+      'knowledge_chunk_updated',
+      'knowledge_chunk_deleted',
+      'knowledge_sitemap_saved',
+      'knowledge_sitemap_deleted',
+    ],
+  },
+  {
     id: 'members',
     label: 'Members & invites',
     events: [
@@ -121,6 +138,18 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   tool_version_superseded: 'Tool version superseded',
   prompt_tool_route_set: 'Prompt tool binding set',
   prompt_tool_route_removed: 'Prompt tool binding removed',
+
+  agent_created: 'Agent created',
+  agent_updated: 'Agent updated',
+  agent_deleted: 'Agent deleted',
+  knowledge_base_created: 'Knowledge base created',
+  knowledge_base_updated: 'Knowledge base updated',
+  knowledge_base_deleted: 'Knowledge base deleted',
+  knowledge_document_updated: 'Knowledge document updated',
+  knowledge_chunk_updated: 'Knowledge chunk updated',
+  knowledge_chunk_deleted: 'Knowledge chunk deleted',
+  knowledge_sitemap_saved: 'Website sitemap saved',
+  knowledge_sitemap_deleted: 'Website removed from knowledge base',
 
   member_invited: 'Member invited',
   member_joined: 'Member joined',

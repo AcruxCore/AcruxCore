@@ -18,3 +18,5 @@ export * from './tools';
 export * from './secrets';
 export * from './eval-rules';
 export * from './tool-bindings';
+export * from './knowledge';
+export * from './agents';

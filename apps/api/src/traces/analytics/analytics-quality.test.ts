@@ -49,7 +49,7 @@ async function createRule(owner: AuthedAgent, name: string): Promise<string> {
     .expect(201);
   await owner.agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
   const rule = await owner.agent
     .post('/api/v1/eval-rules')

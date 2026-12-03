@@ -71,3 +71,6 @@ apps/docs/deploy-blog/
 # Smaller copies of blog hero images, written by apps/docs/scripts/blog-image-variants.ts
 # before every blog build (prebuild:blog) — derived from static/, never committed
 apps/docs/static-generated/
+
+# The website widget built for the dev server (npm run dev:widget).
+apps/web/public/widget.js

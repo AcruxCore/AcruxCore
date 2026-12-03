@@ -1,16 +1,25 @@
 import { AcruxCoreApiError } from './errors';
+import { readSseEvents } from './sse';
 
 /** HTTP verbs this client issues. */
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 /** Options for a single request. */
 export interface RequestOptions {
-  /** JSON body. Omitted for GET/DELETE unless a body is genuinely needed. */
+  /**
+   * Request body. A `FormData` is sent as `multipart/form-data` (fetch writes the boundary);
+   * anything else is sent as JSON. Omitted for GET/DELETE unless a body is genuinely needed.
+   */
   body?: unknown;
   /** Query string parameters. `undefined` and `null` values are dropped. */
   query?: Record<string, string | number | boolean | undefined | null>;
   /** Extra request headers, e.g. the gateway's `x-trace-name`. */
   headers?: Record<string, string>;
+  /**
+   * Overrides the client's timeout for this one request, in milliseconds. For calls the
+   * server itself lets run longer than the default, such as an agent run (up to 300 s).
+   */
+  timeoutMs?: number;
 }
 
 /** A response body plus the headers a caller may need to read. */
@@ -103,42 +112,7 @@ export class AcruxCoreClient {
     path: string,
     options: RequestOptions = {},
   ): Promise<RawResponse<T>> {
-    const url = new URL(`${this.baseUrl}${path}`);
-    for (const [key, value] of Object.entries(options.query ?? {})) {
-      if (value === undefined || value === null || value === '') continue;
-      url.searchParams.set(key, String(value));
-    }
-
-    const label = `${method} ${path}`;
-    const headers: Record<string, string> = {
-      authorization: `Bearer ${this.apiKey}`,
-      accept: 'application/json',
-      'user-agent': this.userAgent,
-      ...options.headers,
-    };
-    if (options.body !== undefined) headers['content-type'] = 'application/json';
-
-    let response: Response;
-    try {
-      response = await fetch(url.toString(), {
-        method,
-        headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
-    } catch (err) {
-      // A transport failure carries no status. Surfacing it with the URL is the
-      // difference between "the server is down" and "the base URL is wrong", which are
-      // the two things a user actually needs to tell apart here.
-      const reason = err instanceof Error ? err.message : String(err);
-      throw new AcruxCoreApiError(
-        label,
-        0,
-        'NETWORK_ERROR',
-        `Could not reach AcruxCore at ${url.origin}: ${reason}`,
-      );
-    }
-
+    const response = await this.send(method, path, options);
     const text = await response.text();
     let parsed: unknown = undefined;
     if (text.length > 0) {
@@ -150,10 +124,103 @@ export class AcruxCoreClient {
     }
 
     if (!response.ok) {
-      throw toApiError(label, response.status, parsed);
+      throw toApiError(`${method} ${path}`, response.status, parsed);
     }
 
     return { data: parsed as T, headers: response.headers, status: response.status };
+  }
+
+  /**
+   * POSTs a JSON body to an endpoint that answers with Server-Sent Events and yields each
+   * event's parsed `data`.
+   *
+   * A refusal before the stream opens arrives as an ordinary JSON error with its status,
+   * so it is thrown the same way {@link request} throws it.
+   *
+   * @param path - Path below the base URL, starting with `/`.
+   * @param body - JSON body.
+   * @param timeoutMs - Whole-stream timeout; defaults to the client's timeout.
+   * @returns Each event's data, in order. Heartbeat comments are skipped.
+   * @throws {AcruxCoreApiError} On a non-2xx response or a failure to connect
+   *   (`NETWORK_ERROR`); `STREAM_ENDED` when the stream breaks off after it opened (a
+   *   dropped connection or the timeout), since the work behind it may still be going on.
+   */
+  async *postEventStream<T = unknown>(path: string, body: unknown, timeoutMs?: number): AsyncGenerator<T> {
+    const response = await this.send('POST', path, {
+      body,
+      timeoutMs,
+      headers: { accept: 'text/event-stream' },
+    });
+    if (!response.ok || !response.body) {
+      const text = await response.text();
+      let parsed: unknown = text;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // Not JSON: a proxy's HTML or plain text. toApiError keeps it as the message.
+      }
+      throw toApiError(`POST ${path}`, response.status, parsed);
+    }
+    try {
+      yield* readSseEvents<T>(response.body);
+    } catch (err) {
+      // A stream cut by the timeout or a dropped connection. It did connect, so this is
+      // not NETWORK_ERROR: the server may still be doing the work, and the caller can say so.
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new AcruxCoreApiError(`POST ${path}`, 0, 'STREAM_ENDED', `The event stream broke off: ${reason}`);
+    }
+  }
+
+  /**
+   * Issues one request and returns the raw response, whatever its status.
+   *
+   * @param method - HTTP verb.
+   * @param path - Path below the base URL, starting with `/`.
+   * @param options - Body, query, extra headers and timeout.
+   * @returns The fetch response, its body unread.
+   * @throws {AcruxCoreApiError} `NETWORK_ERROR` when the request never completed.
+   */
+  private async send(method: Method, path: string, options: RequestOptions): Promise<Response> {
+    const url = new URL(`${this.baseUrl}${path}`);
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value === undefined || value === null || value === '') continue;
+      url.searchParams.set(key, String(value));
+    }
+
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${this.apiKey}`,
+      accept: 'application/json',
+      'user-agent': this.userAgent,
+      ...options.headers,
+    };
+    const isForm = options.body instanceof FormData;
+    // A multipart body must not carry a hand-set content type: fetch adds its boundary.
+    if (options.body !== undefined && !isForm) headers['content-type'] = 'application/json';
+
+    try {
+      return await fetch(url.toString(), {
+        method,
+        headers,
+        body:
+          options.body === undefined
+            ? undefined
+            : isForm
+              ? (options.body as FormData)
+              : JSON.stringify(options.body),
+        signal: AbortSignal.timeout(options.timeoutMs ?? this.timeoutMs),
+      });
+    } catch (err) {
+      // A transport failure carries no status. Surfacing it with the URL is the
+      // difference between "the server is down" and "the base URL is wrong", which are
+      // the two things a user actually needs to tell apart here.
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new AcruxCoreApiError(
+        `${method} ${path}`,
+        0,
+        'NETWORK_ERROR',
+        `Could not reach AcruxCore at ${url.origin}: ${reason}`,
+      );
+    }
   }
 
   /** GET shorthand. @see {@link request} */
@@ -161,7 +228,7 @@ export class AcruxCoreClient {
     return this.request<T>('GET', path, { query });
   }
 
-  /** POST shorthand. @see {@link request} */
+  /** POST shorthand; a `FormData` body is sent as multipart. @see {@link request} */
   post<T = unknown>(path: string, body?: unknown, options: Omit<RequestOptions, 'body'> = {}): Promise<T> {
     return this.request<T>('POST', path, { ...options, body });
   }
@@ -207,6 +274,17 @@ function toApiError(label: string, status: number, body: unknown): AcruxCoreApiE
         details,
       );
     }
+  }
+
+  // A 413 that is not the API's JSON comes from a proxy in front of it (nginx answers
+  // with an HTML page): name it as the API's own code would, in words a model can act on.
+  if (status === 413) {
+    return new AcruxCoreApiError(
+      label,
+      status,
+      'PAYLOAD_TOO_LARGE',
+      'The request body is too large for a proxy between this server and AcruxCore. Send a smaller document.',
+    );
   }
 
   const message =

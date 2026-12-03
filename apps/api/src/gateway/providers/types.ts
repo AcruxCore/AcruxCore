@@ -198,3 +198,23 @@ export interface StreamChunk {
   /** Incremental tool-call deltas (OpenAI streaming shape), when the model is calling tools. */
   tool_calls?: ToolCall[];
 }
+
+/** A batch embeddings request in the gateway's canonical shape. */
+export interface EmbedRequest {
+  /** The provider's own (upstream) model name. */
+  model: string;
+  /** Texts to embed, in order. One call takes at most the batch the caller chose. */
+  input: string[];
+}
+
+/** The vectors for an {@link EmbedRequest}, in input order. */
+export interface EmbedResponse {
+  /** One vector per input, `vectors[i]` for `input[i]`. */
+  vectors: number[][];
+  /**
+   * Tokens the provider billed. When it reports none (Gemini always; some OpenAI-compatible
+   * hosts) the count is estimated from the texts and `estimated` is true, so the usage row
+   * can say so.
+   */
+  usage: { promptTokens: number; estimated?: boolean };
+}

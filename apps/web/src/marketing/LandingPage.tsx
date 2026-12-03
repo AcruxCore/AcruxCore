@@ -60,7 +60,7 @@ type CodeTab = 'ts' | 'py' | 'curl';
 const AT_A_GLANCE: { label: string; value: ReactNode }[] = [
   {
     label: 'Category',
-    value: 'LLMOps platform — prompts, gateway, tracing, tools, evaluation, audit trail, MCP server',
+    value: 'LLMOps platform — prompts, gateway, tracing, tools, agents, evaluation, audit trail, MCP server',
   },
   {
     label: 'Licence',
@@ -179,7 +179,7 @@ export function LandingPage(): ReactNode {
                 'font-size:clamp(34px,5.2vw,58px);line-height:1.03;letter-spacing:-.028em;font-weight:700;margin:0 0 22px;text-wrap:balance;',
               )}
             >
-              Version prompts, route LLM calls, trace and{' '}
+              Version prompts, route LLM calls, run agents, trace and{' '}
               evaluate <span style={cssToStyle('color:var(--accent);')}>— one platform.</span>
             </h1>
             <p
@@ -189,7 +189,8 @@ export function LandingPage(): ReactNode {
             >
               AcruxCore is an open-source, Apache-2.0, self-hostable LLMOps platform for engineering teams. It sits
               between your app and the model providers you connect — so you ship, change, and measure LLM features
-              without redeploying to move a prompt.
+              without redeploying to move a prompt. It also runs agents that answer from your documents, spreadsheets
+              and website.
             </p>
             <div style={cssToStyle('display:flex;flex-wrap:wrap;gap:12px;')}>
               <Link to="/signup" className="acx-hover-bright" style={cssToStyle(btnPrimary())}>
@@ -358,7 +359,7 @@ export function LandingPage(): ReactNode {
                 'font-size:clamp(26px,3.4vw,40px);line-height:1.1;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;',
               )}
             >
-              Seven parts of the platform, one control plane.
+              Eight parts of the platform, one control plane.
             </h2>
             <p style={cssToStyle('font-size:16.5px;line-height:1.6;color:var(--muted);margin:0;text-wrap:pretty;')}>
               Each piece works on its own and composes with the rest. Adopt what you need, no rip-and-replace —
@@ -785,6 +786,10 @@ const REASONS: { lead: string; rest: string }[] = [
   {
     lead: 'Every change has a name against it.',
     rest: 'A team-wide audit trail of keys, members, gateway, secrets, prompts and tools — filter it by area, event or person.',
+  },
+  {
+    lead: 'Agents that answer from your data.',
+    rest: 'Search your documents and your website’s pages, count rows in your spreadsheets with SQL, and put the agent on your site with one script tag.',
   },
   { lead: 'Own your keys and data.', rest: 'Bring your own provider keys, or self-host the whole platform.' },
   { lead: 'Open source.', rest: 'Apache License 2.0 — read the code, self-host it, or send a pull request.' },

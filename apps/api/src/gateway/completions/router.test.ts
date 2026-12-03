@@ -44,7 +44,7 @@ async function registerModel(
   const res = await request(app)
     .post('/api/v1/gateway/models')
     .set(authHeaders(ctx))
-    .send({ publicName, upstreamModel, credentialId, fallbackModelIds })
+    .send({ kind: 'chat', publicName, upstreamModel, credentialId, fallbackModelIds })
     .expect(201);
   return res.body.id;
 }

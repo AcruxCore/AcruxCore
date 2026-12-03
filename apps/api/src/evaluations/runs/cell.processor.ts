@@ -13,7 +13,8 @@ import type { GatewayCallContext } from '../../gateway/completions/completions.t
 import type { ChatMessage, ImageContentPart } from '../../gateway/providers/types';
 import { UnrecoverableError } from 'bullmq';
 import { imagePartsOf } from '../../gateway/completions/rendered-images';
-import { NotFoundError, ProviderPermanentError, ProviderTimeoutError, ValidationError } from '../../shared/errors';
+import { AppError, NotFoundError, ProviderPermanentError, ProviderTimeoutError, ValidationError } from '../../shared/errors';
+import { AgentRunner } from '../../agents/runs/agent-runner';
 
 const runsRepo = new RunsRepository();
 const versionsRepo = new VersionsRepository();
@@ -21,6 +22,7 @@ const optimizeRepo = new OptimizeRepository();
 // Same construction as gateway.router.ts's module-level instance — reused here
 // so eval calls go through the identical DI wiring (budgets/cache/cost ledger).
 const gateway = new GatewayService(new GatewayRepository(), new ConnectionsRepository());
+const agentRunner = new AgentRunner();
 
 /** One frozen example inside `ExperimentRun.exampleSnapshot` (design §"Data model"). */
 interface SnapshotExample {
@@ -171,6 +173,23 @@ export async function processCell(data: CellJobData): Promise<void> {
     throw new NotFoundError(`Example ${data.exampleId} not found in run ${data.runId}'s snapshot`);
   }
 
+  if (data.variantKind === 'agent') {
+    const produced = await runAgentCell(data, example);
+    const result = await runsRepo.writeResult({
+      teamId: data.teamId,
+      experimentRunId: data.runId,
+      datasetExampleId: data.exampleId,
+      variantKind: 'agent',
+      agentId: data.agentId,
+      variantLabel: data.variantLabel,
+      model: data.model,
+      output: produced.output,
+      traceId: produced.traceId,
+    });
+    await enqueueJudge(data, example, result.id, []);
+    return;
+  }
+
   const messages = await resolveCellMessages(data);
   const rendered = await renderMessages(messages, example.input);
   // `gateway.complete` checks these URLs; the judge job only needs the parts it was shown.
@@ -218,11 +237,29 @@ export async function processCell(data: CellJobData): Promise<void> {
     traceId,
   });
 
+  await enqueueJudge(data, example, result.id, images);
+}
+
+/**
+ * Queues the judge job for one produced result, freezing its grading inputs (see the
+ * comments inside). Shared by prompt-version cells and agent cells.
+ *
+ * @param data - The cell job.
+ * @param example - The example's frozen snapshot entry.
+ * @param resultId - The `eval_result` row to score.
+ * @param images - Image parts the model was shown, for a vision judge.
+ */
+async function enqueueJudge(
+  data: CellJobData,
+  example: SnapshotExample,
+  resultId: string,
+  images: ImageContentPart[],
+): Promise<void> {
   await getJudgeQueue().add(
     'judge',
     {
       teamId: data.teamId,
-      resultId: result.id,
+      resultId,
       // Freeze the grading inputs into the judge job: the per-example
       // `criteria` from this run's snapshot, and the run-level `overallFeedback`
       // frozen onto the cell job at run-start. The judge grades against these
@@ -249,11 +286,46 @@ export async function processCell(data: CellJobData): Promise<void> {
       // `JudgeService.scoreResult` rethrows gateway errors, so BullMQ retries them.
       // Named after the result, so finalize can ask for this job's state directly
       // rather than reading the whole judge queue (issue #591).
-      jobId: judgeJobId(result.id),
+      jobId: judgeJobId(resultId),
       attempts: Number(process.env.EVAL_JUDGE_JOB_ATTEMPTS ?? 3),
       backoff: { type: 'exponential', delay: 1000 },
     },
   );
+}
+
+/**
+ * Runs one agent cell (phase 6): the example's `input.message` is the user turn, its other
+ * keys are prompt variables, and its `history` the earlier turns.
+ *
+ * @param data - The cell job; `agentId` must be set.
+ * @param example - The example's frozen snapshot entry.
+ * @returns The agent's final answer and its run's trace id.
+ * @throws {UnrecoverableError} The example has no `message`, the run was refused before
+ *   it started (a 4xx such as a client tool or a missing variable), or the run failed:
+ *   a retry would start another paid agent run that fails the same way.
+ */
+async function runAgentCell(data: CellJobData, example: SnapshotExample): Promise<{ output: string; traceId: string | undefined }> {
+  if (!data.agentId) throw new UnrecoverableError(`Cell ${data.cellKey} is an agent cell but carries no agentId`);
+  const { message, ...variables } = example.input;
+  if (typeof message !== 'string' || message.trim() === '') {
+    throw new UnrecoverableError('Agent datasets need an input.message: the user turn the agent answers.');
+  }
+  let run: Awaited<ReturnType<AgentRunner['run']>>;
+  try {
+    run = await agentRunner.run(
+      data.teamId,
+      data.agentId,
+      { message, variables, history: example.history ?? [] },
+      { source: 'eval', gateway: { teamId: data.teamId, chainDeadlineMs: evalCallDeadlineMs() } },
+    );
+  } catch (err) {
+    if (err instanceof AppError && err.statusCode < 500) throw new UnrecoverableError(err.message);
+    throw err;
+  }
+  if (run.status === 'failed') {
+    throw new UnrecoverableError(`Agent run failed: ${run.error?.message ?? 'unknown error'}`);
+  }
+  return { output: run.output ?? '', traceId: run.traceId ?? undefined };
 }
 
 /**
@@ -264,13 +336,16 @@ export async function processCell(data: CellJobData): Promise<void> {
  *
  * @param data - The cell's team and the fields that locate its template.
  * @param input - The example's frozen input variables.
- * @returns The image parts, or an empty array for a text-only cell.
+ * @returns The image parts, or an empty array for a text-only or agent cell.
  * @throws {NotFoundError} If the cell's prompt version or candidate is gone.
  */
 export async function renderedImagesForCell(
   data: Pick<CellJobData, 'teamId' | 'cellKey' | 'variantKind' | 'promptVersionId' | 'promptCandidateId'>,
   input: Record<string, unknown>,
 ): Promise<ImageContentPart[]> {
+  // An agent cell renders no template of its own here (the agent run did that), and its
+  // judge job carried no images either.
+  if (data.variantKind === 'agent') return [];
   return imagePartsOf(await renderMessages(await resolveCellMessages(data), input));
 }
 

@@ -1,0 +1,121 @@
+order_id,ordered_on,country,product,category,quantity,total_eur,status,shipped_on,delivered_on
+20301,2026-10-03,Germany,Down 0C sleeping bag,sleeping bags,2,438,delivered,2026-10-04,2026-10-08
+20302,2026-10-03,Netherlands,Fleece midlayer,jackets,1,69,delivered,2026-10-03,2026-10-06
+20303,2026-10-04,Sweden,Day 22 backpack,backpacks,2,158,shipped,2026-10-05,
+20304,2026-10-04,France,Ridge 45 backpack,backpacks,1,169,delivered,2026-10-05,2026-10-10
+20305,2026-10-04,Denmark,Summit 3 tent,tents,1,459,delivered,2026-10-04,2026-10-06
+20306,2026-10-04,United Kingdom,Gas canister 230g,cooking,2,14,delivered,2026-10-05,2026-10-07
+20307,2026-10-05,France,Ridge 45 backpack,backpacks,1,169,delivered,2026-10-05,2026-10-07
+20308,2026-10-05,Germany,Synthetic -5C sleeping bag,sleeping bags,1,149,delivered,2026-10-06,2026-10-10
+20309,2026-10-05,Sweden,Storm rain jacket,jackets,1,199,delivered,2026-10-05,2026-10-07
+20310,2026-10-05,Germany,Storm rain jacket,jackets,1,199,delivered,2026-10-05,2026-10-08
+20311,2026-10-05,Norway,Storm rain jacket,jackets,1,199,delivered,2026-10-05,2026-10-07
+20312,2026-10-05,Austria,Titanium stove,cooking,1,59,delivered,2026-10-06,2026-10-08
+20313,2026-10-05,Italy,Day 22 backpack,backpacks,1,79,delivered,2026-10-06,2026-10-11
+20314,2026-10-06,France,Ridge 45 backpack,backpacks,1,169,delivered,2026-10-07,2026-10-12
+20315,2026-10-06,United Kingdom,Down 0C sleeping bag,sleeping bags,2,438,delivered,2026-10-06,2026-10-08
+20316,2026-10-06,Sweden,Titanium stove,cooking,2,118,delivered,2026-10-06,2026-10-09
+20317,2026-10-07,Netherlands,Gas canister 230g,cooking,6,42,delivered,2026-10-08,2026-10-10
+20318,2026-10-07,Spain,Trail 2 tent,tents,1,289,delivered,2026-10-07,2026-10-12
+20319,2026-10-07,Netherlands,Titanium stove,cooking,1,59,delivered,2026-10-08,2026-10-10
+20320,2026-10-08,Belgium,Storm rain jacket,jackets,1,199,shipped,2026-10-09,
+20321,2026-10-09,Spain,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-10-10,2026-10-12
+20322,2026-10-09,Sweden,Titanium stove,cooking,2,118,delivered,2026-10-09,2026-10-12
+20323,2026-10-09,Germany,Day 22 backpack,backpacks,1,79,delivered,2026-10-10,2026-10-12
+20324,2026-10-09,Netherlands,Trail 2 tent,tents,1,289,delivered,2026-10-09,2026-10-14
+20325,2026-10-09,Spain,Gas canister 230g,cooking,6,42,delivered,2026-10-09,2026-10-11
+20326,2026-10-09,Sweden,Day 22 backpack,backpacks,1,79,delivered,2026-10-09,2026-10-12
+20327,2026-10-10,Denmark,Titanium stove,cooking,1,59,returned,2026-10-10,2026-10-12
+20328,2026-10-10,United Kingdom,Ridge 45 backpack,backpacks,1,169,shipped,2026-10-11,
+20329,2026-10-10,Belgium,Storm rain jacket,jackets,1,199,delivered,2026-10-10,2026-10-13
+20330,2026-10-11,Italy,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-10-11,2026-10-15
+20331,2026-10-11,Germany,Summit 3 tent,tents,2,918,delivered,2026-10-11,2026-10-16
+20332,2026-10-12,Sweden,Storm rain jacket,jackets,1,199,delivered,2026-10-13,2026-10-16
+20333,2026-10-12,Spain,Gas canister 230g,cooking,2,14,shipped,2026-10-12,
+20334,2026-10-13,Norway,Synthetic -5C sleeping bag,sleeping bags,1,149,delivered,2026-10-14,2026-10-16
+20335,2026-10-16,Switzerland,Summit 3 tent,tents,1,459,delivered,2026-10-17,2026-10-21
+20336,2026-10-16,Denmark,Down 0C sleeping bag,sleeping bags,2,438,delivered,2026-10-17,2026-10-20
+20337,2026-10-17,Switzerland,Synthetic -5C sleeping bag,sleeping bags,1,149,delivered,2026-10-18,2026-10-20
+20338,2026-10-18,Italy,Ridge 45 backpack,backpacks,1,169,delivered,2026-10-19,2026-10-22
+20339,2026-10-18,Germany,Trail 2 tent,tents,2,578,delivered,2026-10-18,2026-10-22
+20340,2026-10-18,Belgium,Storm rain jacket,jackets,1,199,delivered,2026-10-18,2026-10-20
+20341,2026-10-19,France,Titanium stove,cooking,1,59,shipped,2026-10-19,
+20342,2026-10-19,Norway,Summit 3 tent,tents,2,918,delivered,2026-10-19,2026-10-21
+20343,2026-10-20,Belgium,Day 22 backpack,backpacks,1,79,delivered,2026-10-20,2026-10-22
+20344,2026-10-20,Germany,Day 22 backpack,backpacks,2,158,shipped,2026-10-21,
+20345,2026-10-21,Italy,Day 22 backpack,backpacks,2,158,delivered,2026-10-22,2026-10-25
+20346,2026-10-21,Norway,Synthetic -5C sleeping bag,sleeping bags,1,149,returned,2026-10-21,2026-10-26
+20347,2026-10-22,France,Summit 3 tent,tents,1,459,delivered,2026-10-22,2026-10-27
+20348,2026-10-22,United Kingdom,Synthetic -5C sleeping bag,sleeping bags,2,298,delivered,2026-10-23,2026-10-27
+20349,2026-10-23,Norway,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-10-24,2026-10-29
+20350,2026-10-24,United Kingdom,Gas canister 230g,cooking,6,42,delivered,2026-10-25,2026-10-30
+20351,2026-10-26,Norway,Down 0C sleeping bag,sleeping bags,1,219,shipped,2026-10-27,
+20352,2026-10-27,Belgium,Trail 2 tent,tents,2,578,delivered,2026-10-27,2026-10-31
+20353,2026-10-29,Austria,Gas canister 230g,cooking,4,28,delivered,2026-10-29,2026-11-02
+20354,2026-10-29,United Kingdom,Titanium stove,cooking,1,59,shipped,2026-10-29,
+20355,2026-10-30,Spain,Down 0C sleeping bag,sleeping bags,2,438,delivered,2026-10-30,2026-11-02
+20356,2026-10-30,Belgium,Titanium stove,cooking,1,59,delivered,2026-10-30,2026-11-02
+20357,2026-10-31,Switzerland,Fleece midlayer,jackets,1,69,delivered,2026-10-31,2026-11-03
+20358,2026-10-31,Netherlands,Ridge 45 backpack,backpacks,2,338,delivered,2026-10-31,2026-11-02
+20359,2026-11-01,Italy,Gas canister 230g,cooking,4,28,delivered,2026-11-01,2026-11-05
+20360,2026-11-01,Spain,Titanium stove,cooking,2,118,delivered,2026-11-02,2026-11-07
+20361,2026-11-01,Belgium,Fleece midlayer,jackets,1,69,delivered,2026-11-01,2026-11-05
+20362,2026-11-01,Denmark,Synthetic -5C sleeping bag,sleeping bags,1,149,delivered,2026-11-01,2026-11-06
+20363,2026-11-01,Netherlands,Titanium stove,cooking,1,59,delivered,2026-11-01,2026-11-05
+20364,2026-11-01,France,Gas canister 230g,cooking,2,14,delivered,2026-11-02,2026-11-04
+20365,2026-11-01,France,Trail 2 tent,tents,1,289,returned,2026-11-01,2026-11-03
+20366,2026-11-01,Denmark,Titanium stove,cooking,1,59,returned,2026-11-01,2026-11-06
+20367,2026-11-02,Sweden,Titanium stove,cooking,1,59,delivered,2026-11-03,2026-11-06
+20368,2026-11-04,Austria,Ridge 45 backpack,backpacks,1,169,delivered,2026-11-05,2026-11-09
+20369,2026-11-05,Denmark,Down 0C sleeping bag,sleeping bags,2,438,delivered,2026-11-06,2026-11-09
+20370,2026-11-05,United Kingdom,Summit 3 tent,tents,2,918,delivered,2026-11-05,2026-11-10
+20371,2026-11-07,Denmark,Trail 2 tent,tents,1,289,shipped,2026-11-08,
+20372,2026-11-07,Belgium,Day 22 backpack,backpacks,1,79,delivered,2026-11-07,2026-11-12
+20373,2026-11-08,Austria,Ridge 45 backpack,backpacks,1,169,delivered,2026-11-08,2026-11-10
+20374,2026-11-08,Spain,Titanium stove,cooking,1,59,delivered,2026-11-08,2026-11-10
+20375,2026-11-09,United Kingdom,Ridge 45 backpack,backpacks,2,338,delivered,2026-11-09,2026-11-13
+20376,2026-11-09,Austria,Ridge 45 backpack,backpacks,2,338,delivered,2026-11-09,2026-11-13
+20377,2026-11-10,Norway,Summit 3 tent,tents,1,459,delivered,2026-11-11,2026-11-15
+20378,2026-11-11,Norway,Day 22 backpack,backpacks,2,158,delivered,2026-11-11,2026-11-16
+20379,2026-11-11,France,Storm rain jacket,jackets,1,199,delivered,2026-11-12,2026-11-17
+20380,2026-11-11,Netherlands,Synthetic -5C sleeping bag,sleeping bags,1,149,delivered,2026-11-12,2026-11-14
+20381,2026-11-11,Switzerland,Down 0C sleeping bag,sleeping bags,2,438,delivered,2026-11-12,2026-11-14
+20382,2026-11-12,United Kingdom,Storm rain jacket,jackets,1,199,delivered,2026-11-12,2026-11-16
+20383,2026-11-13,Sweden,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-11-14,2026-11-19
+20384,2026-11-13,Spain,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-11-14,2026-11-16
+20385,2026-11-13,Sweden,Fleece midlayer,jackets,1,69,returned,2026-11-14,2026-11-16
+20386,2026-11-14,Belgium,Storm rain jacket,jackets,1,199,returned,2026-11-15,2026-11-19
+20387,2026-11-17,France,Titanium stove,cooking,1,59,returned,2026-11-18,2026-11-23
+20388,2026-11-18,Belgium,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-11-18,2026-11-22
+20389,2026-11-19,Spain,Day 22 backpack,backpacks,2,158,delivered,2026-11-20,2026-11-25
+20390,2026-11-20,Italy,Summit 3 tent,tents,2,918,delivered,2026-11-20,2026-11-24
+20391,2026-11-20,Denmark,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-11-20,2026-11-22
+20392,2026-11-20,Netherlands,Synthetic -5C sleeping bag,sleeping bags,1,149,shipped,2026-11-20,
+20393,2026-11-20,Austria,Day 22 backpack,backpacks,2,158,delivered,2026-11-20,2026-11-25
+20394,2026-11-20,Italy,Day 22 backpack,backpacks,1,79,delivered,2026-11-21,2026-11-25
+20395,2026-11-21,Norway,Fleece midlayer,jackets,1,69,delivered,2026-11-22,2026-11-25
+20396,2026-11-21,Germany,Down 0C sleeping bag,sleeping bags,1,219,delivered,2026-11-21,2026-11-23
+20397,2026-11-21,Sweden,Gas canister 230g,cooking,4,28,returned,2026-11-21,2026-11-26
+20398,2026-11-21,Sweden,Titanium stove,cooking,1,59,delivered,2026-11-21,2026-11-23
+20399,2026-11-22,United Kingdom,Fleece midlayer,jackets,1,69,returned,2026-11-23,2026-11-26
+20400,2026-11-22,Germany,Synthetic -5C sleeping bag,sleeping bags,1,149,delivered,2026-11-22,2026-11-26
+20401,2026-11-22,Switzerland,Ridge 45 backpack,backpacks,1,169,delivered,2026-11-22,2026-11-25
+20402,2026-11-22,Germany,Titanium stove,cooking,1,59,delivered,2026-11-23,2026-11-26
+20403,2026-11-23,Netherlands,Titanium stove,cooking,1,59,delivered,2026-11-24,2026-11-29
+20404,2026-11-23,Norway,Fleece midlayer,jackets,1,69,delivered,2026-11-24,2026-11-29
+20405,2026-11-24,Switzerland,Summit 3 tent,tents,1,459,delivered,2026-11-24,2026-11-29
+20406,2026-11-26,Austria,Trail 2 tent,tents,1,289,returned,2026-11-26,2026-11-28
+20407,2026-11-26,United Kingdom,Gas canister 230g,cooking,2,14,delivered,2026-11-26,2026-11-29
+20408,2026-11-26,Germany,Titanium stove,cooking,2,118,delivered,2026-11-26,2026-12-01
+20409,2026-11-27,Austria,Down 0C sleeping bag,sleeping bags,1,219,processing,,
+20410,2026-11-27,Belgium,Gas canister 230g,cooking,4,28,shipped,2026-11-28,
+20411,2026-11-28,Switzerland,Summit 3 tent,tents,2,918,shipped,2026-11-28,
+20412,2026-11-28,Austria,Fleece midlayer,jackets,1,69,shipped,2026-11-28,
+20413,2026-11-28,Netherlands,Day 22 backpack,backpacks,1,79,processing,,
+20414,2026-11-29,France,Storm rain jacket,jackets,1,199,shipped,2026-11-29,
+20415,2026-11-29,Spain,Synthetic -5C sleeping bag,sleeping bags,1,149,processing,,
+20416,2026-11-29,Netherlands,Gas canister 230g,cooking,2,14,processing,,
+20417,2026-11-30,United Kingdom,Trail 2 tent,tents,1,289,shipped,2026-12-01,
+20418,2026-12-01,Denmark,Storm rain jacket,jackets,1,199,processing,,
+20419,2026-12-02,Belgium,Trail 2 tent,tents,1,289,processing,,
+20420,2026-12-02,Switzerland,Down 0C sleeping bag,sleeping bags,1,219,processing,,

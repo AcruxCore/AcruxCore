@@ -34,6 +34,12 @@ describe('the tool catalogue itself', () => {
     }
   });
 
+  // Cross-cutting FAQ Q119: delete is where a model misreading a request does damage that
+  // cannot be undone, so it stays in the dashboard and the REST API.
+  it('exposes no delete tool', () => {
+    expect(ALL_TOOLS.map((tool) => tool.name).filter((name) => /^(delete|remove)_/.test(name))).toEqual([]);
+  });
+
   it('covers every toolset', () => {
     for (const toolset of ALL_TOOLSETS) {
       expect(ALL_TOOLS.some((tool) => tool.toolset === toolset), toolset).toBe(true);

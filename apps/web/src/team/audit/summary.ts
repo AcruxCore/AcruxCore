@@ -69,6 +69,18 @@ export function auditSummary(entry: AuditEntry): string | null {
       }
       return join([str('promptAlias') ? `alias "${str('promptAlias')}"` : 'default alias', str('fromToolAlias')]);
 
+    // ── Agents & knowledge ──────────────────────────────────────────────────
+    case 'agent_created':
+    case 'agent_deleted':
+    case 'knowledge_base_created':
+    case 'knowledge_base_deleted':
+      return str('name');
+    case 'agent_updated':
+    case 'knowledge_base_updated': {
+      const fields = Array.isArray(m.fields) ? (m.fields as unknown[]).filter((f): f is string => typeof f === 'string') : [];
+      return fields.length > 0 ? fields.join(', ') : null;
+    }
+
     // ── Members & invites ───────────────────────────────────────────────────
     case 'member_invited':
       return join([str('role'), m.emailed === true ? 'emailed' : 'link only']);

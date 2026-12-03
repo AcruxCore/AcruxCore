@@ -1,7 +1,9 @@
 import type { McpServerConfig } from '../config';
+import { agentTools } from './agents';
 import { catalogTools } from './catalog';
 import { evaluationTools } from './evaluations';
 import { gatewayTools } from './gateway';
+import { knowledgeTools } from './knowledge';
 import { promptTools } from './prompts';
 import { traceTools } from './traces';
 import type { AnyToolDefinition } from './types';
@@ -13,13 +15,16 @@ export { defineTool } from './types';
  * Every tool this server can register, in the order toolsets appear to a client.
  *
  * Order is deliberate rather than alphabetical: prompts first because that is the
- * product's centre of gravity, then the things that run (gateway, tools), then the
- * things that observe (traces, evaluations).
+ * product's centre of gravity, then the things that run (gateway, tools), then what an
+ * agent is built from and the agents themselves (knowledge, agents), then the things that
+ * observe (traces, evaluations).
  */
 export const ALL_TOOLS: AnyToolDefinition[] = [
   ...promptTools,
   ...gatewayTools,
   ...catalogTools,
+  ...knowledgeTools,
+  ...agentTools,
   ...traceTools,
   ...evaluationTools,
 ];

@@ -43,6 +43,8 @@ import { notificationsRouter } from './src/notifications';
 import { mcpRouter } from './src/mcp';
 import { unsubscribeRouter } from './src/email/unsubscribe';
 import { onboardingRouter } from './src/onboarding';
+import { knowledgeRouter, documentsRouter, websiteRouter } from './src/knowledge';
+import { agentsRouter, agentRunsRouter, agentConversationsRouter, agentEmbedRouter, embedPublicRouter } from './src/agents';
 import { errorMiddleware } from './src/shared/middleware';
 
 /**
@@ -75,6 +77,18 @@ const INGEST_BODY_LIMIT = '10mb';
  * couple of those in one request. Scoped to the one route, like {@link INGEST_BODY_LIMIT}.
  */
 const COMPLETIONS_BODY_LIMIT = '25mb';
+
+/**
+ * Ceiling for adding or editing a knowledge-base document as JSON (pasted text, a pushed page, a
+ * text edit). The text may be 10 MB, as an uploaded file may, and the dashboard sends back the
+ * whole text of a document it edits, so a 2 MB PDF's extracted text was a 413 at the 1 MB
+ * general limit and could never be edited. 12 MB leaves room for the JSON escaping of quotes and
+ * line breaks. Scoped to the two routes, like {@link INGEST_BODY_LIMIT}.
+ */
+const DOCUMENT_TEXT_BODY_LIMIT = '12mb';
+
+/** `POST /knowledge-bases/:id/documents` and `PATCH /knowledge-bases/:id/documents/:docId`. */
+const DOCUMENT_TEXT_PATH = /^\/api\/v1\/knowledge-bases\/[^/]+\/documents(?:\/[^/]+)?\/?$/;
 
 /**
  * Decides whether an error reaching Express is worth a Sentry event.
@@ -161,6 +175,8 @@ export function createApp(): express.Application {
   app.use('/api/v1/traces', express.json({ limit: INGEST_BODY_LIMIT }));
 
   app.use('/api/v1/gateway/chat/completions', express.json({ limit: COMPLETIONS_BODY_LIMIT }));
+  app.post(DOCUMENT_TEXT_PATH, express.json({ limit: DOCUMENT_TEXT_BODY_LIMIT }));
+  app.patch(DOCUMENT_TEXT_PATH, express.json({ limit: DOCUMENT_TEXT_BODY_LIMIT }));
 
   // 5. Body parsing for every other route.
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
@@ -170,12 +186,24 @@ export function createApp(): express.Application {
   // balancers, Docker HEALTHCHECK and uptime monitors, none of which carry an
   // API key.
   app.use('/api/v1', healthRouter);
+  // Phase 6: the website widget's public routes. No auth; they check the embed and the
+  // origin themselves, so they go ahead of every router that might apply auth to all paths.
+  app.use('/api/v1', embedPublicRouter);
   app.use('/api/v1', apiKeysRouter);
   // Getting-started status: GET /api/v1/onboarding
   app.use('/api/v1', onboardingRouter);
   // Import must be mounted BEFORE prompts/:id routes so "import" isn't matched as an ID
   app.use('/api/v1', importRouter);
   app.use('/api/v1', promptsRouter);
+  // Phase 6: hosted knowledge bases.
+  app.use('/api/v1', knowledgeRouter);
+  app.use('/api/v1', documentsRouter);
+  app.use('/api/v1', websiteRouter);
+  // Phase 6: server-side agents.
+  app.use('/api/v1', agentsRouter);
+  app.use('/api/v1', agentRunsRouter);
+  app.use('/api/v1', agentConversationsRouter);
+  app.use('/api/v1', agentEmbedRouter);
   // Tool analytics (TC7): GET /api/v1/tools/analytics — MUST be mounted BEFORE
   // toolsRouter, which registers GET /tools/:id, or "analytics" gets matched as :id.
   app.use('/api/v1', toolAnalyticsRouter);

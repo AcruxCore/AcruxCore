@@ -44,7 +44,7 @@ async function setupCallerWithCache(email: string, cacheTtlSeconds: number | nul
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', ...registryPrices('gpt-4o-mini'), credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', ...registryPrices('gpt-4o-mini'), credentialId: conn.body.id })
     .expect(201);
 
   // G3: virtual key with cache opt-in.
@@ -117,6 +117,23 @@ describe('gateway response caching pipeline', () => {
     expect(hitRow!.completionTokens).toBe(1);
 
     void agent;
+  });
+
+  it('serves no cached answer once the model is no longer a chat model', async () => {
+    const fetchSpy = mockProvider();
+    const { agent, virtualKey } = await setupCallerWithCache('kind@cache.test', 300);
+    const call = (body: Record<string, unknown>) =>
+      request(app).post('/api/v1/gateway/chat/completions').set('Authorization', `Bearer ${virtualKey}`).send(body);
+    expect((await call(cacheableRequest()).expect(200)).headers['x-gateway-cache']).toBe('miss');
+
+    const model = (await agent.get('/api/v1/gateway/models').expect(200)).body[0] as { id: string };
+    await agent.patch(`/api/v1/gateway/models/${model.id}`).send({ kind: 'decision' }).expect(200);
+
+    for (const body of [cacheableRequest(), { ...cacheableRequest(), stream: true }]) {
+      const res = await call(body).expect(400);
+      expect(res.body.error.code).toBe('MODEL_KIND_MISMATCH');
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('does NOT increment budget spend on a cache hit', async () => {

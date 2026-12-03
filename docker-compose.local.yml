@@ -50,10 +50,18 @@
 #
 # Stop with:              docker compose -f docker-compose.local.yml down
 # Stop and wipe the DB:   docker compose -f docker-compose.local.yml down -v
+#
+# The database volume is `acruxcore-local-pgvector-data`. Older versions of this
+# file ran postgres:16-alpine on a volume named `acruxcore-local-pgdata`, and
+# that volume must never be opened by the pgvector image: alpine (musl) and
+# Debian (glibc) sort text differently, so its text indexes would silently miss
+# rows and let duplicates in. A new file therefore starts on an empty database
+# and leaves the old volume as it was. To bring its data over, see
+# https://docs.acruxcore.com/docs/getting-started/self-host-with-docker#move-data-from-the-old-local-volume
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: acruxcore-local-postgres
     restart: unless-stopped
     environment:
@@ -61,7 +69,8 @@ services:
       POSTGRES_PASSWORD: acruxcore
       POSTGRES_DB: acruxcore
     volumes:
-      - acruxcore-local-pgdata:/var/lib/postgresql/data
+      # Not `acruxcore-local-pgdata`: see the header.
+      - acruxcore-local-pgvector-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U acruxcore"]
       interval: 5s
@@ -107,6 +116,13 @@ services:
       # purpose: rotating it makes every stored provider credential
       # undecryptable, which is pointless churn for a local trial.
       GATEWAY_ENCRYPTION_KEY: ${GATEWAY_ENCRYPTION_KEY:-8+OYoRbp4QqUOmyEVqhXt5xBpkxhYCYGANO6tJVlubI=}
+      # Optional. SQL_* tune the tables-base query runners.
+      SQL_MAX_CONCURRENCY: ${SQL_MAX_CONCURRENCY:-}
+      SQL_MAX_QUEUE: ${SQL_MAX_QUEUE:-}
+      SQL_MAX_PER_TEAM: ${SQL_MAX_PER_TEAM:-}
+      SQL_MEMORY_LIMIT: ${SQL_MEMORY_LIMIT:-}
+      # Optional. File uploads held in memory at once, until each is processed; past it 503 UPLOAD_BUSY.
+      UPLOAD_MAX_IN_FLIGHT: ${UPLOAD_MAX_IN_FLIGHT:-}
       # Blank means "generate one on first boot" (see the header), never a
       # fixed value: Better Auth signs tokens that sign their holder in with it.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
@@ -180,4 +196,4 @@ networks:
   acruxcore-local:
 
 volumes:
-  acruxcore-local-pgdata:
+  acruxcore-local-pgvector-data:

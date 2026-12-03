@@ -2,7 +2,9 @@ import type { Agent } from 'undici';
 import type { ProviderKind } from '../connections/connections.types';
 import { ProviderAdapter, ProviderError, GATEWAY_TIMEOUT_MS, summarizeProviderDetail, parseRetryAfter, OWN_TIMEOUT_CODE } from './adapter';
 import { providerCallSignal } from './timeout';
-import type { ChatMessage, NormalizedRequest, NormalizedResponse, ProviderCredentials, StreamChunk } from './types';
+import type { ChatMessage, EmbedRequest, EmbedResponse, NormalizedRequest, NormalizedResponse, ProviderCredentials, StreamChunk } from './types';
+import { postProviderJson } from './post-provider-json';
+import { estimateTokens } from './token-estimate';
 import { isAnthropicModel } from './models';
 import { parseSseStream } from './sse-parse';
 import { guardedFetch } from './guarded-fetch';
@@ -454,6 +456,46 @@ export class OpenAiAdapter implements ProviderAdapter {
     } finally {
       if (dispatcher) await dispatcher.close();
     }
+  }
+
+  /**
+   * `POST {baseUrl}/embeddings`. Covers OpenAI and every OpenAI-compatible host
+   * (OpenRouter included). The response's `data` is re-ordered by `index`, since the
+   * API does not promise input order.
+   *
+   * @param req - Upstream model and texts.
+   * @param creds - Decrypted API key, optional base URL and connection headers.
+   * @param deadline - Optional extra abort signal.
+   * @returns Vectors in input order and the billed prompt tokens, estimated from the texts
+   *   (and marked `estimated`) when the host reports no usage.
+   * @throws {ProviderError} On a provider error, or a 2xx body without a `data` list.
+   */
+  async embed(req: EmbedRequest, creds: ProviderCredentials, deadline?: AbortSignal): Promise<EmbedResponse> {
+    const { baseUrl, custom } = this.resolveBaseUrl(creds);
+    const data = (await postProviderJson(
+      `${baseUrl}/embeddings`,
+      { ...creds.headers, Authorization: `Bearer ${creds.apiKey}` },
+      { model: req.model, input: req.input },
+      custom,
+      this.label,
+      deadline,
+    )) as { data?: Array<{ index: number; embedding: number[] }>; usage?: { prompt_tokens?: number }; error?: { message?: string } };
+    if (!Array.isArray(data.data) || data.data.length !== req.input.length) {
+      throw new ProviderError(
+        `${this.label} returned no embeddings`,
+        502,
+        undefined,
+        false,
+        data.error?.message ?? 'The response had no data list for the inputs sent.',
+      );
+    }
+    const vectors = [...data.data].sort((a, b) => a.index - b.index).map((d) => d.embedding);
+    const reported = data.usage?.prompt_tokens;
+    if (typeof reported === 'number') return { vectors, usage: { promptTokens: reported } };
+    // Some self-hosted and proxy embedding servers send no usage. Counting 0 would price a
+    // paid model at $0 and leave TPM and budgets blind, so estimate, as for Gemini.
+    const promptTokens = req.input.reduce((n, t) => n + estimateTokens(t, req.model), 0);
+    return { vectors, usage: { promptTokens, estimated: true } };
   }
 }
 

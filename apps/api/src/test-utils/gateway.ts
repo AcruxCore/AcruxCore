@@ -37,7 +37,7 @@ export async function registerTestModel(
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName, upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName, upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
   return publicName;
 }

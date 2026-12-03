@@ -24,6 +24,12 @@ import { VirtualKeysPage } from '@/gateway/VirtualKeysPage';
 import { BudgetsPage } from '@/gateway/BudgetsPage';
 import { ToolsPage } from '@/tools/ToolsPage';
 import { ToolDetailPage } from '@/tools/ToolDetailPage';
+import { KnowledgeListPage } from '@/knowledge/KnowledgeListPage';
+import { DocumentPage } from '@/knowledge/DocumentPage';
+import { KnowledgeDetailPage } from '@/knowledge/KnowledgeDetailPage';
+import { AgentListPage } from '@/agents/AgentListPage';
+import { AgentEditorPage } from '@/agents/AgentEditorPage';
+import { AgentChatPage } from '@/agents/AgentChatPage';
 import { SecretsPage } from '@/secrets/SecretsPage';
 import {
   TraceDetailPage,
@@ -128,6 +134,13 @@ export function App() {
             paths still resolve so links, bookmarks and older docs keep working. */}
         <Route path="/tools" element={<ToolsPage />} />
         <Route path="/tools/:id" element={<ToolDetailPage />} />
+        <Route path="/knowledge" element={<KnowledgeListPage />} />
+        <Route path="/knowledge/:id" element={<KnowledgeDetailPage />} />
+        <Route path="/knowledge/:id/documents/:docId" element={<DocumentPage />} />
+        <Route path="/agents" element={<AgentListPage />} />
+        <Route path="/agents/new" element={<AgentEditorPage />} />
+        <Route path="/agents/:id" element={<AgentEditorPage />} />
+        <Route path="/agents/:id/chat" element={<AgentChatPage />} />
         <Route path="/gateway/tools" element={<Navigate to="/tools" replace />} />
         <Route path="/gateway/tools/analytics" element={<Navigate to="/tools?tab=analytics" replace />} />
         <Route path="/gateway/tools/:id" element={<LegacyToolRedirect />} />

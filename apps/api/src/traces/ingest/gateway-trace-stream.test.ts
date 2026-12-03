@@ -42,7 +42,7 @@ async function createOpenAiConnection(agent: ReturnType<typeof request.agent>): 
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: res.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: res.body.id })
     .expect(201);
 }
 

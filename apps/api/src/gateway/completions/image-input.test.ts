@@ -95,7 +95,7 @@ async function arrange(provider: 'openai_compatible' | 'anthropic' | 'gemini', u
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'vision', upstreamModel, credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+    .send({ kind: 'chat', publicName: 'vision', upstreamModel, credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
     .expect(201);
   return { agent, teamId: teamId as string };
 }

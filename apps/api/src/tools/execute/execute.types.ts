@@ -13,6 +13,16 @@ export const ExecuteBodySchema = z.object({
 });
 export type ExecuteBodyDto = z.infer<typeof ExecuteBodySchema>;
 
+/** Options an in-process caller passes to `ToolExecuteService.execute`; never read from a request body. */
+export interface ExecuteOptions {
+  /**
+   * Whether the tool span stores its payload (arguments, sent body, upstream answer). Omitted,
+   * the team's `capture_payloads` setting decides. An agent run passes the choice it already
+   * resolved, so a per-call override reaches its tool spans too.
+   */
+  capturePayloads?: boolean;
+}
+
 /**
  * One classified failure, as the execute response reports it. `type` is a
  * `SpanErrorType`; the same pair is written onto the span's attributes.

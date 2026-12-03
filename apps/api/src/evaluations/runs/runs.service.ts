@@ -43,6 +43,8 @@ import type {
 } from './runs.types';
 import type { RunReport } from './report.types';
 import { assertModelRegistered, resolveJudgePromptVersion } from '../judge';
+import { AgentsRepository } from '../../agents/agents.repository';
+import { AliasesRepository } from '../../prompts/aliases/aliases.repository';
 
 /**
  * Business logic for starting and reading experiment runs: freezes the
@@ -189,6 +191,7 @@ export class RunsService {
             runId: run.id,
             cellKey: cell.cellKey,
             promptVersionId: cell.promptVersionId,
+            ...(cell.agentId ? { agentId: cell.agentId } : {}),
             variantLabel: cell.variantLabel,
             variantKind: cell.variantKind,
             model: cell.model,
@@ -719,6 +722,30 @@ export class RunsService {
   }
 
   /**
+   * The one cell of an agent experiment (phase 6), labelled with the agent's name. Its
+   * model is the agent's override, or the default model of the version its prompt alias
+   * serves now; the run itself re-resolves it, this only labels the cell.
+   *
+   * @throws {NotFoundError} The agent was deleted since the experiment was created.
+   */
+  private async agentCell(teamId: string, agentId: string): Promise<RunGridCell> {
+    const agent = await new AgentsRepository().findById(teamId, agentId);
+    if (!agent) throw new NotFoundError('Agent not found. It may have been deleted since this experiment was created.');
+    const target = agent.model
+      ? null
+      : await new AliasesRepository().findByPromptName(teamId, agent.prompt.name, agent.promptAlias);
+    const model = agent.model?.publicName ?? target?.model ?? 'prompt default';
+    return {
+      cellKey: `${agent.name}|${model}`,
+      variantKind: 'agent',
+      agentId: agent.id,
+      variantLabel: agent.name,
+      model,
+      isProductionBaseline: false,
+    };
+  }
+
+  /**
    * Resolves the full (prompt-version × model) grid for a run: one cell per
    * explicit `config.versionIds × config.models` pair, plus — when the
    * experiment names a `promptId` that resolves for this team — one
@@ -743,6 +770,7 @@ export class RunsService {
     promptId: string | null,
     config: ExperimentConfig,
   ): Promise<RunGridCell[]> {
+    if (config.kind === 'agent') return [await this.agentCell(teamId, config.agentId!)];
     const cells: RunGridCell[] = [];
 
     // Resolve the run's comparison baseline up front, so an explicit cell

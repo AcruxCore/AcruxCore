@@ -35,7 +35,7 @@ async function addCredentialAndModel(ctx: TestAuthContext): Promise<void> {
   await request(app)
     .post('/api/v1/gateway/models')
     .set(authHeaders(ctx))
-    .send({ publicName: 'support-model', upstreamModel: 'gpt-4o-mini', credentialId: cred.body.id })
+    .send({ kind: 'chat', publicName: 'support-model', upstreamModel: 'gpt-4o-mini', credentialId: cred.body.id })
     .expect(201);
 }
 
@@ -62,6 +62,22 @@ describe('GET /api/v1/onboarding', () => {
     expect(await status(owner)).toEqual({
       credential: false, model: false, apiKey: false, firstRequest: false,
     });
+  });
+
+  it('an embedding model alone does not tick the model step', async () => {
+    const owner = await signupTestUser(app);
+    const cred = await request(app)
+      .post('/api/v1/gateway/connections')
+      .set(authHeaders(owner))
+      .send({ provider: 'openai', label: 'onboarding', apiKey: 'sk-onboarding-not-real' })
+      .expect(201);
+    await request(app)
+      .post('/api/v1/gateway/models')
+      .set(authHeaders(owner))
+      .send({ kind: 'embedding', publicName: 'embedder', upstreamModel: 'text-embedding-3-small', credentialId: cred.body.id })
+      .expect(201);
+
+    expect((await status(owner)).model).toBe(false);
   });
 
   it('owner finishes setup → an editor and a viewer of the same team see every step done', async () => {

@@ -89,7 +89,7 @@ async function arrange(provider: "openai_compatible" | "openai") {
     .expect(201);
   await agent
     .post("/api/v1/gateway/models")
-    .send({
+    .send({ kind: 'chat',
       publicName: "m",
       upstreamModel: "gpt-6-luna",
       credentialId: conn.body.id,

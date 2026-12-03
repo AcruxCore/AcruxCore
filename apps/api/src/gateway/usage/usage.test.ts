@@ -166,7 +166,7 @@ describe('GET /api/v1/gateway/requests', () => {
     );
 
     const conn = await agent.post('/api/v1/gateway/connections').send({ provider: 'openai', label: 't', apiKey: 'sk-test-000000000000AB12', config: {} }).expect(201);
-    await agent.post('/api/v1/gateway/models').send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id }).expect(201);
+    await agent.post('/api/v1/gateway/models').send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id }).expect(201);
     const p = await agent.post('/api/v1/prompts').send({ name: 'greeting' }).expect(201);
     const v1 = await agent.post(`/api/v1/prompts/${p.body.id}/versions`).send({ messages: [{ role: 'system', content: 'Hello {{ name }}' }] }).expect(201);
     await agent.post('/api/v1/gateway/chat/completions').send({ model: 'gpt-4o-mini', prompt: { name: 'greeting', alias: 'production', variables: { name: 'Al' } } }).expect(200);

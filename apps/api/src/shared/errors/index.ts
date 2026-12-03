@@ -21,4 +21,6 @@ export {
   SearchTimeoutError,
 } from './http-errors';
 export { RunNotReadyError } from './run-not-ready-error';
+export { UploadAbortedError } from './upload-aborted-error';
+export { UploadBusyError } from './upload-busy-error';
 export { formatIssuePath, firstIssueMessage } from './zod-issue';

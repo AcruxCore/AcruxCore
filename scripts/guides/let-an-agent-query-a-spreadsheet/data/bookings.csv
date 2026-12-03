@@ -1,0 +1,61 @@
+booking_id,trip,country,travellers,total_eur,booked_on,status
+B-1013,Lisbon and the Atlantic coast,France,4,3920,2026-06-17,confirmed
+B-1060,Lisbon and the Atlantic coast,Sweden,3,2940,2026-06-20,confirmed
+B-1040,Lapland northern lights,Sweden,3,4350,2026-06-22,confirmed
+B-1028,Lapland northern lights,Netherlands,2,2900,2026-06-25,cancelled
+B-1031,Kyoto autumn colours,Poland,4,9200,2026-06-27,cancelled
+B-1008,Lapland northern lights,Italy,4,5800,2026-07-02,confirmed
+B-1044,Lisbon and the Atlantic coast,United Kingdom,2,1960,2026-07-02,confirmed
+B-1020,Lapland northern lights,Netherlands,3,4350,2026-07-05,confirmed
+B-1004,Lapland northern lights,Canada,2,2900,2026-07-17,confirmed
+B-1038,Lisbon and the Atlantic coast,Japan,2,1960,2026-07-20,confirmed
+B-1010,Lapland northern lights,Sweden,1,1450,2026-07-26,confirmed
+B-1036,Lapland northern lights,Germany,2,2900,2026-07-26,confirmed
+B-1034,Kyoto autumn colours,Poland,2,4600,2026-07-27,confirmed
+B-1035,Kyoto autumn colours,Australia,2,4600,2026-08-02,cancelled
+B-1021,Lapland northern lights,France,3,4350,2026-08-05,cancelled
+B-1001,Kyoto autumn colours,Poland,2,4600,2026-08-06,confirmed
+B-1012,Lisbon and the Atlantic coast,United Kingdom,4,3920,2026-08-06,cancelled
+B-1007,Lisbon and the Atlantic coast,Sweden,2,1960,2026-08-14,confirmed
+B-1037,Lapland northern lights,Netherlands,3,4350,2026-08-15,cancelled
+B-1050,Lisbon and the Atlantic coast,Netherlands,2,1960,2026-08-17,confirmed
+B-1047,Lapland northern lights,Japan,1,1450,2026-08-18,confirmed
+B-1019,Lapland northern lights,Canada,2,2900,2026-08-22,confirmed
+B-1045,Lapland northern lights,Germany,1,1450,2026-08-22,confirmed
+B-1017,Lapland northern lights,Canada,2,2900,2026-08-26,confirmed
+B-1052,Lisbon and the Atlantic coast,Canada,2,1960,2026-08-26,confirmed
+B-1041,Lisbon and the Atlantic coast,Canada,3,2940,2026-08-28,confirmed
+B-1059,Lapland northern lights,United States,4,5800,2026-09-04,confirmed
+B-1033,Kyoto autumn colours,Japan,2,4600,2026-09-06,confirmed
+B-1049,Lapland northern lights,Netherlands,2,2900,2026-09-07,confirmed
+B-1055,Lisbon and the Atlantic coast,Japan,1,980,2026-09-08,confirmed
+B-1032,Lapland northern lights,Netherlands,2,2900,2026-09-21,confirmed
+B-1051,Lapland northern lights,United Kingdom,2,2900,2026-09-22,cancelled
+B-1046,Lapland northern lights,Italy,3,4350,2026-09-24,cancelled
+B-1054,Lisbon and the Atlantic coast,Italy,2,1960,2026-09-25,confirmed
+B-1009,Lapland northern lights,Japan,4,5800,2026-09-27,confirmed
+B-1056,Lapland northern lights,Canada,4,5800,2026-09-29,confirmed
+B-1039,Kyoto autumn colours,Canada,1,2300,2026-09-30,confirmed
+B-1005,Kyoto autumn colours,France,4,9200,2026-10-02,confirmed
+B-1023,Lisbon and the Atlantic coast,United States,1,980,2026-10-03,confirmed
+B-1025,Kyoto autumn colours,Spain,3,6900,2026-10-09,confirmed
+B-1026,Lisbon and the Atlantic coast,Japan,2,1960,2026-10-15,confirmed
+B-1024,Lisbon and the Atlantic coast,Italy,2,1960,2026-10-17,confirmed
+B-1003,Lapland northern lights,United Kingdom,2,2900,2026-10-20,confirmed
+B-1029,Lisbon and the Atlantic coast,Australia,2,1960,2026-10-21,confirmed
+B-1027,Lisbon and the Atlantic coast,Australia,2,1960,2026-10-23,confirmed
+B-1006,Lapland northern lights,Italy,3,4350,2026-10-27,confirmed
+B-1016,Lapland northern lights,France,2,2900,2026-10-31,confirmed
+B-1042,Lapland northern lights,Italy,2,2900,2026-11-04,confirmed
+B-1002,Lapland northern lights,Japan,3,4350,2026-11-08,confirmed
+B-1053,Lisbon and the Atlantic coast,Canada,2,1960,2026-11-08,confirmed
+B-1030,Lapland northern lights,Netherlands,2,2900,2026-11-12,confirmed
+B-1048,Lapland northern lights,Italy,2,2900,2026-11-14,confirmed
+B-1015,Lapland northern lights,Poland,2,2900,2026-11-15,confirmed
+B-1011,Lapland northern lights,Sweden,3,4350,2026-11-16,cancelled
+B-1014,Lapland northern lights,United States,1,1450,2026-11-21,confirmed
+B-1058,Lapland northern lights,Spain,3,4350,2026-11-22,confirmed
+B-1043,Lapland northern lights,United States,4,5800,2026-11-24,confirmed
+B-1018,Lisbon and the Atlantic coast,Canada,2,1960,2026-11-25,confirmed
+B-1022,Lisbon and the Atlantic coast,Japan,1,980,2026-11-27,confirmed
+B-1057,Lisbon and the Atlantic coast,Netherlands,2,1960,2026-11-28,confirmed

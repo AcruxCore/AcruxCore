@@ -113,6 +113,20 @@ export const keys = {
   toolVersion: (id: string, versionNumber: number) => ['tools', id, 'versions', versionNumber] as const,
   // Secrets (TC4)
   secrets: ['secrets'] as const,
+  // Knowledge bases + agents (phase 6). Every knowledge key starts with 'knowledge', so one
+  // invalidate of ['knowledge'] refreshes lists, details and documents after any write.
+  knowledgeBases: ['knowledge', 'list'] as const,
+  knowledgeBase: (id: string) => ['knowledge', 'base', id] as const,
+  knowledgeDocuments: (id: string) => ['knowledge', 'documents', id] as const,
+  knowledgeSitemap: (id: string) => ['knowledge', 'sitemap', id] as const,
+  knowledgeDocument: (id: string, docId: string) => ['knowledge', 'document', id, docId] as const,
+  knowledgeChunks: (id: string, docId: string) => ['knowledge', 'chunks', id, docId] as const,
+  knowledgeRows: (id: string, docId: string, offset: number) => ['knowledge', 'rows', id, docId, offset] as const,
+  agents: ['agents', 'list'] as const,
+  agent: (id: string) => ['agents', 'detail', id] as const,
+  agentRuns: (id: string, page: number) => ['agents', 'runs', id, page] as const,
+  agentConversations: (id: string) => ['agents', 'conversations', id] as const,
+  agentConversation: (id: string, cid: string) => ['agents', 'conversation', id, cid] as const,
   // Online Evaluation Rules
   evalRules: ['eval-rules'] as const,
   evalRule: (id: string) => ['eval-rules', id] as const,

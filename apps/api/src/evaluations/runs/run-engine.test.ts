@@ -62,7 +62,7 @@ async function createConnection(agent: ReturnType<typeof request.agent>): Promis
 async function registerModel(agent: ReturnType<typeof request.agent>, credentialId: string, name = 'gpt-4o-mini'): Promise<void> {
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: name, upstreamModel: name, credentialId })
+    .send({ kind: 'chat', publicName: name, upstreamModel: name, credentialId })
     .expect(201);
 }
 
@@ -402,7 +402,7 @@ describe('processCell', () => {
       .expect(201);
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'haiku', upstreamModel: 'claude-haiku-5-5', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+      .send({ kind: 'chat', publicName: 'haiku', upstreamModel: 'claude-haiku-5-5', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
       .expect(201);
 
     const prompt = (await agent.post('/api/v1/prompts').send({ name: 'docs-qa' }).expect(201)).body;
@@ -842,7 +842,7 @@ describe('the judge model is chosen by the caller, never by the server', () => {
     // body proves which registry entry the judge call resolved.
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'team-judge', upstreamModel: 'gpt-4.1', credentialId: credId })
+      .send({ kind: 'chat', publicName: 'team-judge', upstreamModel: 'gpt-4.1', credentialId: credId })
       .expect(201);
 
     const prompt = (await agent.post('/api/v1/prompts').send({ name: 'greeting' }).expect(201)).body;

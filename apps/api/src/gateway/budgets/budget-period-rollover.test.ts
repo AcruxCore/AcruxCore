@@ -106,7 +106,7 @@ async function keyWithDayBudget() {
     .expect(201);
   await agent
     .post("/api/v1/gateway/models")
-    .send({ publicName: "m", upstreamModel: "m", credentialId: conn.body.id, inputPricePerM: 10, outputPricePerM: 10 })
+    .send({ kind: 'chat', publicName: "m", upstreamModel: "m", credentialId: conn.body.id, inputPricePerM: 10, outputPricePerM: 10 })
     .expect(201);
   const key = await agent.post("/api/v1/gateway/keys").send({ name: "app" }).expect(201);
   const budget = await agent
@@ -157,7 +157,7 @@ describe("budget period rollover with a call in flight", () => {
       .expect(201);
     await agent
       .post("/api/v1/gateway/models")
-      .send({ publicName: "m", upstreamModel: "m", credentialId: conn.body.id, inputPricePerM: 10, outputPricePerM: 10 })
+      .send({ kind: 'chat', publicName: "m", upstreamModel: "m", credentialId: conn.body.id, inputPricePerM: 10, outputPricePerM: 10 })
       .expect(201);
     const key = await agent.post("/api/v1/gateway/keys").send({ name: "app" }).expect(201);
     const budget = await agent

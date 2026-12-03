@@ -152,7 +152,7 @@ export const traceTools: AnyToolDefinition[] = [
         .optional()
         .describe('Bucket dimension. Default "day".'),
       kind: z
-        .enum(['llm', 'tool', 'retrieval', 'embedding', 'agent', 'chain', 'other'])
+        .enum(['llm', 'tool', 'retrieval', 'embedding', 'agent', 'chain', 'other', 'rerank', 'decision'])
         .optional()
         .describe('Restrict to one span kind.'),
       model: z.string().optional().describe('Restrict to one exact model.'),

@@ -1360,10 +1360,11 @@ export type acruxcoreErrorCode =
   | 'PROVIDER_ERROR'     // BYO: non-2xx response from the caller's own provider endpoint
   | 'OTEL_NOT_AVAILABLE'          // otel.register(): OTel peer dependencies not installed
   | 'UNKNOWN_INSTRUMENTOR'        // otel.register(): instrument name outside SUPPORTED_FRAMEWORKS
-  | 'INSTRUMENTOR_NOT_INSTALLED'; // otel.register(): framework or OpenInference package missing
+  | 'INSTRUMENTOR_NOT_INSTALLED' // otel.register(): framework or OpenInference package missing
+  | 'STREAM_ENDED';               // agents.run(): the run's event stream closed before the run finished
 
 /** What a reported span represents. Mirrors the API's `span_kind` enum. */
-export type SpanKind = 'llm' | 'tool' | 'retrieval' | 'embedding' | 'agent' | 'chain' | 'other';
+export type SpanKind = 'llm' | 'tool' | 'retrieval' | 'embedding' | 'agent' | 'chain' | 'other' | 'rerank' | 'decision';
 
 /** Terminal status of a reported span. Mirrors the API's `span_status` enum. */
 export type SpanStatus = 'ok' | 'error' | 'unset';

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { ApiError, useCreatePersonalKey, useTools } from '@/api';
+import { ApiError, useAgents, useCreatePersonalKey, useModels, useTools } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
 import { ConnectionDialog } from '@/gateway/ConnectionDialog';
 import { ModelDialog } from '@/gateway/ModelDialog';
@@ -20,6 +20,9 @@ import { BYO_GUIDE_URL, DOCS_GUIDES } from '@/gateway/StoredKeyRequired';
 export const FROM_SIGN_IN_PARAM = 'from';
 const FROM_SIGN_IN_VALUE = 'signin';
 
+/** The tutorial the agent step and the next-guides list both point to. */
+const WEBSITE_CHATBOT_TUTORIAL = 'https://docs.acruxcore.com/docs/tutorials/build-a-chatbot-for-your-website';
+
 
 /**
  * Optional features to try once the first request works. Shown as links, not as
@@ -27,6 +30,11 @@ const FROM_SIGN_IN_VALUE = 'signin';
  * the checklist unfinished.
  */
 const NEXT_GUIDES: { title: string; summary: string; href: string }[] = [
+  {
+    title: 'Build a chatbot for your website',
+    summary: 'Read your site into a knowledge base from its sitemap, and put an agent that answers from it on your site.',
+    href: WEBSITE_CHATBOT_TUTORIAL,
+  },
   {
     title: 'Connect a tool to a prompt',
     summary: 'Bind a catalog tool to a prompt, and choose which build of it each prompt alias calls.',
@@ -95,7 +103,10 @@ export function GettingStartedPage() {
   const [searchParams] = useSearchParams();
   const fromSignIn = searchParams.get(FROM_SIGN_IN_PARAM) === FROM_SIGN_IN_VALUE;
 
-  const { loaded, failed, retry, path, setPath, steps, active, doneCount, isDone, connections, models } = useChecklist({ poll: true });
+  const { loaded, failed, retry, path, setPath, steps, active, doneCount, isDone, connections } = useChecklist({ poll: true });
+  // Chat models only: the list is newest first across every kind, and the snippets send a chat
+  // completion, which an embedding, rerank or decision model refuses with MODEL_KIND_MISMATCH.
+  const models = useModels('chat');
   const createKey = useCreatePersonalKey();
   const toast = useToast();
 
@@ -109,6 +120,7 @@ export function GettingStartedPage() {
   // Poll only once the optional tool step can open: before the first request it is not
   // shown, so a tab left on step 1 should not read /tools every 5 s.
   const tools = useTools({ pollWhileEmptyMs: isDone('firstRequest') ? 5_000 : undefined });
+  const agents = useAgents();
   // The credential and model forms open here, over the checklist, rather than on their
   // own pages: leaving for /gateway/connections stranded people there with no way back
   // to the next step except the sidebar.
@@ -147,6 +159,7 @@ export function GettingStartedPage() {
   const directSnippet = buildDirectSnippet(directLang, directProvider, { baseUrl, apiKey: newKey, model: null });
   const toolSnippet = buildToolSnippet(toolLang, path, directProvider, { baseUrl, apiKey: newKey, model });
   const toolCount = tools.data?.length ?? 0;
+  const agentCount = agents.data?.length ?? 0;
 
   const onCreateKey = async () => {
     try {
@@ -452,6 +465,39 @@ export function GettingStartedPage() {
             </p>
           )}
         </Step>
+
+        {/* Optional, and only on the gateway path: an agent runs on AcruxCore with the
+            team's stored provider key, which the direct path never adds. It opens only
+            once the tool step is done, so one step is open at a time. */}
+        {path === 'gateway' && (
+          <Step
+            n={steps.length + 2}
+            title="Build an agent that answers from your data"
+            optional
+            done={agentCount > 0}
+            active={isDone('firstRequest') && toolCount > 0 && agents.isSuccess && agentCount === 0}
+            summary={
+              agentCount > 0
+                ? `Your team has ${agentCount} agent${agentCount === 1 ? '' : 's'}.`
+                : 'Put your documents, spreadsheets or website in a knowledge base, and let an agent answer from it.'
+            }
+          >
+            <p className="text-[13px] text-muted">
+              Create a knowledge base and add files, or your site&apos;s sitemap so AcruxCore reads its pages. Then
+              create an agent from a prompt, a chat model and the knowledge base, and ask it a question on its Chat
+              page. One script tag puts the agent on your website.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/knowledge"><Button variant="primary">Create a knowledge base</Button></Link>
+              <Link to="/agents"><Button>Create an agent</Button></Link>
+            </div>
+            <p className="text-[12.5px] text-faint">
+              <a href={WEBSITE_CHATBOT_TUTORIAL} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                Tutorial: build a chatbot for your website
+              </a>
+            </p>
+          </Step>
+        )}
       </ol>
 
       <p className="text-[12.5px] text-faint">

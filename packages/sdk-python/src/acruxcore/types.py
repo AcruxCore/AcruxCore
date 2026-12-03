@@ -19,7 +19,7 @@ except ImportError:  # pragma: no cover
 
 # --- Enums (as string literals, mirroring the API) -------------------------
 
-SpanKind = Literal["llm", "tool", "retrieval", "embedding", "agent", "chain", "other"]
+SpanKind = Literal["llm", "tool", "retrieval", "embedding", "agent", "chain", "other", "rerank", "decision"]
 SpanStatus = Literal["ok", "error", "unset"]
 #: How a span failed, as ``traces.list(error_type=...)`` filters it.
 SpanErrorType = Literal[

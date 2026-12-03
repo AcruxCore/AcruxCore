@@ -12,6 +12,40 @@ changelog: <https://docs.acruxcore.com/changelog>
 
 ## Unreleased
 
+## 0.25.0 — 2026-12-03
+
+### Added
+
+- `SpanKind` includes `rerank` and `decision`, the kinds of an agent search's rerank and decision spans.
+- `client.agents.run()` / `run_agent()` run a server-side agent and return its answer, steps and trace id.
+- `client.agents.stream()` / `stream_agent()` yield each step as the agent takes it.
+- `client.knowledge_bases`: create, list, get, update and delete knowledge bases; `add_text`,
+  `upload_files` (PDF, Markdown, text), `list_documents`, `delete_document`, `reprocess_document`, `search`.
+- `knowledge_bases.create(kind="tables")` makes a tables base; `chunk_strategy` sets how a documents base splits text.
+- `knowledge_bases`: `get_document`, `update_document`, `list_chunks`, `update_chunk` and `delete_chunk` edit stored text.
+- `knowledge_bases`: `list_rows`, `add_row`, `update_row` and `delete_row` edit a table; `query(kb_id, sql)` runs a SELECT.
+- A decimal sent to a whole-number column widens it to `DOUBLE`; the returned document carries the new type.
+- `search()` takes `rerank_model_id`, `decider_model_id` and `decider_threshold`; `search_detailed()` also returns dropped chunks and stages.
+- `agents.create()` and `update()` take `rerank_model_id`, `decider_model_id` and `decider_threshold` per knowledge base.
+- `upload_files()` accepts `.docx` for documents bases and `.csv` / `.xlsx` for tables bases.
+- `client.agents.create()`, `list()`, `get()`, `update()` and `delete()` manage agents; `list_runs()` and `get_run()` read runs.
+- `client.models.list()` returns the team's gateway models, so code can find a model's id by its name.
+- `GatewayModel.kind` says what a model is for (`GatewayModelKind`: `chat`, `embedding`, `decision`, `rerank`);
+  `models.list(kind=...)` filters by it.
+- Rerank uses the team's own Jina connection: `rerank_model_id` takes a gateway model of kind `rerank`,
+  and an attachment's `rerank_model` is that model's public name.
+- `AcruxCoreSync` gains `agents`, `knowledge_bases` and `models`; `agents.stream()` is a plain iterator there.
+- For a tables base, `KnowledgeBase.embedding_model_id`, `embedding_model` and `dimensions` are `None`.
+- If the server itself errors after a run started (not a failed run), `agents.run()` raises API_ERROR
+  with the server's message and the run id.
+- A connection dropped mid-run raises STREAM_ENDED naming the run, from `run()` and `stream()`.
+- `AcruxCoreSync` has `run_agent()` and `stream_agent()`, like the async client.
+- `upload_files()` reads files in a worker thread, so a large upload does not block the event loop.
+- `upload_files()` sends requests of at most 10 MB and 20 files and merges the documents, to fit a
+  proxy's 11 MB body limit. A proxy's HTML 413 says the body is too large.
+- `KnowledgeDocument` has `source`, `source_url` and `fetched_at`, `KnowledgeSearchHit` has
+  `source_url`, and `status` can be `needs_content`.
+
 ## 0.24.0 — 2026-11-24
 
 ### Added

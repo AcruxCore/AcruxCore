@@ -16,6 +16,9 @@ import type {
 } from './types';
 import { parseSseStream } from './sse-parse';
 import { guardedFetch } from './guarded-fetch';
+import { postProviderJson } from './post-provider-json';
+import { estimateTokens } from './token-estimate';
+import type { EmbedRequest, EmbedResponse } from './types';
 import { contentText, parseDataImageUrl } from './message-content';
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
@@ -528,6 +531,35 @@ export class GeminiAdapter implements ProviderAdapter {
       if (dispatcher) await dispatcher.close();
     }
   }
+
+  /**
+   * `POST {base}/models/{model}:batchEmbedContents`. Gemini reports no token usage for
+   * embeddings, so the billed count is estimated from the texts.
+   *
+   * @param req - Upstream model and texts.
+   * @param creds - Decrypted API key (sent as `x-goog-api-key`); `baseUrl` overrides the host.
+   * @param deadline - Optional extra abort signal.
+   * @returns Vectors in input order and the estimated prompt tokens.
+   * @throws {ProviderError} On a provider error, or a body without one embedding per input.
+   */
+  async embed(req: EmbedRequest, creds: ProviderCredentials, deadline?: AbortSignal): Promise<EmbedResponse> {
+    const baseUrl = (creds.baseUrl ?? GEMINI_BASE_URL).replace(/\/+$/, '');
+    const model = req.model.startsWith('models/') ? req.model : `models/${req.model}`;
+    const data = (await postProviderJson(
+      `${baseUrl}/${model}:batchEmbedContents`,
+      { 'x-goog-api-key': creds.apiKey },
+      { requests: req.input.map((text) => ({ model, content: { parts: [{ text }] } })) },
+      creds.baseUrl !== undefined,
+      'Gemini',
+      deadline,
+    )) as { embeddings?: Array<{ values: number[] }> };
+    if (!Array.isArray(data.embeddings) || data.embeddings.length !== req.input.length) {
+      throw new ProviderError('Gemini returned no embeddings', 502, undefined, false);
+    }
+    const promptTokens = req.input.reduce((n, t) => n + estimateTokens(t, req.model), 0);
+    return { vectors: data.embeddings.map((e) => e.values), usage: { promptTokens, estimated: true } };
+  }
+
 }
 
 /** Singleton Gemini adapter. */

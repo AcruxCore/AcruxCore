@@ -48,7 +48,7 @@ async def test_blocked_connection_is_called_once(api_server: str) -> None:
         assert conn.status_code == 201, conn.text
         model = await c.post(
             "/gateway/models",
-            json={"publicName": "blocked-model", "upstreamModel": "gpt-4o-mini", "credentialId": conn.json()["id"]},
+            json={"kind": "chat", "publicName": "blocked-model", "upstreamModel": "gpt-4o-mini", "credentialId": conn.json()["id"]},
             headers=headers,
         )
         assert model.status_code == 201, model.text

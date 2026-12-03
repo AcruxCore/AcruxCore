@@ -115,10 +115,13 @@ function checkHeaders(headers: unknown, ctx: z.RefinementCtx, allowNull: boolean
   }
 }
 
-/** The supported provider kinds; mirrors the Prisma `provider_kind` enum. */
-export const ProviderKindSchema = z.enum(['openai', 'anthropic', 'openai_compatible', 'gemini', 'runware']);
+/**
+ * The supported provider kinds; mirrors the Prisma `provider_kind` enum. `jina` serves rerank
+ * models only: it has no chat endpoint and no model list (phase-6 FAQ Q8).
+ */
+export const ProviderKindSchema = z.enum(['openai', 'anthropic', 'openai_compatible', 'gemini', 'runware', 'jina']);
 
-/** A provider kind value (`'openai' | 'anthropic' | 'openai_compatible' | 'gemini' | 'runware'`). */
+/** A provider kind value (`'openai' | 'anthropic' | 'openai_compatible' | 'gemini' | 'runware' | 'jina'`). */
 export type ProviderKind = z.infer<typeof ProviderKindSchema>;
 
 /**
@@ -132,7 +135,7 @@ function isInvalidOrBlockedBaseUrl(baseUrl: unknown): boolean {
 
 /**
  * Provider kinds whose adapter actually reads `creds.baseUrl` at request time
- * (`openai.adapter.ts`, `gemini.adapter.ts`). `runware` is excluded like `anthropic`: its
+ * (`openai.adapter.ts`, `gemini.adapter.ts`, `rerank/jina.rerank-adapter.ts`). `runware` is excluded like `anthropic`: its
  * adapter always calls Runware's own host. `anthropic` is deliberately excluded:
  * `anthropic.adapter.ts` never reads `creds.baseUrl` and always calls its hardcoded
  * host, so an anthropic connection's `config.base_url` (if present at all) is inert —
@@ -143,6 +146,7 @@ const BASE_URL_AWARE_PROVIDERS: ReadonlySet<ProviderKind> = new Set([
   'openai',
   'openai_compatible',
   'gemini',
+  'jina',
 ]);
 
 /**

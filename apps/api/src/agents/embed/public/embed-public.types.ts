@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { RatingSchema } from '../../../traces/feedback/feedback.types';
+import { isStorableText } from '../../runs/storable-text';
+
+/** The header that carries the visitor's token. */
+export const VISITOR_HEADER = 'x-acrux-visitor';
+
+/** A visitor token: 32–128 URL-safe characters the widget generates once per browser. */
+export const VisitorTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, 'The X-Acrux-Visitor header must be 32 to 128 letters, digits, - or _.');
+
+/** Body of `POST /embed/:publicId/messages`. */
+export const WidgetMessageSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, 'The message is empty.')
+    .max(2000, 'The message is longer than 2000 characters.')
+    // Stored as sent: a NUL or half an emoji would fail the write after the run started.
+    .refine(isStorableText, 'The message holds characters that cannot be stored.'),
+  conversationId: z.string().uuid().optional(),
+});
+
+/** What the widget shows for a failed reply, by error code; never the internal message. */
+export function visitorMessageFor(code: string): string {
+  return code === 'BUDGET_EXCEEDED' ? 'This assistant has reached its limit for today.' : 'Something went wrong. Please try again.';
+}
+
+/**
+ * Body of `POST /embed/:publicId/feedback`: a thumb on one answer and an optional comment.
+ * The comment is trimmed; an empty one clears the stored comment, and leaving it out keeps it.
+ */
+export const WidgetFeedbackSchema = z.object({
+  runId: z.string().uuid('runId must be the id of an answer.'),
+  rating: RatingSchema,
+  comment: z
+    .string()
+    .trim()
+    .max(2000, 'The comment is longer than 2000 characters.')
+    .nullable()
+    .optional()
+    .transform((c) => (c === '' ? null : c)),
+});
+
+/** Validated widget feedback. `comment` undefined means "keep the stored comment". */
+export type WidgetFeedbackDto = z.infer<typeof WidgetFeedbackSchema>;
+
+/** One turn of a widget conversation as the visitor sees it. */
+export type WidgetTurn =
+  | { role: 'user'; content: string }
+  /** `runId` is what the visitor rates; `rating` is their thumb on it, or null. */
+  | { role: 'assistant'; content: string; runId: string; rating: number | null };

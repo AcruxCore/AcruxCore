@@ -109,6 +109,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
             'AcruxCore is an LLMOps platform for managing applications built on large language models. It includes prompt versioning, an OpenAI-compatible LLM gateway, tracing, a tool catalog, and evaluation. The gateway records each model request that passes through it. If you do not use the gateway, your application can send its traces to AcruxCore directly.',
           ],
           [
+            'AcruxCore also runs ',
+            { text: 'agents', to: '/features/agents' },
+            ' on the server. An agent answers from your documents, spreadsheets and website, and one script tag puts it on your site as a chat widget.',
+          ],
+          [
             'AcruxCore is licensed under ',
             { text: 'Apache 2.0', href: `${GITHUB_URL}/blob/main/LICENSE` },
             ', so you can self-host the platform.',
@@ -144,6 +149,24 @@ export const FAQ_GROUPS: FaqGroup[] = [
             'AcruxCore keeps traces and audit events, and both are on by default. See ',
             { text: 'core concepts', href: CORE_CONCEPTS },
             ' for how traces, prompts, versions and audit events relate.',
+          ],
+        ],
+      },
+      {
+        question: 'Can I build a chatbot that answers from my website?',
+        answer: [
+          [
+            'Yes. Add your site’s sitemap to a knowledge base, and AcruxCore reads up to 1000 pages into it, each with its URL. An agent with that knowledge base searches the pages, answers from them, and can link the page it used. See ',
+            { text: 'add a website to a knowledge base', href: `${DOCS_URL}/docs/guides/add-a-website-to-a-knowledge-base` },
+            '.',
+          ],
+          [
+            'A daily or weekly refresh re-reads the pages whose last-modified date in the sitemap changed. A page with no date is updated only when you re-crawl the whole site. The crawler does not run JavaScript, so you send the text of a page it cannot read through the API.',
+          ],
+          [
+            'To put the agent on your site, ',
+            { text: 'turn on its chat widget', href: `${DOCS_URL}/docs/guides/embed-an-agent-on-your-website` },
+            ' and paste one script tag into your pages. A per-visitor message limit and a daily spend cap bound what it costs.',
           ],
         ],
       },

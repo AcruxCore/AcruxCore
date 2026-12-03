@@ -77,7 +77,7 @@ describe('a base_url is guarded at request time, not only at save time', () => {
 
     await team.agent
       .post('/api/v1/gateway/models/')
-      .send({ publicName: 'internal-model', upstreamModel: 'gpt-4o-mini', credentialId: connection.body.id })
+      .send({ kind: 'chat', publicName: 'internal-model', upstreamModel: 'gpt-4o-mini', credentialId: connection.body.id })
       .expect(201);
     const key = await team.agent.post('/api/v1/gateway/keys').send({ name: 'ssrf-probe' }).expect(201);
     virtualKey = key.body.key;

@@ -114,7 +114,7 @@ try {
                   letter-spacing:.12em;text-transform:uppercase">LLM-ops for engineering teams</p>
         <h1 style="margin:0;color:${T.ink};font-size:62px;line-height:1.1;
                    letter-spacing:-.028em;font-weight:700;max-width:1040px">Version prompts, route LLM
-          calls, trace and evaluate<span style="color:${T.accent}"> — one platform.</span></h1>
+          calls, run agents, trace and evaluate<span style="color:${T.accent}"> — one platform.</span></h1>
         <p style="margin:34px 0 0;color:${T.muted};font-size:24px;line-height:1.5">Ship, change, and
           measure LLM features without redeploying.</p>
       </div>

@@ -54,6 +54,26 @@ describe('translateResourceSpans', () => {
     expect(span.output).toBe('hello');
   });
 
+  it('maps an OpenInference RERANKER span to the rerank kind', () => {
+    const traces = translateResourceSpans([
+      {
+        resourceAttributes: [],
+        spans: [
+          {
+            traceId: 'c'.repeat(32),
+            spanId: 'd'.repeat(16),
+            name: 'CohereRerank',
+            startTimeUnixNano: '1700000000000000000',
+            endTimeUnixNano: '1700000000500000000',
+            status: { code: 1 },
+            attributes: [kv('openinference.span.kind', 'RERANKER')],
+          },
+        ],
+      },
+    ]);
+    expect(traces[0].spans[0].kind).toBe('rerank');
+  });
+
   it('keeps payload-bearing attributes out of `attributes` while still promoting them to input/output', () => {
     const traces = translateResourceSpans([
       {
@@ -169,8 +189,8 @@ describe('translateResourceSpans', () => {
     expect(traces[0].spans[0].status).toBe('unset');
   });
 
-  it('maps span kinds RERANKER/GUARDRAIL/EVALUATOR/PROMPT/UNKNOWN to "other"', () => {
-    const unknownKinds = ['RERANKER', 'GUARDRAIL', 'EVALUATOR', 'PROMPT', 'UNKNOWN', 'SOMETHING_NEW'];
+  it('maps span kinds GUARDRAIL/EVALUATOR/PROMPT/UNKNOWN to "other"', () => {
+    const unknownKinds = ['GUARDRAIL', 'EVALUATOR', 'PROMPT', 'UNKNOWN', 'SOMETHING_NEW'];
     for (const kind of unknownKinds) {
       const traces = translateResourceSpans([
         {

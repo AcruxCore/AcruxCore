@@ -1,9 +1,17 @@
 import { McpConfigError } from './errors';
 
 /** Every toolset this server can expose. */
-export const ALL_TOOLSETS = ['prompts', 'gateway', 'tools', 'traces', 'evaluations'] as const;
+export const ALL_TOOLSETS = [
+  'prompts',
+  'gateway',
+  'tools',
+  'knowledge',
+  'agents',
+  'traces',
+  'evaluations',
+] as const;
 
-/** One of the five toolset names. */
+/** One of the toolset names in {@link ALL_TOOLSETS}. */
 export type Toolset = (typeof ALL_TOOLSETS)[number];
 
 /** The AcruxCore cloud API. Overridden with `ACRUXCORE_BASE_URL` when self-hosting. */

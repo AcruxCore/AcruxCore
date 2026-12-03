@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, MonoBlock, useToast } from '@/ui';
 import { usePatchFeedback, usePostFeedback } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
-import { buildPrefillFromSpan } from '@/gateway/playground-prefill';
+import { buildPrefillFromSpan, canOpenInPlayground } from '@/gateway/playground-prefill';
 import { formatCount, formatLatency, formatPayload, formatUsd } from './format';
 import { Collapsible } from './Collapsible';
 import { SpanTools } from './SpanTools';
@@ -244,7 +244,7 @@ export function SpanPanel({ span, traceId, feedback, stepOf = () => undefined }:
               <span className="font-mono text-faint">{span.gatewayRequestId.slice(0, 8)}</span>
             </div>
           )}
-          {span.model != null && (
+          {canOpenInPlayground(span) && (
             <Button
               size="sm"
               variant="ghost"

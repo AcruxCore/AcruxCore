@@ -22,6 +22,13 @@ function entry(event: string, metadata: Record<string, unknown> | null, extra: P
 }
 
 describe('auditSummary', () => {
+  it('names an agent or knowledge base, and lists the fields an update changed', () => {
+    expect(auditSummary(entry('agent_created', { agentId: 'a', name: 'Support bot' }))).toBe('Support bot');
+    expect(auditSummary(entry('knowledge_base_deleted', { knowledgeBaseId: 'k', name: 'Docs' }))).toBe('Docs');
+    expect(auditSummary(entry('agent_updated', { agentId: 'a', fields: ['name', 'maxSteps'] }))).toBe('name, maxSteps');
+    expect(auditSummary(entry('knowledge_base_updated', { fields: [] }))).toBeNull();
+  });
+
   it('names the prompt on create and delete', () => {
     expect(auditSummary(entry('prompt_created', { name: 'greet' }))).toBe('greet');
     expect(auditSummary(entry('prompt_deleted', { name: 'greet' }))).toBe('greet');

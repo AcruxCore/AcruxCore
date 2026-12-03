@@ -44,7 +44,7 @@ interface Section {
  * plain terms, and none of them sell.
  */
 const SUMMARIES: Record<string, string> = {
-  '/': 'What AcruxCore is: prompt versioning, an OpenAI-compatible gateway, tracing, a tool catalog, evaluation, an audit trail and an MCP server, in one self-hostable platform.',
+  '/': 'What AcruxCore is: prompt versioning, an OpenAI-compatible gateway, tracing, a tool catalog, server-side agents with knowledge bases built from documents, spreadsheets and website sitemaps, a website chat widget, evaluation, an audit trail and an MCP server, in one self-hostable platform.',
   '/best-open-source-llmops-platforms':
     `${countWord(PLATFORM_COUNT, { capitalize: true })} open-source LLMOps platforms compared on licence, self-hosting, request-path control, prompt management and community size, with what each one is best for and where it falls short.`,
   '/compare':
@@ -61,12 +61,14 @@ const SUMMARIES: Record<string, string> = {
     'An open-source LLM observability platform: tracing of every model call, either through the gateway or over OpenTelemetry, with payload capture you can switch off per team or per trace.',
   '/features/tools':
     'LLM tool calling from a versioned catalog of the tools a model can call, where the gateway executes the call rather than handing the schema back to your code.',
+  '/features/agents':
+    'AI agents with a knowledge base, run on the server: search over your documents and your website’s pages, read-only SQL over CSV and Excel tables, HTTP tools, a chat widget for your own website, and one trace per run with a span for every model call, search, rerank, decision, SQL query and tool call.',
   '/features/evaluation':
     'An LLM evaluation platform: offline experiments against datasets, online evaluation rules that score live traffic, and prompt optimization that proposes rewrites you promote.',
   '/features/audit':
     'An LLM audit log of every change a person makes — API keys, members and roles, invites, provider connections, virtual keys, budgets, gateway models, secrets, trace settings, prompts and tools — filtered by area, event or person, on every plan.',
   '/features/mcp':
-    'An MCP server for prompt management: Claude Code, Claude Desktop, Cursor and other MCP clients get 32 tools to version, promote and run prompts and read traces, from a hosted endpoint or a local stdio server.',
+    'An MCP server for prompt management: Claude Code, Claude Desktop, Cursor and other MCP clients get 49 tools to version, promote and run prompts, build and run agents on knowledge bases, and read traces, from a hosted endpoint or a local stdio server.',
   '/sdk':
     'The TypeScript and Python clients: cached prompt rendering, OpenAI-compatible chat, single-trace tool loops, and feedback, with the same surface in both.',
   '/about': 'Who builds AcruxCore and why it is one platform rather than five separate tools.',
@@ -94,6 +96,7 @@ const SECTIONS: Section[] = [
       '/features/gateway',
       '/features/tracing',
       '/features/tools',
+      '/features/agents',
       '/features/evaluation',
       '/features/audit',
       '/features/mcp',
@@ -221,7 +224,8 @@ export function buildLlmsTxt(routes: readonly PrerenderRoute[], origin: string):
     '',
     '> AcruxCore is an open-source, Apache-2.0, self-hostable LLMOps platform for engineering',
     '> teams. It combines prompt versioning, an OpenAI-compatible AI gateway, tracing, a tool',
-    '> catalog, evaluation and an audit trail in one product, so a prompt can change without a',
+    '> catalog, server-side agents with knowledge bases, evaluation and an audit trail in one',
+    '> product, so a prompt can change without a',
     '> deploy, every model call is recorded as it is made rather than reconstructed afterwards,',
     '> and every change a person makes is recorded with their name.',
     '',

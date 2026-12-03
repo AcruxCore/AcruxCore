@@ -17,6 +17,7 @@ const RUNWARE_LIST = {
 const api = vi.hoisted(() => ({
   lists: {} as Record<string, unknown>,
   updates: [] as Array<{ id: string; body: Record<string, unknown> }>,
+  creates: [] as Array<Record<string, unknown>>,
 }));
 
 // Each hook returns the same object on every render, as react-query does; a fresh array per
@@ -26,10 +27,17 @@ vi.mock('@/api', () => {
     data: [
       { id: 'cred-rw', label: 'Runware', provider: 'runware' },
       { id: 'cred-oa', label: 'OpenAI', provider: 'openai' },
+      { id: 'cred-jina', label: 'Jina', provider: 'jina' },
     ],
   };
-  const models = { data: [] };
-  const create = { isPending: false, mutateAsync: async () => undefined };
+  const models = {
+    data: [
+      { id: 'fb-chat', publicName: 'backup-chat', upstreamModel: 'gpt-4o-mini', kind: 'chat' },
+      { id: 'fb-embed', publicName: 'backup-embed', upstreamModel: 'text-embedding-3-small', kind: 'embedding' },
+      { id: 'fb-rerank', publicName: 'backup-rerank', upstreamModel: 'jina-reranker-v3', kind: 'rerank' },
+    ],
+  };
+  const create = { isPending: false, mutateAsync: async (body: Record<string, unknown>) => api.creates.push(body) };
   const update = {
     isPending: false,
     mutateAsync: async (arg: { id: string; body: Record<string, unknown> }) => api.updates.push(arg),
@@ -60,6 +68,7 @@ function gatewayModel(over: Partial<GatewayModel>): GatewayModel {
     inputPricePerM: null,
     outputPricePerM: null,
     cachedInputPricePerM: null,
+    kind: 'chat',
     fallbacks: [],
     ...over,
   } as GatewayModel;
@@ -87,8 +96,9 @@ function pick(id: string) {
 beforeEach(() => {
   // jsdom has no layout, so the picker's scroll-into-view call has nothing to call.
   Element.prototype.scrollIntoView = () => {};
-  api.lists = { 'cred-rw': RUNWARE_LIST, 'cred-oa': { ok: false, error: 'HTTP 500' } };
+  api.lists = { 'cred-rw': RUNWARE_LIST, 'cred-oa': { ok: false, error: 'HTTP 500' }, 'cred-jina': { ok: true, models: [] } };
   api.updates = [];
+  api.creates = [];
 });
 afterEach(() => cleanup());
 
@@ -162,5 +172,117 @@ describe('ModelDialog price copy', () => {
     expect(prices()).toEqual(['0.3', '1.2', '0.06']);
     expect(screen.getByText(/Prices copied/).textContent).toContain('Runware');
     expect(screen.queryByText(/Prices copied from OpenAI/)).toBeNull();
+  });
+});
+
+describe('ModelDialog kind', () => {
+  it('registers no model until a kind is picked', async () => {
+    render(view(true));
+    const kind = screen.getByLabelText('Kind') as HTMLSelectElement;
+    expect(kind.value).toBe('');
+    // Rerank is offered only on a Jina credential.
+    expect(Array.from(kind.options).map((o) => o.textContent)).toEqual(['Choose a kind', 'Chat', 'Embedding', 'Decision']);
+    fireEvent.change(field('model-public'), { target: { value: 'embedder' } });
+    pick('minimax-m3');
+    const register = screen.getByRole('button', { name: 'Register model' }) as HTMLButtonElement;
+    expect(register.disabled).toBe(true);
+    fireEvent.change(kind, { target: { value: 'embedding' } });
+    expect(register.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Register model' }));
+    });
+    expect(api.creates[0]).toMatchObject({ publicName: 'embedder', kind: 'embedding' });
+  });
+
+  it('offers only Rerank on a Jina credential, and asks for the reranker id', async () => {
+    render(view(true));
+    const kind = screen.getByLabelText('Kind') as HTMLSelectElement;
+    fireEvent.change(field('model-cred'), { target: { value: 'cred-jina' } });
+    expect(kind.value).toBe('');
+    expect(Array.from(kind.options).map((o) => o.textContent)).toEqual(['Choose a kind', 'Rerank']);
+    fireEvent.change(kind, { target: { value: 'rerank' } });
+    expect(screen.getByText(/Jina has no model list/)).toBeTruthy();
+
+    fireEvent.change(field('model-public'), { target: { value: 'reranker' } });
+    fireEvent.change(field('model-upstream'), { target: { value: 'jina-reranker-v3' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Register model' }));
+    });
+    expect(api.creates[0]).toMatchObject({ publicName: 'reranker', upstreamModel: 'jina-reranker-v3', credentialId: 'cred-jina', kind: 'rerank' });
+
+    // Back on another credential, Rerank no longer fits, so the kind must be picked again.
+    fireEvent.change(field('model-cred'), { target: { value: 'cred-oa' } });
+    expect(kind.value).toBe('');
+  });
+
+  it('opens Edit on the model’s own kind and sends a changed one', async () => {
+    render(view(true, gatewayModel({ kind: 'decision' })));
+    const kind = screen.getByLabelText('Kind') as HTMLSelectElement;
+    expect(kind.value).toBe('decision');
+    fireEvent.change(kind, { target: { value: 'chat' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    });
+    expect(api.updates[0]?.body).toMatchObject({ kind: 'chat' });
+  });
+});
+
+describe('ModelDialog price fields by kind', () => {
+  it('shows only the input price, billed per 1M input tokens, for a rerank model', () => {
+    render(view(true));
+    fireEvent.change(field('model-cred'), { target: { value: 'cred-jina' } });
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'rerank' } });
+    expect(field('model-in')).toBeTruthy();
+    expect(field('model-out')).toBeNull();
+    expect(field('model-cached')).toBeNull();
+    expect(screen.getByText(/billed per 1M input tokens/i)).toBeTruthy();
+    expect(screen.queryByText(/If either price is blank/)).toBeNull();
+  });
+
+  it('shows the input price only for an embedding model, and all three for chat', () => {
+    render(view(true));
+    expect(field('model-out')).toBeTruthy();
+    expect(field('model-cached')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'embedding' } });
+    expect(field('model-in')).toBeTruthy();
+    expect(field('model-out')).toBeNull();
+    expect(field('model-cached')).toBeNull();
+  });
+
+  it('shows the input and output prices for a decision model, and registers them', async () => {
+    render(view(true));
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'decision' } });
+    expect(field('model-cached')).toBeNull();
+    expect(screen.getAllByText("Your provider's price. If either price is blank, the cost your provider reports is used.")).toHaveLength(2);
+    fireEvent.change(field('model-public'), { target: { value: 'decider' } });
+    fireEvent.change(field('model-upstream'), { target: { value: 'typesafe/jev-1.14' } });
+    fireEvent.change(field('model-in'), { target: { value: '0.042' } });
+    fireEvent.change(field('model-out'), { target: { value: '0' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Register model' }));
+    });
+    expect(api.creates[0]).toMatchObject({ kind: 'decision', inputPricePerM: 0.042, outputPricePerM: 0 });
+  });
+});
+
+describe('ModelDialog fallbacks', () => {
+  const fallbackNames = () =>
+    Array.from(document.querySelectorAll('#model-fallbacks label .font-mono')).map((n) => n.textContent);
+
+  it('lists only models of the kind picked, and sends no fallback of another kind', async () => {
+    render(view(true));
+    expect(fallbackNames()).toEqual([]);
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'chat' } });
+    expect(fallbackNames()).toEqual(['backup-chat']);
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'embedding' } });
+    expect(fallbackNames()).toEqual(['backup-embed']);
+    fireEvent.change(field('model-public'), { target: { value: 'embedder' } });
+    pick('minimax-m3');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Register model' }));
+    });
+    expect(api.creates[0]).toMatchObject({ kind: 'embedding', fallbackModelIds: [] });
   });
 });

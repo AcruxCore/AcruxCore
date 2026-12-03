@@ -116,7 +116,7 @@ async function startRun(route: string, examples: number): Promise<{ teamId: stri
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'm', upstreamModel: 'm', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+    .send({ kind: 'chat', publicName: 'm', upstreamModel: 'm', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
     .expect(201);
   const prompt = (await agent.post('/api/v1/prompts').send({ name: 'greeting' }).expect(201)).body;
   const version = (

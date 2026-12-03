@@ -62,7 +62,7 @@ Every option is an environment variable or a CLI flag; the flag wins.
 |---|---|---|---|
 | `ACRUXCORE_API_KEY` | `--api-key` | *required* | Your `acx_sk_…` key. |
 | `ACRUXCORE_BASE_URL` | `--base-url` | `https://api.acruxcore.com/api/v1` | Self-hosting? Point it at your instance. `/api/v1` is appended if you leave it off. |
-| `ACRUXCORE_MCP_TOOLSETS` | `--toolsets` | all | Comma-separated: `prompts`, `gateway`, `tools`, `traces`, `evaluations`. |
+| `ACRUXCORE_MCP_TOOLSETS` | `--toolsets` | all | Comma-separated: `prompts`, `gateway`, `tools`, `knowledge`, `agents`, `traces`, `evaluations`. |
 | `ACRUXCORE_MCP_READ_ONLY` | `--read-only` | `false` | Drop every mutating tool from the listing. |
 | `ACRUXCORE_MCP_PROMPT_ALIAS` | `--prompt-alias` | `production` | Which alias the prompts primitive exposes. |
 | `ACRUXCORE_MCP_MAX_TEXT_BYTES` | `--max-text-bytes` | `40000` | Cap on the size of any single tool result. |
@@ -84,6 +84,14 @@ into running — which is the point of handing an agent a key it should not writ
 **Tool catalog** — `list_catalog_tools`, `get_catalog_tool`, `sync_catalog_tool`,
 `execute_catalog_tool`
 
+**Knowledge** — `list_knowledge_bases`, `get_knowledge_base`, `create_knowledge_base`,
+`update_knowledge_base`, `add_knowledge_document`, `get_knowledge_document`,
+`search_knowledge_base`, `query_knowledge_table`, `set_knowledge_sitemap`,
+`crawl_knowledge_sitemap`
+
+**Agents** — `list_agents`, `get_agent`, `create_agent`, `update_agent`, `run_agent`,
+`list_agent_runs`, `get_agent_run`
+
 **Traces** — `search_traces`, `get_trace`, `get_trace_analytics`, `list_sessions`,
 `get_session`, `submit_trace_feedback`
 
@@ -91,7 +99,8 @@ into running — which is the point of handing an agent a key it should not writ
 `add_dataset_example`, `run_experiment`, `list_experiment_runs`, `get_experiment_run`,
 `optimize_prompt`, `get_optimize_report`, `promote_optimize_candidate`
 
-Anywhere a tool takes a prompt or a catalog tool, a **name works as well as a UUID**.
+Anywhere a tool takes a prompt, a catalog tool, a knowledge base, an agent or a model, a
+**name works as well as a UUID**.
 
 ## Prompts and resources
 

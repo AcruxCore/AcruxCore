@@ -133,6 +133,12 @@ describe('index.html structured data', () => {
     const features = app?.featureList as string[] | undefined;
     expect(features?.some((entry) => /^MCP server\b/.test(entry))).toBe(true);
   });
+
+  it('lists agents and knowledge bases among the SoftwareApplication features', () => {
+    const app = structuredData().find((block) => block['@type'] === 'SoftwareApplication');
+    const features = app?.featureList as string[] | undefined;
+    expect(features?.some((entry) => /agents with knowledge bases/i.test(entry))).toBe(true);
+  });
 });
 
 /**

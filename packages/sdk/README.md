@@ -362,6 +362,33 @@ committed it. `onConflict: 'error'` throws when a commit would supersede a
 dashboard-edited version; the default just warns, so a dashboard experiment
 never blocks a deploy.
 
+## Agents and knowledge bases
+
+An agent runs its whole tool loop on AcruxCore: a prompt (through one of its aliases), the
+tools bound to that prompt, and the knowledge bases attached to the agent. Each knowledge
+base becomes a `search_<name>` tool on its own; it needs no tool binding.
+
+```typescript
+const models = await hub.models.list(); // the team's gateway models
+const modelId = (name: string) => models.find((m) => m.publicName === name)!.id;
+const kb = await hub.knowledgeBases.create({ name: 'Trip itineraries', embeddingModelId: modelId('text-embedding-3-small') });
+await hub.knowledgeBases.addText(kb.id, { filename: 'lapland.md', text: '# Lapland, 5 days ...' });
+await hub.knowledgeBases.uploadFiles(kb.id, [{ filename: 'guide.pdf', data: readFileSync('guide.pdf') }]);
+// Documents are embedded in the background: poll listDocuments() until each is `ready`.
+
+const agent = await hub.agents.create({
+  name: 'Trip planner',
+  promptId,
+  modelId: modelId('gpt-4o-mini'),
+  knowledgeBases: [{ knowledgeBaseId: kb.id, topK: 3 }],
+});
+const run = await hub.agents.run('Trip planner', { message: 'Which trip is in winter?' });
+console.log(run.output, run.traceId);
+```
+
+`hub.agents.stream()` yields each step as it happens. `hub.knowledgeBases.search(kb.id, query)`
+returns the scored chunks an agent would get, without a model call.
+
 ## Bring your own provider (BYO)
 
 Skip our gateway and call your model provider directly — pass a `provider` option

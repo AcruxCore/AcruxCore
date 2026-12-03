@@ -373,6 +373,32 @@ committed it. `on_conflict="error"` raises when a commit supersedes a version
 someone edited in the dashboard; the default warns instead, so a dashboard
 experiment can never block a deploy.
 
+## Agents and knowledge bases
+
+An agent runs its whole tool loop on AcruxCore: a prompt (through one of its aliases), the
+tools bound to that prompt, and the knowledge bases attached to the agent. Each knowledge
+base becomes a `search_<name>` tool on its own; it needs no tool binding.
+
+```python
+model_ids = {m.public_name: m.id for m in await hub.models.list()}  # the team's gateway models
+kb = await hub.knowledge_bases.create("Trip itineraries", embedding_model_id=model_ids["text-embedding-3-small"])
+await hub.knowledge_bases.add_text(kb.id, "lapland.md", "# Lapland, 5 days ...")
+await hub.knowledge_bases.upload_files(kb.id, ["guide.pdf"])
+# Documents are embedded in the background: poll list_documents() until each is "ready".
+
+agent = await hub.agents.create(
+    "Trip planner",
+    prompt_id=prompt_id,
+    model_id=model_ids["gpt-4o-mini"],
+    knowledge_bases=[{"knowledge_base_id": kb.id, "top_k": 3}],
+)
+run = await hub.agents.run("Trip planner", message="Which trip is in winter?")
+print(run.output, run.trace_id)
+```
+
+`hub.agents.stream()` yields each step as it happens. `hub.knowledge_bases.search(kb.id, query)`
+returns the scored chunks an agent would get, without a model call.
+
 ## Bring your own provider (BYO)
 
 `gateway.chat()` and `gateway.run_tool_loop()` can skip our gateway entirely and call your model
@@ -634,3 +660,8 @@ Error codes: `MISSING_API_KEY`, `MISSING_BASE_URL`, `NETWORK_ERROR`, `API_ERROR`
 | `updateFeedback({...})` | `traces.update_feedback(trace_id, feedback_id, *, ...)` |
 | `getTrace(id)` | `traces.get(trace_id)` |
 | `listTraces({...})` | `traces.list(*, ...)` |
+| `agents.run(agent, {...})` / `agents.stream(...)` | `agents.run(agent, *, ...)` / `agents.stream(...)` → async iterator |
+| `agents.create({...})`, `list`, `get`, `update`, `delete`, `listRuns`, `getRun` | `agents.create(name, *, prompt_id, ...)`, `list`, `get`, `update`, `delete`, `list_runs`, `get_run` |
+| `knowledgeBases.create({...})`, `list`, `get`, `update`, `delete`, `search` | `knowledge_bases.create(name, *, embedding_model_id, ...)`, `list`, `get`, `update`, `delete`, `search` |
+| `knowledgeBases.addText`, `uploadFiles`, `listDocuments`, `deleteDocument`, `reprocessDocument` | `knowledge_bases.add_text`, `upload_files`, `list_documents`, `delete_document`, `reprocess_document` |
+| `models.list()` | `models.list()` |

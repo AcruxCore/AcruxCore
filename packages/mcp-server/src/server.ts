@@ -7,7 +7,7 @@ import { registerResources } from './resources';
 import { selectTools } from './toolsets';
 
 /** Version reported to clients in `initialize`. Kept in step with package.json. */
-export const SERVER_VERSION = '0.4.0';
+export const SERVER_VERSION = '0.5.0';
 
 /** What the caller gets back, so a host can inspect what was registered. */
 export interface BuiltServer {
@@ -36,7 +36,7 @@ export interface BuiltServer {
  */
 function buildInstructions(toolNames: ReadonlySet<string>, readOnly: boolean): string {
   const parts = [
-    `AcruxCore is an LLM-ops platform: a prompt registry, a versioned tool catalog, an AI gateway, tracing, and evaluation.
+    `AcruxCore is an LLM-ops platform: a prompt registry, a versioned tool catalog, an AI gateway, knowledge bases, server-side agents, tracing, and evaluation.
 
 Three ideas explain almost every tool here:
 - A **prompt** is a named container. It holds no messages itself.
@@ -49,13 +49,18 @@ Three ideas explain almost every tool here:
       'Committing a version never moves an alias — promote_prompt_alias is what ships a change, and promoting an earlier version is how a rollback happens.',
     );
   }
+  if (toolNames.has('create_agent')) {
+    parts.push(
+      'An **agent** runs on the AcruxCore server: a registry prompt (through an alias), the catalog tools bound to that prompt, and up to 5 **knowledge bases**, each searched through a search_<name> tool. To build one: create_knowledge_base with an embedding model (list_models kind "embedding"), add_knowledge_document, wait until get_knowledge_base shows the documents "ready", then create_agent and run_agent.',
+    );
+  }
   if (readOnly) {
     parts.push(
-      'This connection is read-only: it can list, read, render and diff, but it cannot create, commit, promote, run or change anything.',
+      'This connection is read-only: it can list, read, render and diff, but it cannot create, commit, promote, run, search or change anything.',
     );
   }
   parts.push(
-    'Registry prompts are also exposed through MCP\'s prompts primitive, so they can be used directly as templates. Tools that take a prompt or a catalog tool accept a name or a UUID.',
+    'Registry prompts are also exposed through MCP\'s prompts primitive, so they can be used directly as templates. Tools that take a prompt, catalog tool, knowledge base, agent or model accept a name or a UUID.',
   );
   return parts.join('\n\n');
 }

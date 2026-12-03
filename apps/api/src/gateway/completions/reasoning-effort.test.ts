@@ -125,7 +125,7 @@ async function arrange(provider: 'openai_compatible' | 'gemini') {
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+    .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
     .expect(201);
   return agent;
 }
@@ -180,7 +180,7 @@ describe('reasoning_effort and reasoning tokens through the gateway (issue #593)
       .expect(201);
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+      .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
       .expect(201);
     const key = await agent
       .post('/api/v1/gateway/keys')
@@ -243,11 +243,11 @@ async function arrangeFallback() {
     .expect(201);
   const plain = await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'plain', upstreamModel: 'gpt-4o', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+    .send({ kind: 'chat', publicName: 'plain', upstreamModel: 'gpt-4o', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({
+    .send({ kind: 'chat',
       publicName: 'smart',
       upstreamModel: 'gpt-5-down',
       credentialId: conn.body.id,

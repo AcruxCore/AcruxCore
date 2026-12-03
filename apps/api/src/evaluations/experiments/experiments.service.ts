@@ -15,6 +15,7 @@ import { ConflictError, NotFoundError } from '../../shared/errors';
 import { AliasesRepository } from '../../prompts/aliases/aliases.repository';
 import { AliasesService } from '../../prompts/aliases/aliases.service';
 import { assertModelRegistered, resolveJudgePromptVersion } from '../judge';
+import { AgentsRepository } from '../../agents/agents.repository';
 
 /**
  * Business logic for the experiments domain: creating an experiment (a
@@ -61,6 +62,8 @@ export class ExperimentsService {
   async create(teamId: string, createdBy: string | null, dto: CreateExperimentDto): Promise<CreateExperimentResult> {
     const dataset = await this.datasetsRepo.getDatasetById(teamId, dto.dataset_id);
     if (!dataset) throw new NotFoundError('Dataset not found.');
+
+    if (dto.agent_id) return this.createForAgent(teamId, createdBy, dto, dataset._count.examples);
 
     assertWithinGridCeiling(
       dto.version_ids.length * dto.models.length * dataset._count.examples,
@@ -171,6 +174,39 @@ export class ExperimentsService {
     }
 
     await this.repo.deleteById(teamId, id);
+  }
+
+  /**
+   * An experiment whose single cell is a server-side agent (phase 6). The agent's own
+   * prompt alias, model and tools are used, so there are no versions or models to sweep.
+   *
+   * @throws {NotFoundError} The agent is not this team's.
+   */
+  private async createForAgent(
+    teamId: string,
+    createdBy: string | null,
+    dto: CreateExperimentDto,
+    exampleCount: number,
+  ): Promise<CreateExperimentResult> {
+    const agent = await new AgentsRepository().findById(teamId, dto.agent_id!);
+    if (!agent) throw new NotFoundError('Agent not found.');
+    assertWithinGridCeiling(exampleCount, "experiment's grid");
+    await assertModelRegistered(teamId, dto.judge_model);
+    if (dto.judge_prompt_id) await resolveJudgePromptVersion(teamId, dto.judge_prompt_id);
+    const config: ExperimentConfig = {
+      kind: 'agent',
+      agentId: agent.id,
+      versionIds: [],
+      models: [],
+      judgeModel: dto.judge_model,
+      ...(dto.judge_prompt_id ? { judgePromptId: dto.judge_prompt_id } : {}),
+    };
+    const created = await this.repo.create(teamId, createdBy, {
+      datasetId: dto.dataset_id,
+      name: dto.name ?? `${agent.name} eval`,
+      config: config as unknown as Prisma.InputJsonValue,
+    });
+    return this.toDto(created);
   }
 
   /** Maps a Prisma experiment row (+ runs) to the API DTO. */

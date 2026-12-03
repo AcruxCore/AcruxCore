@@ -260,7 +260,8 @@ export interface PromptExport {
 }
 
 // ── Gateway: provider connections (BYOK) ────────────────────────────────────
-export type ProviderKind = 'openai' | 'anthropic' | 'gemini' | 'openai_compatible' | 'runware';
+/** `jina` serves rerank models only: it has no chat endpoint and no model list. */
+export type ProviderKind = 'openai' | 'anthropic' | 'gemini' | 'openai_compatible' | 'runware' | 'jina';
 
 /**
  * Optional routing hints stored inside a connection's `config` JSONB (G5).
@@ -315,6 +316,9 @@ export interface ConnectionModelsResult {
   error?: string;
 }
 
+/** What a gateway model is for. Each model picker lists only the kind it needs. */
+export type GatewayModelKind = 'chat' | 'embedding' | 'decision' | 'rerank';
+
 export interface GatewayModel {
   id: string;
   publicName: string;
@@ -326,6 +330,7 @@ export interface GatewayModel {
   outputPricePerM: number | null;
   /** USD per 1M cached prompt tokens; null = the provider's default cache rate. */
   cachedInputPricePerM: number | null;
+  kind: GatewayModelKind;
   fallbacks: { id: string; publicName: string }[];
   createdAt: string;
   updatedAt: string;
@@ -338,6 +343,8 @@ export interface CreateModelInput {
   inputPricePerM?: number | null;
   outputPricePerM?: number | null;
   cachedInputPricePerM?: number | null;
+  /** Required: the API refuses a model with no kind (400 `VALIDATION_ERROR`). */
+  kind: GatewayModelKind;
   fallbackModelIds?: string[];
 }
 
@@ -348,6 +355,8 @@ export interface UpdateModelInput {
   inputPricePerM?: number | null;
   outputPricePerM?: number | null;
   cachedInputPricePerM?: number | null;
+  /** Refused with 409 `MODEL_KIND_IN_USE` while the model is used as its old kind. */
+  kind?: GatewayModelKind;
   fallbackModelIds?: string[];
 }
 
@@ -488,7 +497,7 @@ export interface GatewayMeta {
 }
 
 // ── Observability / Tracing (T7) ────────────────────────────────────────────
-export type SpanKind = 'llm' | 'tool' | 'retrieval' | 'embedding' | 'agent' | 'chain' | 'other';
+export type SpanKind = 'llm' | 'tool' | 'retrieval' | 'embedding' | 'agent' | 'chain' | 'other' | 'rerank' | 'decision';
 export type SpanStatus = 'ok' | 'error' | 'unset';
 
 /** Optional captured message bodies for a span; present only when capture is on. */
@@ -997,9 +1006,11 @@ export interface CreateDatasetFromFeedbackInput extends FeedbackSelector {
 export interface CreateExperimentInput {
   dataset_id: string;
   prompt_id?: string;
+  /** Evaluate a server-side agent instead of prompt versions; send no prompt, versions or models with it. */
+  agent_id?: string;
   name?: string;
-  version_ids: string[];
-  models: string[];
+  version_ids?: string[];
+  models?: string[];
   alias?: string;
   /** The model that grades every result: a team-registered model name. Required; the server has no default judge. */
   judge_model: string;
@@ -1076,9 +1087,11 @@ export interface StartRunResponse {
 export interface RunGridCell {
   cellKey: string;
   /** `local` for a run whose app and scorers ran in the caller's SDK. */
-  variantKind: 'version' | 'candidate' | 'local';
+  variantKind: 'version' | 'candidate' | 'local' | 'agent';
   promptVersionId?: string;
   promptCandidateId?: string;
+  /** Set on an `agent` cell: the agent the run evaluated. */
+  agentId?: string;
   variantLabel: string;
   model: string;
 }
@@ -1179,7 +1192,7 @@ export interface RunListFilters {
  * `PromptCandidate` via `Run.grid` (`RunGridCell.promptCandidateId`) instead.
  */
 export interface RunReportVariant {
-  variantKind: 'version' | 'candidate' | 'local';
+  variantKind: 'version' | 'candidate' | 'local' | 'agent';
   promptVersionId?: string;
   variantLabel: string;
   /** The version behind the label, so `production` can show as "v1 (production)". Absent from older APIs. */

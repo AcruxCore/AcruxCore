@@ -1,0 +1,316 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import { allowLoopbackForTests, resetSsrfAllowlist } from '../tools/execute/safe-fetch';
+
+/** One chat-completions request body the fake received (OpenAI shape). */
+export interface FakeChatRequest {
+  model: string;
+  messages: Array<{ role: string; content: unknown; tool_calls?: unknown[]; tool_call_id?: string }>;
+  tools?: Array<{ type: 'function'; function: { name: string } }>;
+}
+
+/** What a scripted chat handler returns: assistant text, tool calls, or an HTTP failure. */
+export type FakeChatReply =
+  | { content: string; toolCalls?: undefined }
+  | { content?: string | null; toolCalls: Array<{ name: string; arguments: Record<string, unknown> }> }
+  | { status: number; body: unknown };
+
+/**
+ * The paid-provider fake every phase-6 test shares: a local OpenAI-compatible server for
+ * `/chat/completions` and `/embeddings`. The only thing the project's testing rules let a
+ * test fake.
+ *
+ * Embeddings default to a 32-dimension hashed bag of words, so texts sharing words score
+ * close and the vector search can be asserted without a real model.
+ *
+ * It also answers `POST /v1/rerank` (Jina shape) and `POST /alpha/decisions` (OpenRouter
+ * Decisions shape).
+ * - Rerank default: each document's score is the number of distinct words (3+ letters,
+ *   case-insensitive) it shares with the query; results are best first (ties keep input
+ *   order), cut to `top_n`.
+ * - Decide default: question `c<n>` is about passage `[n]` in `state` (passages start with
+ *   `[n] `). It answers `noul = 0.9` when that passage shares a word (3+ letters,
+ *   case-insensitive) with the `Search query:` line or the `User's message:` line of
+ *   `state`, else `0.1`.
+ */
+export interface FakeProvider {
+  /** `http://localhost:<port>/v1`, ready to be a connection's `base_url`. */
+  baseUrl: string;
+  /** Every chat request received, oldest first. */
+  chatRequests: FakeChatRequest[];
+  /** Every embeddings request received, oldest first. */
+  embedRequests: Array<{ model: string; input: string[] }>;
+  /** Replace the chat script. Default answers `"ok"`. */
+  onChat(fn: (req: FakeChatRequest) => FakeChatReply | Promise<FakeChatReply>): void;
+  /** Replace the embeddings script; return null to answer with an HTTP 500. May be async: the fake awaits it before answering. */
+  onEmbed(fn: ((text: string) => number[] | null | Promise<number[] | null>) | null): void;
+  /** Every rerank request received, oldest first. `auth` is the Authorization header. */
+  rerankRequests: Array<{ model: string; query: string; documents: string[]; top_n?: number; auth: string }>;
+  /** Every decisions request received, oldest first. */
+  decisionRequests: Array<{
+    model: string;
+    state: string;
+    questions: Record<string, { type: string; instructions: string }>;
+    auth: string;
+  }>;
+  /** Replace the rerank script; return null to answer with an HTTP 500. */
+  onRerank(fn: ((query: string, documents: string[]) => number[] | null) | null): void;
+  /** Replace the decide script (probability per question id); return null to answer with an HTTP 500. */
+  onDecide(fn: ((state: string, questions: Record<string, string>) => Record<string, number> | null) | null): void;
+  /** Forget recorded requests and restore all default scripts. */
+  reset(): void;
+  close(): Promise<void>;
+}
+
+/** Dimensions of {@link wordVector}. */
+export const FAKE_EMBED_DIMENSIONS = 32;
+
+/**
+ * A 32-dimension hashed bag of words, keyed on each word's first three letters so "cat"
+ * and "cats" land together. Deterministic, and texts sharing words score close, which is
+ * all a retrieval test needs.
+ *
+ * @param text - Any text.
+ * @returns Word-stem counts, with a small constant so an empty text is not a zero vector.
+ */
+export function wordVector(text: string): number[] {
+  const v = new Array<number>(FAKE_EMBED_DIMENSIONS).fill(0.01);
+  for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) {
+    const stem = word.slice(0, 3);
+    let h = 0;
+    for (const ch of stem) h = (h * 31 + ch.charCodeAt(0)) % FAKE_EMBED_DIMENSIONS;
+    v[h]! += 1;
+  }
+  return v;
+}
+
+const wordsOf = (text: string): Set<string> => new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3));
+
+/** Rerank default: shared-word count with the query, one score per document. */
+function defaultRerank(query: string, documents: string[]): number[] {
+  const q = wordsOf(query);
+  return documents.map((d) => [...wordsOf(d)].filter((w) => q.has(w)).length);
+}
+
+/** Decide default: 0.9 when passage `[n]` shares a word with the query/user-message lines, else 0.1. */
+function defaultDecide(state: string, questions: Record<string, string>): Record<string, number> {
+  const lines = state.split('\n');
+  const asked = lines
+    .filter((l) => l.startsWith('Search query:') || l.startsWith("User's message:"))
+    .join(' ');
+  const q = wordsOf(asked);
+  const out: Record<string, number> = {};
+  for (const id of Object.keys(questions)) {
+    const n = /^c(\d+)$/.exec(id)?.[1];
+    const start = n ? lines.findIndex((l) => l.startsWith(`[${n}] `)) : -1;
+    let passage = '';
+    if (start >= 0) {
+      passage = lines[start]!.slice(`[${n}] `.length);
+      for (let i = start + 1; i < lines.length && !/^\[\d+\] /.test(lines[i]!); i++) passage += ` ${lines[i]}`;
+    }
+    out[id] = [...wordsOf(passage)].some((w) => q.has(w)) ? 0.9 : 0.1;
+  }
+  return out;
+}
+
+/**
+ * Starts the fake on a random port and allows loopback in the SSRF guard.
+ *
+ * @returns A running {@link FakeProvider}; call `close()` in `afterAll`.
+ */
+export async function startFakeProvider(): Promise<FakeProvider> {
+  allowLoopbackForTests();
+  const defaultChat = (): FakeChatReply => ({ content: 'ok' });
+  let chat: (req: FakeChatRequest) => FakeChatReply | Promise<FakeChatReply> = defaultChat;
+  let embed: ((text: string) => number[] | null | Promise<number[] | null>) | null = wordVector;
+  let rerank: ((query: string, documents: string[]) => number[] | null) | null = defaultRerank;
+  let decide: ((state: string, questions: Record<string, string>) => Record<string, number> | null) | null = defaultDecide;
+  const rerankRequests: FakeProvider['rerankRequests'] = [];
+  const decisionRequests: FakeProvider['decisionRequests'] = [];
+  const chatRequests: FakeChatRequest[] = [];
+  const embedRequests: Array<{ model: string; input: string[] }> = [];
+
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      void (async () => {
+        const body = JSON.parse(raw || '{}');
+        const send = (status: number, payload: unknown): void => {
+          res.writeHead(status, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(payload));
+        };
+        const auth = String(req.headers.authorization ?? '');
+        if (req.url?.endsWith('/rerank')) {
+          rerankRequests.push({ ...body, auth });
+          const scores = rerank ? rerank(body.query, body.documents) : null;
+          if (!scores) return send(500, { detail: 'rerank backend down' });
+          const ranked = scores
+            .map((relevance_score, index) => ({ index, relevance_score, document: { text: body.documents[index] } }))
+            .sort((a, b) => b.relevance_score - a.relevance_score || a.index - b.index)
+            .slice(0, body.top_n ?? scores.length);
+          return send(200, { model: body.model, object: 'list', usage: { total_tokens: body.documents.length }, results: ranked });
+        }
+        if (req.url?.endsWith('/alpha/decisions')) {
+          decisionRequests.push({ ...body, auth });
+          const instructions = Object.fromEntries(
+            Object.entries(body.questions as Record<string, { instructions: string }>).map(([id, q]) => [id, q.instructions]),
+          );
+          const probs = decide ? decide(body.state, instructions) : null;
+          if (!probs) return send(500, { error: { message: 'decisions backend down', code: 500 } });
+          return send(200, {
+            model: `${body.model}-20261014`,
+            answers: Object.fromEntries(Object.entries(probs).map(([id, noul]) => [id, { type: 'noul', noul }])),
+            usage: { input_tokens: 336, output_tokens: 38, cost: 0.000014112 },
+            id: `gen-dec-${randomUUID()}`,
+            provider: 'FakeProvider',
+          });
+        }
+        if (req.url?.endsWith('/embeddings')) {
+          embedRequests.push(body);
+          const vectors = await Promise.all((body.input as string[]).map(async (t) => (embed ? embed(t) : null)));
+          if (vectors.some((v) => v === null)) return send(500, { error: { message: 'embedding backend down' } });
+          return send(200, {
+            object: 'list',
+            model: body.model,
+            data: vectors.map((embedding, index) => ({ object: 'embedding', index, embedding })),
+            usage: { prompt_tokens: (body.input as string[]).length, total_tokens: (body.input as string[]).length },
+          });
+        }
+        chatRequests.push(body);
+        const reply = await chat(body);
+        if ('status' in reply) return send(reply.status, reply.body);
+        const toolCalls = reply.toolCalls?.map((c) => ({
+          id: `call_${randomUUID().slice(0, 8)}`,
+          type: 'function',
+          function: { name: c.name, arguments: JSON.stringify(c.arguments) },
+        }));
+        return send(200, {
+          id: `gen-${randomUUID()}`,
+          object: 'chat.completion',
+          model: body.model,
+          choices: [
+            {
+              index: 0,
+              message: { role: 'assistant', content: reply.content ?? null, ...(toolCalls ? { tool_calls: toolCalls } : {}) },
+              finish_reason: toolCalls ? 'tool_calls' : 'stop',
+            },
+          ],
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+        });
+      })();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const baseUrl = `http://localhost:${(server.address() as AddressInfo).port}/v1`;
+
+  return {
+    baseUrl,
+    chatRequests,
+    embedRequests,
+    rerankRequests,
+    decisionRequests,
+    onRerank: (fn) => {
+      rerank = fn;
+    },
+    onDecide: (fn) => {
+      decide = fn;
+    },
+    onChat: (fn) => {
+      chat = fn;
+    },
+    onEmbed: (fn) => {
+      embed = fn;
+    },
+    reset: () => {
+      chatRequests.length = 0;
+      embedRequests.length = 0;
+      rerankRequests.length = 0;
+      decisionRequests.length = 0;
+      rerank = defaultRerank;
+      decide = defaultDecide;
+      chat = defaultChat;
+      embed = wordVector;
+    },
+    close: async () => {
+      resetSsrfAllowlist();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+/**
+ * Registers an OpenAI-compatible connection to the fake plus a chat model, an
+ * embedding model and a decision model on it, each with its matching `kind`.
+ *
+ * @param agent - An authenticated supertest agent.
+ * @param fake - The running fake.
+ * @returns The three models' ids and public names.
+ */
+export async function registerFakeModels(
+  agent: ReturnType<typeof request.agent>,
+  fake: FakeProvider,
+): Promise<{
+  chatModel: string;
+  chatModelId: string;
+  embedModel: string;
+  embedModelId: string;
+  decideModel: string;
+  decideModelId: string;
+}> {
+  const conn = await agent
+    .post('/api/v1/gateway/connections')
+    .send({ provider: 'openai_compatible', label: 'fake', apiKey: 'sk-fake-00000000000AB12', config: { base_url: fake.baseUrl } })
+    .expect(201);
+  const chat = await agent
+    .post('/api/v1/gateway/models')
+    .send({ kind: 'chat', publicName: `chat-${randomUUID().slice(0, 8)}`, upstreamModel: 'fake-chat', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 2 })
+    .expect(201);
+  const emb = await agent
+    .post('/api/v1/gateway/models')
+    .send({ publicName: `emb-${randomUUID().slice(0, 8)}`, upstreamModel: 'fake-embed', credentialId: conn.body.id, inputPricePerM: 0.02, outputPricePerM: 0, kind: 'embedding' })
+    .expect(201);
+  const dec = await agent
+    .post('/api/v1/gateway/models')
+    .send({ publicName: `dec-${randomUUID().slice(0, 8)}`, upstreamModel: 'fake-decide', credentialId: conn.body.id, kind: 'decision' })
+    .expect(201);
+  return {
+    chatModel: chat.body.publicName,
+    chatModelId: chat.body.id,
+    embedModel: emb.body.publicName,
+    embedModelId: emb.body.id,
+    decideModel: dec.body.publicName,
+    decideModelId: dec.body.id,
+  };
+}
+
+/** The team key {@link registerFakeReranker} stores on its Jina connection. */
+export const FAKE_JINA_KEY = 'jina-team-key-0000AB12';
+
+/**
+ * Registers a Jina connection pointed at the fake (its `/v1/rerank`) and a rerank model on it,
+ * priced at $0.02 per 1M input tokens. Rerank runs on the team's own connection (phase-6 FAQ Q8).
+ *
+ * @param agent - An authenticated supertest agent.
+ * @param fake - The running fake.
+ * @param upstreamModel - The Jina model id sent upstream.
+ * @returns The rerank model's id and public name, and the connection's id.
+ */
+export async function registerFakeReranker(
+  agent: ReturnType<typeof request.agent>,
+  fake: FakeProvider,
+  upstreamModel = 'jina-reranker-v3',
+): Promise<{ rerankModel: string; rerankModelId: string; jinaConnectionId: string }> {
+  const conn = await agent
+    .post('/api/v1/gateway/connections')
+    .send({ provider: 'jina', label: 'jina', apiKey: FAKE_JINA_KEY, config: { base_url: fake.baseUrl } })
+    .expect(201);
+  const model = await agent
+    .post('/api/v1/gateway/models')
+    .send({ publicName: `rerank-${randomUUID().slice(0, 8)}`, upstreamModel, credentialId: conn.body.id, inputPricePerM: 0.02, kind: 'rerank' })
+    .expect(201);
+  return { rerankModel: model.body.publicName, rerankModelId: model.body.id, jinaConnectionId: conn.body.id };
+}

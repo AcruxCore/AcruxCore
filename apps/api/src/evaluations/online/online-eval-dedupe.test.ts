@@ -121,7 +121,7 @@ describe('online-eval daily limit counts judge calls, not distinct spans', () =>
       .expect(201);
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'judge-m', upstreamModel: 'judge-m', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+      .send({ kind: 'chat', publicName: 'judge-m', upstreamModel: 'judge-m', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
       .expect(201);
     const rule = (
       await agent

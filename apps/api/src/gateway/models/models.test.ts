@@ -63,7 +63,7 @@ describe('POST /api/v1/gateway/models', () => {
     const res = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
+      .send({ kind: 'chat', publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
       .expect(201);
 
     expect(res.body.publicName).toBe('fast');
@@ -87,7 +87,7 @@ describe('POST /api/v1/gateway/models', () => {
     const unpriced = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'or-claude', upstreamModel: 'anthropic/claude-3.5-sonnet', credentialId })
+      .send({ kind: 'chat', publicName: 'or-claude', upstreamModel: 'anthropic/claude-3.5-sonnet', credentialId })
       .expect(201);
     expect(unpriced.body.inputPricePerM).toBeNull();
     expect(unpriced.body.outputPricePerM).toBeNull();
@@ -95,7 +95,7 @@ describe('POST /api/v1/gateway/models', () => {
     const manual = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({
+      .send({ kind: 'chat',
         publicName: 'or-llama',
         upstreamModel: 'meta-llama/llama-3.1-70b',
         credentialId,
@@ -113,13 +113,13 @@ describe('POST /api/v1/gateway/models', () => {
     const backup = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'backup', upstreamModel: 'gpt-4o', credentialId })
+      .send({ kind: 'chat', publicName: 'backup', upstreamModel: 'gpt-4o', credentialId })
       .expect(201);
 
     const primary = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({
+      .send({ kind: 'chat',
         publicName: 'primary',
         upstreamModel: 'gpt-4o-mini',
         credentialId,
@@ -137,7 +137,7 @@ describe('POST /api/v1/gateway/models', () => {
     const res = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({
+      .send({ kind: 'chat',
         publicName: 'primary',
         upstreamModel: 'gpt-4o-mini',
         credentialId,
@@ -155,7 +155,7 @@ describe('POST /api/v1/gateway/models', () => {
     await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'x', upstreamModel: 'gpt-4o-mini', credentialId })
+      .send({ kind: 'chat', publicName: 'x', upstreamModel: 'gpt-4o-mini', credentialId })
       .expect(403);
   });
 });
@@ -167,7 +167,7 @@ describe('PATCH /api/v1/gateway/models/:id', () => {
     const created = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
+      .send({ kind: 'chat', publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
       .expect(201);
 
     const patched = await request(app)
@@ -188,12 +188,12 @@ describe('DELETE /api/v1/gateway/models/:id', () => {
     const backup = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'backup', upstreamModel: 'gpt-4o', credentialId })
+      .send({ kind: 'chat', publicName: 'backup', upstreamModel: 'gpt-4o', credentialId })
       .expect(201);
     await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'primary', upstreamModel: 'gpt-4o-mini', credentialId, fallbackModelIds: [backup.body.id] })
+      .send({ kind: 'chat', publicName: 'primary', upstreamModel: 'gpt-4o-mini', credentialId, fallbackModelIds: [backup.body.id] })
       .expect(201);
 
     const res = await request(app)
@@ -211,7 +211,7 @@ describe('DELETE /api/v1/gateway/connections/:id (credential in use)', () => {
     await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
+      .send({ kind: 'chat', publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
       .expect(201);
 
     const res = await request(app)
@@ -232,7 +232,7 @@ describe('POST /api/v1/gateway/models/:id/test', () => {
     const model = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
+      .send({ kind: 'chat', publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
       .expect(201);
 
     const res = await request(app)
@@ -255,7 +255,7 @@ describe('POST /api/v1/gateway/models/:id/test', () => {
     const model = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
+      .send({ kind: 'chat', publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
       .expect(201);
 
     const res = await request(app)
@@ -286,7 +286,7 @@ describe('POST /api/v1/gateway/models/:id/test', () => {
     const model = await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: 'internal', upstreamModel: 'gpt-4o-mini', credentialId: connection.body.id })
+      .send({ kind: 'chat', publicName: 'internal', upstreamModel: 'gpt-4o-mini', credentialId: connection.body.id })
       .expect(201);
 
     const res = await request(app)

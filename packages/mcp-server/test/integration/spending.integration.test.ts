@@ -46,6 +46,7 @@ beforeEach(async () => {
     config: { base_url: providerUrl },
   });
   await rest(harness, 'POST', '/gateway/models', {
+    kind: 'chat',
     publicName: 'fake-model',
     upstreamModel: 'fake-upstream',
     credentialId: connection.id,

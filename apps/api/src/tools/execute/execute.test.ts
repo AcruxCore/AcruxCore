@@ -809,6 +809,22 @@ describe('POST /tools/:id/execute — traceContext', () => {
     expect(span?.parentSpanRef).toBe('llm-1');
   });
 
+  it('writes no span payload when the team turned payload capture off', async () => {
+    const { apiKey } = await signupTestUserWithApiKey(app);
+    const toolId = await createHttpTool(apiKey);
+    await request(app).put('/api/v1/traces/settings').set('Authorization', `Bearer ${apiKey}`).send({ capturePayloads: false }).expect(200);
+
+    await request(app)
+      .post(`/api/v1/tools/${toolId}/execute`)
+      .set('Authorization', `Bearer ${apiKey}`)
+      .send({ arguments: { city: 'Paris' } })
+      .expect(200);
+
+    // The span itself is still recorded; only its arguments and the upstream answer are not.
+    const span = await prisma.span.findFirstOrThrow({ where: { kind: 'tool' } });
+    expect(await prisma.spanPayload.count({ where: { spanId: span.id } })).toBe(0);
+  });
+
   it("never appends to another team's trace — falls back to a fresh one", async () => {
     const teamA = await signupTestUserWithApiKey(app);
     const teamB = await signupTestUserWithApiKey(app);

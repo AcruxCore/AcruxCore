@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRICE_FIELD_HINT, modelPriceText } from './model-price';
+import { PRICE_FIELD_HINT, modelPriceText, priceBilling } from './model-price';
 
 describe('modelPriceText', () => {
   it('shows both prices per million tokens, with no warning', () => {
@@ -44,5 +44,39 @@ describe('PRICE_FIELD_HINT', () => {
   // call, so the hint must not read as if only that field's tokens are free.
   it('says one unknown price makes the whole call $0', () => {
     expect(PRICE_FIELD_HINT).toBe("Your provider's price. If either price is blank, the whole call counts as $0.");
+  });
+});
+
+// Embedding and rerank calls are billed on input tokens only (costUsd = tokens / 1e6 x
+// inputPricePerM), so a missing output price costs nothing. A decision call is costed at the
+// team's prices when both are set, and at the provider's reported cost otherwise.
+describe('modelPriceText by kind', () => {
+  it('maps each kind to what bills it', () => {
+    expect(priceBilling('chat')).toBe('input-output');
+    expect(priceBilling('embedding')).toBe('input');
+    expect(priceBilling('rerank')).toBe('input');
+    expect(priceBilling('decision')).toBe('decision');
+  });
+
+  it('does not warn about the output price of an input-only model', () => {
+    expect(modelPriceText(0.02, null, null, 'rerank')).toEqual({ text: 'in $0.02 per 1M', warning: null });
+    expect(modelPriceText(0.02, null, null, 'embedding').warning).toBeNull();
+  });
+
+  it('warns about the input price of an input-only model that has none', () => {
+    const w = modelPriceText(null, null, null, 'rerank');
+    expect(w.text).toBe('no price set');
+    expect(w.warning).toMatch(/^No input price set, so calls through this model are counted as \$0/);
+    expect(w.warning).not.toMatch(/output/);
+  });
+
+  it("shows a decision model's prices when both are set, and the provider's cost otherwise, never warning", () => {
+    expect(modelPriceText(0.042, 0, null, 'decision')).toEqual({ text: 'in $0.042 / out $0 per 1M', warning: null });
+    expect(modelPriceText(null, null, null, 'decision')).toEqual({ text: 'cost reported by the provider', warning: null });
+    expect(modelPriceText(0.042, null, null, 'decision')).toEqual({ text: 'cost reported by the provider', warning: null });
+  });
+
+  it('keeps the chat warning when the kind is chat', () => {
+    expect(modelPriceText(0.1, null, null, 'chat').warning).toMatch(/No output price set/);
   });
 });

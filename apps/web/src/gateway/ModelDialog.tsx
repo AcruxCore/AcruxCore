@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CreateModelInput, GatewayModel, ListedProviderModel, UpdateModelInput } from '@/api';
+import type { CreateModelInput, GatewayModel, GatewayModelKind, ListedProviderModel, UpdateModelInput } from '@/api';
 import { useConnectionModels, useConnections, useCreateModel, useModels, useUpdateModel, ApiError } from '@/api';
 import { Button, Combobox, Dialog, DialogFooter, Field, Input, Select, useToast } from '@/ui';
 import { PROVIDER_LABELS } from './format';
-import { CACHED_PRICE_FIELD_HINT, PRICE_FIELD_HINT } from './model-price';
+import {
+  CACHED_PRICE_FIELD_HINT,
+  DECISION_PRICE_FIELD_HINT,
+  INPUT_ONLY_PRICE_FIELD_HINT,
+  PRICE_FIELD_HINT,
+  priceBilling,
+} from './model-price';
 import { copiedPrice, pricesFromListing, type PriceTexts } from './copied-prices';
+import { kindOptionsFor } from './model-kind';
 
 export interface ModelDialogProps {
   open: boolean;
@@ -46,6 +53,9 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
   const [publicName, setPublicName] = useState('');
   const [upstreamModel, setUpstreamModel] = useState('');
   const [credentialId, setCredentialId] = useState('');
+  // '' until the user picks one: a new model has no kind by default, because a wrong guess
+  // hides it from the picker that needs it.
+  const [kind, setKind] = useState<GatewayModelKind | ''>('');
   const [inputPrice, setInputPrice] = useState('');
   const [outputPrice, setOutputPrice] = useState('');
   const [cachedPrice, setCachedPrice] = useState('');
@@ -71,6 +81,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
       upstreamRef.current = model.upstreamModel;
       autoPrices.current = savedPrices(model);
       setCredentialId(model.credentialId);
+      setKind(model.kind);
       const saved = savedPrices(model);
       setInputPrice(saved.input);
       setOutputPrice(saved.output);
@@ -82,6 +93,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
       upstreamRef.current = '';
       autoPrices.current = null;
       setCredentialId(credentials?.[0]?.id ?? '');
+      setKind('');
       setInputPrice('');
       setOutputPrice('');
       setCachedPrice('');
@@ -120,6 +132,19 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
   const pickerOptions = (listedModels ?? []).map((m) => ({ value: m.id }));
 
   const providerName = selectedCred ? PROVIDER_LABELS[selectedCred.provider] : 'the provider';
+  // A Jina credential serves only rerank models, and no other credential serves them.
+  // Before a kind is picked the fields are chat's, the full set, so a copied price has a place.
+  const billing = priceBilling(kind || 'chat');
+  const kindOptions = kindOptionsFor(selectedCred?.provider);
+  const isJina = selectedCred?.provider === 'jina';
+
+  // A credential change can leave a kind it cannot serve; clear it so the user picks again.
+  useEffect(() => {
+    if (!selectedCred || kind === '') return;
+    if (!kindOptions.some((o) => o.value === kind)) setKind('');
+    // kindOptions follows the provider, which is all this needs to react to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCred?.provider, kind]);
 
   /**
    * Fills the price fields for an upstream model: its listed prices, or, when an edit goes
@@ -167,7 +192,9 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
     );
 
   let upstreamHint: string;
-  if (listed.isFetching && !listed.data) {
+  if (isJina) {
+    upstreamHint = 'Jina has no model list. Type the reranker id, e.g. jina-reranker-v3.';
+  } else if (listed.isFetching && !listed.data) {
     upstreamHint = `Loading the models this ${providerName} key can call…`;
   } else if (listedModels) {
     upstreamHint = `${listedModels.length} models. Type to search, or type an id that is not listed.`;
@@ -176,8 +203,12 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
   } else {
     upstreamHint = `The exact model id ${providerName} expects.`;
   }
-  // Candidate fallbacks: every other registered model (can't fall back to itself).
-  const fallbackChoices = (allModels ?? []).filter((m) => m.id !== model?.id);
+  // Candidate fallbacks: every other registered model of the kind picked (can't fall back to
+  // itself; the API refuses a fallback of another kind, since a chat call would reach it).
+  const fallbackChoices = (allModels ?? []).filter((m) => m.id !== model?.id && m.kind === kind);
+  // The ticked fallbacks the kind picked still shows, in call order. A tick on a model of
+  // another kind is kept while the kind changes back and forth, but never sent.
+  const chosenFallbacks = fallbackIds.filter((id) => fallbackChoices.some((m) => m.id === id));
 
   // Toggle a fallback id, preserving selection order (= call order).
   function toggleFallback(id: string) {
@@ -191,8 +222,9 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
           publicName: publicName.trim(),
           upstreamModel: upstreamModel.trim(),
           credentialId,
-          fallbackModelIds: fallbackIds,
+          fallbackModelIds: chosenFallbacks,
         };
+        if (kind !== '' && kind !== model.kind) body.kind = kind;
         const ip = parsePrice(inputPrice);
         const op = parsePrice(outputPrice);
         // A cleared field sends null, so a stored price is removed rather than kept: picking
@@ -212,7 +244,8 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
           publicName: publicName.trim(),
           upstreamModel: upstreamModel.trim(),
           credentialId,
-          fallbackModelIds: fallbackIds,
+          kind: kind as GatewayModelKind,
+          fallbackModelIds: chosenFallbacks,
         };
         const ip = parsePrice(inputPrice);
         const op = parsePrice(outputPrice);
@@ -229,7 +262,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
     }
   }
 
-  const canSubmit = publicName.trim() && upstreamModel.trim() && credentialId && badPrices.size === 0;
+  const canSubmit = publicName.trim() && upstreamModel.trim() && credentialId && kind !== '' && badPrices.size === 0;
 
   return (
     <Dialog
@@ -282,12 +315,30 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
               options={pickerOptions}
               value={upstreamModel}
               onChange={pickUpstream}
-              placeholder={listedModels ? 'Search models' : 'gpt-4o-mini'}
+              placeholder={isJina ? 'jina-reranker-v3' : listedModels ? 'Search models' : 'gpt-4o-mini'}
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Input $/1M" htmlFor="model-in" hint={PRICE_FIELD_HINT} error={priceError('input')}>
+          <Field label="Kind" htmlFor="model-kind" hint="What it is for. Each model picker lists only its own kind.">
+            <Select id="model-kind" value={kind} onChange={(e) => setKind(e.target.value as GatewayModelKind)}>
+              <option value="" disabled>
+                Choose a kind
+              </option>
+              {kindOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <div className={billing === 'input' ? '' : 'grid grid-cols-2 gap-3'}>
+            <Field
+              label="Input $/1M"
+              htmlFor="model-in"
+              hint={billing === 'input' ? INPUT_ONLY_PRICE_FIELD_HINT : billing === 'decision' ? DECISION_PRICE_FIELD_HINT : PRICE_FIELD_HINT}
+              error={priceError('input')}
+            >
               <Input
                 id="model-in"
                 type="number"
@@ -298,7 +349,13 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
                 placeholder="none"
               />
             </Field>
-            <Field label="Output $/1M" htmlFor="model-out" hint={PRICE_FIELD_HINT} error={priceError('output')}>
+            {billing !== 'input' && (
+            <Field
+              label="Output $/1M"
+              htmlFor="model-out"
+              hint={billing === 'decision' ? DECISION_PRICE_FIELD_HINT : PRICE_FIELD_HINT}
+              error={priceError('output')}
+            >
               <Input
                 id="model-out"
                 type="number"
@@ -309,6 +366,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
                 placeholder="none"
               />
             </Field>
+            )}
           </div>
 
           {showCopiedNote && copied && (
@@ -318,6 +376,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
             </p>
           )}
 
+          {billing === 'input-output' && (
           <Field
             label="Cached input $/1M"
             htmlFor="model-cached"
@@ -334,6 +393,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
               placeholder="default"
             />
           </Field>
+          )}
 
           {fallbackChoices.length > 0 && (
             <Field label="Fallbacks" htmlFor="model-fallbacks" hint="Tried in order if this model fails.">
@@ -343,7 +403,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
                   screen, which is where I found it. */}
               <div id="model-fallbacks" className="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-md border border-line-soft bg-bg p-2.5">
                 {fallbackChoices.map((m) => {
-                  const pos = fallbackIds.indexOf(m.id);
+                  const pos = chosenFallbacks.indexOf(m.id);
                   return (
                     <label key={m.id} className="flex items-center gap-2 text-[13px] text-ink">
                       <input

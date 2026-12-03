@@ -12,6 +12,38 @@ changelog: <https://docs.acruxcore.com/changelog>
 
 ## Unreleased
 
+## 0.25.0 — 2026-12-03
+
+### Added
+
+- `SpanKind` includes `rerank` and `decision`, the kinds of an agent search's rerank and decision spans.
+- `hub.agents.run(agent, { message, conversationId })` runs a server-side agent and returns the run;
+  `hub.runAgent` is the same call. A run that fails after it starts is returned, not thrown.
+- `hub.agents.stream(...)` yields each step (`run.started`, `step.llm`, `step.tool`, `run.completed`).
+- `hub.knowledgeBases`: create, list, get, update and delete knowledge bases; `addText`, `uploadFiles`
+  (PDF, Markdown, text), `listDocuments`, `deleteDocument`, `reprocessDocument` and `search`.
+- `hub.knowledgeBases.create({ kind: 'tables' })` makes a tables base; `chunkStrategy` sets how a documents base splits text.
+- `hub.knowledgeBases`: `getDocument`, `updateDocument`, `listChunks`, `updateChunk` and `deleteChunk` edit stored text.
+- `hub.knowledgeBases`: `listRows`, `addRow`, `updateRow` and `deleteRow` edit a table; `query(id, sql)` runs a SELECT.
+- A decimal sent to a whole-number column widens it to `DOUBLE`; the returned document carries the new type.
+- `search` takes `rerankModelId`, `deciderModelId` and `deciderThreshold`; `searchDetailed` also returns dropped chunks and stages.
+- `agents.create` and `update` take `rerankModelId`, `deciderModelId` and `deciderThreshold` on each knowledge base.
+- `uploadFiles` accepts `.docx` for documents bases and `.csv` / `.xlsx` for tables bases.
+- `hub.agents.create`, `list`, `get`, `update` and `delete` manage agents; `listRuns` and `getRun` read runs.
+- `hub.models.list()` returns the team's gateway models, so code can find a model's id by its name.
+- `GatewayModel.kind` says what a model is for (`chat`, `embedding`, `decision`, `rerank`); `models.list({ kind })` filters by it.
+- Rerank uses the team's own Jina connection: `rerankModelId` takes a gateway model of kind `rerank`,
+  and an attachment's `rerankModel` is that model's public name.
+- For a tables base, `KnowledgeBase.embeddingModelId`, `embeddingModel` and `dimensions` are `null`.
+- If the server itself errors after a run started (not a failed run), `agents.run()` throws API_ERROR
+  with the server's message and the run id; `AgentRunEvent.run` is optional on `run.failed`.
+- A connection dropped mid-run throws STREAM_ENDED naming the run, from `run()` and `stream()`.
+- Leaving `for await (… of agents.stream())` early cancels the response and frees the connection.
+- `uploadFiles` sends requests of at most 10 MB and 20 files and merges the documents, to fit a
+  proxy's 11 MB body limit. A proxy's HTML 413 says the body is too large.
+- `KnowledgeDocument.status` includes `needs_content`; documents carry `source`, `sourceUrl` and
+  `fetchedAt`, and search hits carry `sourceUrl`.
+
 ## 0.24.0 — 2026-11-24
 
 ### Added

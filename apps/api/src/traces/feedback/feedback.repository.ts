@@ -257,6 +257,61 @@ export class FeedbackRepository {
   }
 
   /**
+   * Keeps one feedback row per trace for a source: updates it when it exists, inserts it
+   * otherwise. Used for the website widget, where a visitor may change their thumb or add a
+   * comment to an answer they already rated. A transaction-scoped advisory lock on the trace
+   * makes two calls at once settle on one row.
+   *
+   * @param teamId - Isolation boundary.
+   * @param traceId - The trace's internal id.
+   * @param source - The feedback source the row is keyed on (e.g. `end_user`).
+   * @param data - The thumb, and the comment: undefined keeps the stored one, null clears it.
+   * @returns The row as stored.
+   */
+  async upsertForTraceAndSource(
+    teamId: string,
+    traceId: string,
+    source: string,
+    data: { rating: number; comment?: string | null },
+  ): Promise<FeedbackRow> {
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`feedback:${traceId}:${source}`}))`);
+      const existing = await tx.traceFeedback.findFirst({
+        where: { teamId, traceId, source, spanId: null },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (existing) {
+        return tx.traceFeedback.update({
+          where: { id: existing.id },
+          data: { rating: data.rating, ...(data.comment !== undefined ? { comment: data.comment } : {}) },
+        });
+      }
+      return tx.traceFeedback.create({
+        data: { teamId, traceId, source, rating: data.rating, comment: data.comment ?? null, createdBy: null },
+      });
+    });
+  }
+
+  /**
+   * @param teamId - Isolation boundary.
+   * @param traceIds - Internal trace ids.
+   * @param source - The feedback source to read.
+   * @returns The thumb of each trace's whole-trace feedback row of that source, by trace id.
+   *   Traces with none are absent.
+   */
+  async ratingsForTraces(teamId: string, traceIds: string[], source: string): Promise<Map<string, number | null>> {
+    if (traceIds.length === 0) return new Map();
+    const rows = await prisma.traceFeedback.findMany({
+      where: { teamId, traceId: { in: traceIds }, source, spanId: null },
+      orderBy: { createdAt: 'asc' },
+      select: { traceId: true, rating: true },
+    });
+    const out = new Map<string, number | null>();
+    for (const r of rows) if (!out.has(r.traceId)) out.set(r.traceId, r.rating);
+    return out;
+  }
+
+  /**
    * Resolves a trace id within a team. Returns null if it does not exist or is in
    * another team (so callers surface 404, not 403).
    *

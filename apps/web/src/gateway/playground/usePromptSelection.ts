@@ -24,7 +24,7 @@ export type Mode = 'messages' | 'prompt';
 export function usePromptSelection() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { data: models } = useModels();
+  const { data: models } = useModels('chat');
   const { data: prompts } = useAllPrompts();
 
   const [mode, setMode] = useState<Mode>('messages');

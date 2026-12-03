@@ -4,6 +4,7 @@ import { useModels, useDeleteModel, useTestModel, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
 import { Badge, Button, Dialog, DialogFooter, Empty, PageSpinner, useToast } from '@/ui';
 import { ModelDialog } from './ModelDialog';
+import { modelKindLabel } from './model-kind';
 import { modelPriceText } from './model-price';
 import { SetupNextStepBanner } from '@/onboarding';
 
@@ -95,13 +96,14 @@ export function ModelsPage() {
       ) : (
         <ul className="overflow-hidden rounded-xl border border-line">
           {models.map((m) => {
-            const priceInfo = modelPriceText(m.inputPricePerM, m.outputPricePerM, m.cachedInputPricePerM);
+            const priceInfo = modelPriceText(m.inputPricePerM, m.outputPricePerM, m.cachedInputPricePerM, m.kind);
             return (
             <li
               key={m.id}
               className="flex items-center gap-4 border-b border-line-soft bg-surface px-4 py-3.5 last:border-b-0"
             >
               <Badge tone="default">{m.provider}</Badge>
+              <Badge tone="default">{modelKindLabel(m.kind)}</Badge>
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-medium text-ink">
                   <span className="font-mono">{m.publicName}</span>

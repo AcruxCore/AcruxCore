@@ -18,6 +18,17 @@ Example::
 
 from . import tooling as acrux  # noqa: F401 — enables the `@acrux.tool` spelling
 from .client import AcruxCore
+from .agents_api import Agent, AgentKnowledgeBase, AgentRun, AgentRunEvent, AgentRunPage, AgentsNamespace
+from .knowledge_bases_api import (
+    KnowledgeBase,
+    KnowledgeBasesNamespace,
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeSearchHit,
+    KnowledgeSearchResult,
+    SqlResult,
+)
+from .models_api import GatewayModel, GatewayModelKind, ModelsNamespace
 from .steps import Step
 from .sync_client import AcruxCoreSync
 from .gateway_api import AsyncChatStream, AsyncToolLoopStream, GatewayNamespace
@@ -29,6 +40,7 @@ from .errors import (
     MISSING_DISPATCH,
     MISSING_VARIABLES,
     NETWORK_ERROR,
+    STREAM_ENDED,
     PROVIDER_ERROR,
     TOOL_SCHEMA_ERROR,
     AcruxCoreError,
@@ -155,9 +167,25 @@ from .types import (
     VersionListResult,
 )
 
-__version__ = "0.24.0"
+__version__ = "0.25.0"
 
 __all__ = [
+    "Agent",
+    "AgentKnowledgeBase",
+    "AgentRunPage",
+    "KnowledgeBase",
+    "KnowledgeBasesNamespace",
+    "GatewayModel",
+    "GatewayModelKind",
+    "ModelsNamespace",
+    "KnowledgeDocument",
+    "KnowledgeSearchHit",
+    "KnowledgeSearchResult",
+    "KnowledgeChunk",
+    "SqlResult",
+    "AgentRun",
+    "AgentRunEvent",
+    "AgentsNamespace",
     "AcruxCore",
     "AcruxCoreSync",
     "Step",
@@ -179,6 +207,7 @@ __all__ = [
     "MISSING_BASE_URL",
     "MISSING_VARIABLES",
     "NETWORK_ERROR",
+    "STREAM_ENDED",
     "PROVIDER_ERROR",
     "AnalyticsBucket",
     "AnalyticsResult",

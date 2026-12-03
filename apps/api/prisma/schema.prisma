@@ -92,6 +92,12 @@ model Team {
   tools               Tool[]
   secrets             Secret[]
   notificationPrefs   NotificationPreference[]
+  knowledgeBases      KnowledgeBase[]
+  knowledgeSitemaps   KnowledgeSitemap[]
+  agents              Agent[]
+  agentConversations  AgentConversation[]
+  agentEmbeds         AgentEmbed[]
+  agentRuns           AgentRun[]
 
   @@map("teams")
 }
@@ -322,6 +328,8 @@ enum provider_kind {
   openai_compatible
   gemini
   runware
+  /// Rerank only: no chat endpoint and no model list (phase-6-faq Q8).
+  jina
 }
 
 enum span_kind {
@@ -332,6 +340,8 @@ enum span_kind {
   agent
   chain
   other
+  rerank
+  decision
 }
 
 enum span_status {
@@ -401,6 +411,17 @@ enum AuditEvent {
   eval_rule_created
   eval_rule_updated
   eval_rule_deleted
+  knowledge_base_created
+  knowledge_base_updated
+  knowledge_base_deleted
+  knowledge_document_updated
+  knowledge_chunk_updated
+  knowledge_chunk_deleted
+  knowledge_sitemap_saved
+  knowledge_sitemap_deleted
+  agent_created
+  agent_updated
+  agent_deleted
 }
 
 // ---------------------------------------------------------------------------
@@ -430,6 +451,7 @@ model Prompt {
   /// Online-eval rules using this prompt as their judge template (phase-5-faq).
   judgeForRules    EvalRule[]
   toolBindings     PromptToolBinding[]
+  agents           Agent[]
 
   @@index([teamId], map: "idx_prompts_team_id")
   @@index([teamId, name], map: "idx_prompts_team_name")
@@ -463,10 +485,10 @@ model PromptVersion {
   creator       User          @relation(fields: [createdBy], references: [id])
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  promptAliases   PromptAlias[]
-  gatewayRequests GatewayRequest[]
-  spans           Span[]
-  datasetExamples DatasetExample[]
+  promptAliases    PromptAlias[]
+  gatewayRequests  GatewayRequest[]
+  spans            Span[]
+  datasetExamples  DatasetExample[]
   /// Optimizer candidates committed as this version (phase-5 FAQ Q58).
   promptCandidates PromptCandidate[]
 
@@ -725,31 +747,50 @@ model Secret {
 // name-inference. Prices are USD per 1M tokens (null = unpriced → cost null).
 // ---------------------------------------------------------------------------
 
+/// What a gateway model is for. `chat` answers completions (agents, prompts, judges),
+/// `embedding` embeds a knowledge base's text, `decision` answers OpenRouter's Decisions API
+/// for an attachment's decider, `rerank` reorders an attachment's search hits on a rerank
+/// provider connection such as `jina` (phase-6-faq Q8, Q14).
+enum GatewayModelKind {
+  chat
+  embedding
+  decision
+  rerank
+
+  @@map("gateway_model_kind")
+}
+
 /// One registered model per row, team-scoped. `publicName` is what callers send
 /// as `model`; `upstreamModel` is what is actually sent to the provider. Bound to
 /// exactly one credential. Deleting the credential is blocked while a model uses it.
 model GatewayModel {
-  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  teamId               String   @map("team_id") @db.Uuid
-  publicName           String   @map("public_name")
-  upstreamModel        String   @map("upstream_model")
-  credentialId         String   @map("credential_id") @db.Uuid
-  inputPricePerM       Decimal? @map("input_price_per_m") @db.Decimal(12, 4)
-  outputPricePerM      Decimal? @map("output_price_per_m") @db.Decimal(12, 4)
+  id                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId               String           @map("team_id") @db.Uuid
+  publicName           String           @map("public_name")
+  upstreamModel        String           @map("upstream_model")
+  credentialId         String           @map("credential_id") @db.Uuid
+  inputPricePerM       Decimal?         @map("input_price_per_m") @db.Decimal(12, 4)
+  outputPricePerM      Decimal?         @map("output_price_per_m") @db.Decimal(12, 4)
   /// USD per 1M prompt tokens served from the provider's cache. Null = the provider's default
   /// cache rate as a fraction of input_price_per_m (0.5x, or Anthropic's 0.1x).
-  cachedInputPricePerM Decimal? @map("cached_input_price_per_m") @db.Decimal(12, 4)
-  createdBy            String   @map("created_by") @db.Uuid
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  cachedInputPricePerM Decimal?         @map("cached_input_price_per_m") @db.Decimal(12, 4)
+  /// What the model is for; each picker and each save check accepts only its own kind.
+  kind                 GatewayModelKind @default(chat)
+  createdBy            String           @map("created_by") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  team                Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  credential          ProviderConnection     @relation(fields: [credentialId], references: [id], onDelete: Restrict)
-  creator             User                   @relation(fields: [createdBy], references: [id])
-  fallbacks           GatewayModelFallback[] @relation("model_fallbacks")
-  fallbackFor         GatewayModelFallback[] @relation("fallback_model")
-  gatewayRequests     GatewayRequest[]
-  boundPromptVersions PromptVersion[]        @relation("prompt_version_default_model")
+  team                   Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  credential             ProviderConnection     @relation(fields: [credentialId], references: [id], onDelete: Restrict)
+  creator                User                   @relation(fields: [createdBy], references: [id])
+  fallbacks              GatewayModelFallback[] @relation("model_fallbacks")
+  fallbackFor            GatewayModelFallback[] @relation("fallback_model")
+  gatewayRequests        GatewayRequest[]
+  boundPromptVersions    PromptVersion[]        @relation("prompt_version_default_model")
+  knowledgeBases         KnowledgeBase[]
+  deciderForAttachments  AgentKnowledgeBase[]   @relation("agent_kb_decider")
+  rerankerForAttachments AgentKnowledgeBase[]   @relation("agent_kb_reranker")
+  agents                 Agent[]
 
   @@unique([teamId, publicName])
   @@index([teamId], map: "idx_gateway_models_team")
@@ -841,6 +882,7 @@ model VirtualKey {
   gatewayRequests  GatewayRequest[]
   budgets          Budget[]
   ownTeamBudgets   Budget[]         @relation("BudgetVirtualKeyOwnTeam")
+  agentEmbeds      AgentEmbed[]
 
   /// Redundant for lookups (`id` is the primary key). It exists only so
   /// `budgets_virtual_key_team_fk` has a unique index to reference.
@@ -913,30 +955,30 @@ model GatewayCache {
 /// (`span_count`, `total_tokens`, `total_cost_usd`, `status`, `ended_at`) are
 /// maintained by SpansRepository.appendSpan so list/dashboard views avoid a scan.
 model Trace {
-  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  teamId       String      @map("team_id") @db.Uuid
-  sessionId    String?     @map("session_id")
-  name         String?
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId        String      @map("team_id") @db.Uuid
+  sessionId     String?     @map("session_id")
+  name          String?
   /// True while `name` is a fallback the server picked (the request's message text or
   /// the start timestamp) rather than one a caller chose. The trace's root step may
   /// replace such a name when its report arrives later (phase-3 FAQ Q48, issue #791).
-  nameIsDerived Boolean    @default(false) @map("name_is_derived")
-  status       span_status @default(unset)
-  startedAt    DateTime    @map("started_at") @db.Timestamptz(6)
-  endedAt      DateTime?   @map("ended_at") @db.Timestamptz(6)
-  spanCount    Int         @default(0) @map("span_count")
-  totalCostUsd Decimal?    @map("total_cost_usd") @db.Decimal(18, 9)
-  totalTokens  Int         @default(0) @map("total_tokens")
-  metadata     Json        @default("{}")
-  tags         String[]    @default([])
+  nameIsDerived Boolean     @default(false) @map("name_is_derived")
+  status        span_status @default(unset)
+  startedAt     DateTime    @map("started_at") @db.Timestamptz(6)
+  endedAt       DateTime?   @map("ended_at") @db.Timestamptz(6)
+  spanCount     Int         @default(0) @map("span_count")
+  totalCostUsd  Decimal?    @map("total_cost_usd") @db.Decimal(18, 9)
+  totalTokens   Int         @default(0) @map("total_tokens")
+  metadata      Json        @default("{}")
+  tags          String[]    @default([])
   /// The id the caller chose for this trace, set ONLY when another team already held that
   /// id as its `id`, so this row had to take a server-generated one. A caller-chosen id
   /// names a trace within one team; every lookup by a caller's id matches `id` or this
   /// column, inside the team. Null on every other row. Unique per team through the
   /// partial index `uq_traces_team_client_trace_id` (raw SQL, migration
   /// `20261111120100_trace_client_trace_id_index`), which Prisma cannot express.
-  clientTraceId String?    @map("client_trace_id") @db.Uuid
-  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  clientTraceId String?     @map("client_trace_id") @db.Uuid
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
   team            Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
   spans           Span[]
@@ -1005,18 +1047,18 @@ model Span {
 /// Separate table so the hot metadata table stays small and payloads can be
 /// dropped/retained on their own schedule. PK = span_id (one payload per span).
 model SpanPayload {
-  spanId    String   @id @map("span_id") @db.Uuid
-  teamId    String   @map("team_id") @db.Uuid
-  input     Json?
-  output    Json?
-  variables Json?
+  spanId     String   @id @map("span_id") @db.Uuid
+  teamId     String   @map("team_id") @db.Uuid
+  input      Json?
+  output     Json?
+  variables  Json?
   /// The tool list (name, description, JSON schema) the model was sent with this call,
   /// exactly as the provider received it, stored once per trace. Null when the call sent
   /// no tools.
   toolSetId  String?  @map("tool_set_id") @db.Uuid
   /// The request's `tool_choice` (e.g. "auto", or a forced function). Null when unset.
   toolChoice Json?    @map("tool_choice")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   span    Span          @relation(fields: [spanId], references: [id], onDelete: Cascade)
   team    Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -1279,6 +1321,9 @@ model EvalResult {
   variantKind       String   @map("variant_kind")
   promptVersionId   String?  @map("prompt_version_id") @db.Uuid
   promptCandidateId String?  @map("prompt_candidate_id") @db.Uuid
+  /// The agent an `'agent'` cell ran (phase 6). Not a foreign key, like
+  /// `datasetExampleId`: deleting the agent must not delete a finished run's results.
+  agentId           String?  @map("agent_id") @db.Uuid
   variantLabel      String   @map("variant_label")
   model             String
   output            Json?
@@ -1299,8 +1344,8 @@ model EvalResult {
   scores            Json?
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  run     ExperimentRun  @relation(fields: [experimentRunId], references: [id], onDelete: Cascade)
+  team Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  run  ExperimentRun @relation(fields: [experimentRunId], references: [id], onDelete: Cascade)
 
   @@index([experimentRunId], map: "idx_eval_results_run")
   @@map("eval_results")
@@ -1405,4 +1450,335 @@ model SavedView {
   @@unique([teamId, surface, name], map: "uq_saved_views_team_surface_name")
   @@index([teamId, surface], map: "idx_saved_views_team_surface")
   @@map("saved_views")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6 — Knowledge bases (hosted RAG) and server-side agents
+// ---------------------------------------------------------------------------
+
+enum knowledge_base_kind {
+  documents
+  tables
+}
+
+enum chunk_strategy {
+  recursive
+  fixed
+  markdown
+  semantic
+}
+
+enum knowledge_document_status {
+  pending
+  processing
+  ready
+  failed
+  /// A website page whose text the crawler could not read (usually built with JavaScript); the
+  /// team pushes its text through the API.
+  needs_content
+}
+
+/// Where a document's text came from. `sitemap` pages are refreshed and removed by the crawl;
+/// `push` pages were sent by the team for a URL and are never overwritten by it.
+enum knowledge_document_source {
+  upload
+  sitemap
+  push
+}
+
+/// `queued` and `running` mean a crawl job exists; `idle` means none does.
+enum knowledge_crawl_status {
+  idle
+  queued
+  running
+}
+
+enum agent_run_status {
+  running
+  succeeded
+  failed
+  max_steps
+}
+
+enum agent_run_source {
+  dashboard
+  api
+  eval
+  widget
+}
+
+/// A team's hosted document collection, embedded with one gateway model. `dimensions` is
+/// recorded by a probe embedding at create time; every chunk of this base has that size.
+/// Active names are unique per team: the partial unique index `uq_knowledge_bases_team_name_active`
+/// (raw SQL, migration `knowledge_base_name_unique`) on (team_id, name) WHERE deleted_at IS NULL.
+model KnowledgeBase {
+  id               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId           String              @map("team_id") @db.Uuid
+  name             String
+  /// Shown to the model as the description of this base's search tool.
+  description      String              @default("")
+  /// Null only on a soft-deleted base whose model was later deleted.
+  embeddingModelId String?             @map("embedding_model_id") @db.Uuid
+  /// `documents`: chunked text searched by embedding. `tables`: CSV files queried with SQL.
+  kind             knowledge_base_kind @default(documents)
+  /// Null for a tables base, which has no embedding model.
+  dimensions       Int?
+  chunkSize        Int                 @default(500) @map("chunk_size")
+  chunkOverlap     Int                 @default(50) @map("chunk_overlap")
+  /// How documents are split: see the chunkers in `knowledge/ingest/chunkers`.
+  chunkStrategy    chunk_strategy      @default(recursive) @map("chunk_strategy")
+  createdBy        String?             @map("created_by") @db.Uuid
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz(6)
+
+  team           Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  embeddingModel GatewayModel?        @relation(fields: [embeddingModelId], references: [id], onDelete: SetNull)
+  documents      KnowledgeDocument[]
+  chunks         KnowledgeChunk[]
+  agents         AgentKnowledgeBase[]
+  sitemap        KnowledgeSitemap?
+
+  @@index([teamId, deletedAt], map: "idx_knowledge_bases_team")
+  @@map("knowledge_bases")
+}
+
+/// One uploaded file or pasted text. `text` is the extracted plain text, kept so the
+/// document can be re-chunked. Hard-deleted together with its chunks.
+model KnowledgeDocument {
+  id              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId          String                    @map("team_id") @db.Uuid
+  knowledgeBaseId String                    @map("knowledge_base_id") @db.Uuid
+  filename        String
+  mimeType        String                    @map("mime_type")
+  sizeBytes       Int                       @map("size_bytes")
+  text            String
+  contentHash     String                    @map("content_hash")
+  status          knowledge_document_status @default(pending)
+  error           String?
+  chunkCount      Int                       @default(0) @map("chunk_count")
+  /// Content hash the current chunks were built from; differs from `contentHash` after an edit.
+  indexedHash     String?                   @map("indexed_hash")
+  /// Tables bases only: the SQL table name, its columns and its row count.
+  tableName       String?                   @map("table_name")
+  columns         Json?
+  rowCount        Int?                      @map("row_count")
+  /// Tables bases only: the first three rows as JSON arrays; null on rows stored before this column existed.
+  sampleRows      Json?                     @map("sample_rows")
+  /// Where the text came from; see `knowledge_document_source`.
+  source          knowledge_document_source @default(upload)
+  /// The web page this document is, for `sitemap` and `push` documents. Unique per base.
+  sourceUrl       String?                   @map("source_url")
+  /// The page's `<lastmod>` in the sitemap at the last fetch.
+  sitemapLastmod  DateTime?                 @map("sitemap_lastmod") @db.Timestamptz(6)
+  /// When the crawler last fetched the page, or found it unchanged.
+  fetchedAt       DateTime?                 @map("fetched_at") @db.Timestamptz(6)
+  createdBy       String?                   @map("created_by") @db.Uuid
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  knowledgeBase KnowledgeBase    @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  chunks        KnowledgeChunk[]
+
+  @@unique([knowledgeBaseId, sourceUrl], map: "uq_knowledge_documents_source_url")
+  @@index([knowledgeBaseId, createdAt], map: "idx_knowledge_documents_kb")
+  @@map("knowledge_documents")
+}
+
+/// The sitemap a documents base reads its website pages from: at most one per base.
+model KnowledgeSitemap {
+  id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId          String                 @map("team_id") @db.Uuid
+  knowledgeBaseId String                 @unique @map("knowledge_base_id") @db.Uuid
+  url             String
+  /// Most pages one crawl reads, in sitemap order.
+  maxPages        Int                    @default(200) @map("max_pages")
+  /// Hours between scheduled crawls; null means only on demand.
+  refreshHours    Int?                   @map("refresh_hours")
+  status          knowledge_crawl_status @default(idle)
+  /// When a crawl was last asked for. A request made while one runs is seen at its end
+  /// (`requested_at > started_at`) and queues the next crawl.
+  requestedAt     DateTime?              @map("requested_at") @db.Timestamptz(6)
+  /// True when any request since the last crawl started asked for a full crawl.
+  fullRequested   Boolean                @default(false) @map("full_requested")
+  startedAt       DateTime?              @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime?              @map("finished_at") @db.Timestamptz(6)
+  /// Why the last crawl stopped early (the sitemap could not be read), or null.
+  lastError       String?                @map("last_error")
+  /// Counts from the last finished crawl: listed, added, updated, unchanged, removed, needsContent, failed.
+  lastSummary     Json?                  @map("last_summary")
+  createdBy       String?                @map("created_by") @db.Uuid
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team          Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  @@index([refreshHours, finishedAt], map: "idx_knowledge_sitemaps_due")
+  @@map("knowledge_sitemaps")
+}
+
+/// One embedded piece of a document. `embedding` is a pgvector `vector` with no fixed
+/// dimension, because each knowledge base may use a different embedding model; searches
+/// always filter to one base, so every compared vector has the same size. Written and
+/// read only through raw SQL in `KnowledgeRepository`.
+model KnowledgeChunk {
+  id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId          String                @map("team_id") @db.Uuid
+  knowledgeBaseId String                @map("knowledge_base_id") @db.Uuid
+  documentId      String                @map("document_id") @db.Uuid
+  position        Int
+  content         String
+  tokenCount      Int                   @map("token_count")
+  /// Set when a person edited the text. A re-index (a text edit, a chunk-setting change, a
+  /// reprocess) rebuilds every chunk from the document's text, so it does not keep this one.
+  edited          Boolean               @default(false)
+  embedding       Unsupported("vector")
+
+  knowledgeBase KnowledgeBase     @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  document      KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeBaseId], map: "idx_knowledge_chunks_kb")
+  @@index([documentId], map: "idx_knowledge_chunks_document")
+  @@map("knowledge_chunks")
+}
+
+/// A server-side agent: a prompt (followed through one of its aliases) whose bound tools
+/// and attached knowledge bases the run loop may call. Agents have no tool table of their
+/// own; tools come from the prompt's `prompt_tool_bindings`.
+model Agent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId      String    @map("team_id") @db.Uuid
+  name        String
+  description String    @default("")
+  promptId    String    @map("prompt_id") @db.Uuid
+  promptAlias String    @default("production") @map("prompt_alias")
+  /// Null runs the prompt version's own default model.
+  modelId     String?   @map("model_id") @db.Uuid
+  maxSteps    Int       @default(8) @map("max_steps")
+  createdBy   String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  team           Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  prompt         Prompt               @relation(fields: [promptId], references: [id], onDelete: Restrict)
+  model          GatewayModel?        @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  knowledgeBases AgentKnowledgeBase[]
+  conversations  AgentConversation[]
+  runs           AgentRun[]
+  embed          AgentEmbed?
+
+  /// Names are unique per team among active agents, through the partial unique index
+  /// `uq_agents_team_name` (raw SQL, migration `20261204110000_agent_name_unique_and_running_index`),
+  /// which Prisma cannot express.
+  @@index([teamId, deletedAt], map: "idx_agents_team")
+  @@map("agents")
+}
+
+/// A knowledge base attached to an agent, searched as the tool `search_<slug>`.
+model AgentKnowledgeBase {
+  agentId          String  @map("agent_id") @db.Uuid
+  knowledgeBaseId  String  @map("knowledge_base_id") @db.Uuid
+  topK             Int     @default(5) @map("top_k")
+  position         Int     @default(0)
+  /// Rerank model (kind `rerank`) applied to this agent's searches; null = off.
+  rerankModelId    String? @map("rerank_model_id") @db.Uuid
+  /// Optional model that drops irrelevant chunks for this agent; null = off.
+  deciderModelId   String? @map("decider_model_id") @db.Uuid
+  deciderThreshold Float   @default(0.5) @map("decider_threshold")
+
+  agent         Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  deciderModel  GatewayModel? @relation("agent_kb_decider", fields: [deciderModelId], references: [id], onDelete: SetNull)
+  rerankModel   GatewayModel? @relation("agent_kb_reranker", fields: [rerankModelId], references: [id], onDelete: SetNull)
+
+  @@id([agentId, knowledgeBaseId])
+  @@map("agent_knowledge_bases")
+}
+
+/// A chat thread with an agent. Its id is the `sessionId` of every run's trace.
+model AgentConversation {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId      String    @map("team_id") @db.Uuid
+  agentId     String    @map("agent_id") @db.Uuid
+  title       String    @default("")
+  /// Null for an API-key caller, which has no acting user.
+  createdBy   String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  /// sha256 of the website visitor's token; non-null only for a widget conversation.
+  visitorHash String?   @map("visitor_hash")
+
+  team  Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent Agent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  runs  AgentRun[]
+
+  @@index([agentId, updatedAt], map: "idx_agent_conversations_agent")
+  @@index([agentId, visitorHash], map: "idx_agent_conversations_visitor")
+  @@map("agent_conversations")
+}
+
+/// The website widget of one agent. Its model calls run under a virtual key the embed owns,
+/// and its daily spend cap is a `day` budget on that key.
+model AgentEmbed {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId          String   @map("team_id") @db.Uuid
+  agentId         String   @unique @map("agent_id") @db.Uuid
+  /// What the snippet names: `emb_` + 24 base62 characters.
+  publicId        String   @unique @map("public_id")
+  enabled         Boolean  @default(false)
+  allowedDomains  String[] @default([]) @map("allowed_domains")
+  title           String   @default("")
+  greeting        String   @default("")
+  color           String   @default("#4f46e5")
+  /// Messages one client IP may send in a sliding hour.
+  messagesPerHour Int      @default(20) @map("messages_per_hour")
+  virtualKeyId    String?  @map("virtual_key_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team       Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent      Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  virtualKey VirtualKey? @relation(fields: [virtualKeyId], references: [id], onDelete: SetNull)
+
+  @@index([teamId], map: "idx_agent_embeds_team")
+  @@map("agent_embeds")
+}
+
+/// One execution of an agent's tool loop. `messages` holds the messages this run appended
+/// (user turn, assistant tool calls, tool results, final answer); a conversation's next
+/// turn replays the `messages` of its earlier succeeded and max_steps runs.
+model AgentRun {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId          String           @map("team_id") @db.Uuid
+  agentId         String           @map("agent_id") @db.Uuid
+  conversationId  String?          @map("conversation_id") @db.Uuid
+  status          agent_run_status @default(running)
+  source          agent_run_source
+  input           Json
+  messages        Json             @default("[]")
+  output          String?
+  stepCount       Int              @default(0) @map("step_count")
+  traceId         String?          @map("trace_id") @db.Uuid
+  promptVersionId String?          @map("prompt_version_id") @db.Uuid
+  model           String?
+  totalTokens     Int?             @map("total_tokens")
+  costUsd         Decimal?         @map("cost_usd") @db.Decimal(18, 9)
+  error           Json?
+  createdBy       String?          @map("created_by") @db.Uuid
+  startedAt       DateTime         @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt         DateTime?        @map("ended_at") @db.Timestamptz(6)
+
+  team         Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent        Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversation AgentConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, startedAt], map: "idx_agent_runs_agent")
+  @@index([conversationId, startedAt], map: "idx_agent_runs_conversation")
+  /// Plus the partial index `idx_agent_runs_running` on (started_at) WHERE status = 'running',
+  /// for the abandoned-run sweep (raw SQL, migration
+  /// `20261204110000_agent_name_unique_and_running_index`), which Prisma cannot express.
+  @@map("agent_runs")
 }

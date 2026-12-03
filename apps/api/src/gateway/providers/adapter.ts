@@ -1,4 +1,4 @@
-import type { NormalizedRequest, NormalizedResponse, ProviderCredentials, StreamChunk } from './types';
+import type { EmbedRequest, EmbedResponse, NormalizedRequest, NormalizedResponse, ProviderCredentials, StreamChunk } from './types';
 import type { ProviderKind } from '../connections/connections.types';
 import { openaiAdapter, openaiCompatibleAdapter, runwareAdapter } from './openai.adapter';
 import { anthropicAdapter } from './anthropic.adapter';
@@ -45,6 +45,17 @@ export interface ProviderAdapter {
     creds: ProviderCredentials,
     signal?: AbortSignal,
   ): AsyncIterable<StreamChunk>;
+  /**
+   * Embed a batch of texts. Optional: a provider with no embeddings API (Anthropic)
+   * leaves it out, and `EmbeddingService` answers 422 `EMBEDDINGS_UNSUPPORTED`.
+   *
+   * @param req - Upstream model name and the texts, in order.
+   * @param creds - Decrypted provider credentials.
+   * @param signal - Optional extra deadline, combined with the adapter's own.
+   * @returns One vector per input, in input order, plus billed tokens.
+   * @throws {ProviderError} On any provider HTTP error, timeout, or network failure.
+   */
+  embed?(req: EmbedRequest, creds: ProviderCredentials, signal?: AbortSignal): Promise<EmbedResponse>;
 }
 
 /** Longest provider error body forwarded to the caller; the rest is only logged. */

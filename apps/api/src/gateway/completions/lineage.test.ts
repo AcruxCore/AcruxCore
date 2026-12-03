@@ -41,7 +41,7 @@ async function arrangeOwnerWithPrompt(): Promise<{
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
 
   const promptRes = await agent.post('/api/v1/prompts').send({ name: 'greeting' }).expect(201);
@@ -393,7 +393,7 @@ describe('#12 — gateway default model from the version binding', () => {
       .expect(201);
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'other-model', upstreamModel: 'other-model', credentialId: conn.body.id })
+      .send({ kind: 'chat', publicName: 'other-model', upstreamModel: 'other-model', credentialId: conn.body.id })
       .expect(201);
     const p = await agent.post('/api/v1/prompts').send({ name: 'ovr' }).expect(201);
     await agent
@@ -433,7 +433,7 @@ describe('#12 — gateway default model from the version binding', () => {
       .expect(201);
     const model = await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'temp-model', upstreamModel: 'temp-model', credentialId: conn.body.id })
+      .send({ kind: 'chat', publicName: 'temp-model', upstreamModel: 'temp-model', credentialId: conn.body.id })
       .expect(201);
     const p = await agent.post('/api/v1/prompts').send({ name: 'gdel' }).expect(201);
     const v1 = await agent

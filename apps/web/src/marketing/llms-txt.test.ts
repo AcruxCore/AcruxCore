@@ -83,6 +83,7 @@ describe('buildLlmsTxt', () => {
     const featurePaths = ROUTES.map((r) => r.path).filter((p) => p.startsWith('/features/'));
     expect(featurePaths).toContain('/features/audit');
     expect(featurePaths).toContain('/features/mcp');
+    expect(featurePaths).toContain('/features/agents');
     const section = output.split('## What the platform does')[1]?.split('\n## ')[0] ?? '';
     for (const path of featurePaths) {
       expect(section, `${path} is not under "What the platform does"`).toContain(

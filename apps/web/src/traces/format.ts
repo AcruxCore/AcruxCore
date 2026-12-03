@@ -10,6 +10,8 @@ export const KIND_META: Record<SpanKind, { label: string; glyph: string }> = {
   embedding: { label: 'Embedding', glyph: '≋' },
   agent: { label: 'Agent', glyph: '☰' },
   chain: { label: 'Chain', glyph: '⛓' },
+  rerank: { label: 'Rerank', glyph: '⇅' },
+  decision: { label: 'Decision', glyph: '⚖' },
   other: { label: 'Other', glyph: '•' },
 };
 

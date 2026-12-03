@@ -39,6 +39,87 @@ type Verdict =
  * Key is `<file>:<ExportedSchema>.<field path>`.
  */
 const UUID_FIELDS: Record<string, { verdict: Verdict; by: string }> = {
+  'agents/agents.types.ts:CreateAgentSchema.promptId': {
+    verdict: 'ownership-checked',
+    by: 'AgentsService.assertRefs → repo.findPrompt(teamId, id), 404.',
+  },
+  'agents/agents.types.ts:CreateAgentSchema.modelId': {
+    verdict: 'ownership-checked',
+    by: 'AgentsService.assertRefs → repo.modelExists(teamId, id), 404.',
+  },
+  'agents/agents.types.ts:CreateAgentSchema.knowledgeBases[].knowledgeBaseId': {
+    verdict: 'ownership-checked',
+    by: 'AgentsService.assertRefs → kbRepo.findManyByIds(teamId), 404 unless every id is the team\u2019s.',
+  },
+  'agents/agents.types.ts:UpdateAgentSchema.promptId': {
+    verdict: 'ownership-checked',
+    by: 'Same check on the update path.',
+  },
+  'agents/agents.types.ts:UpdateAgentSchema.modelId': {
+    verdict: 'ownership-checked',
+    by: 'Same check on the update path.',
+  },
+  'agents/agents.types.ts:UpdateAgentSchema.knowledgeBases[].knowledgeBaseId': {
+    verdict: 'ownership-checked',
+    by: 'Same check on the update path.',
+  },
+  'agents/runs/agent-runs.types.ts:StartRunSchema.conversationId': {
+    verdict: 'ownership-checked',
+    by: 'AgentRunner.prepare → runs.findConversation(teamId, agentId, id), 404 before a run row exists.',
+  },
+  'agents/embed/public/embed-public.types.ts:WidgetMessageSchema.conversationId': {
+    verdict: 'ownership-checked',
+    by: 'AgentRunner.prepare → runs.findConversation(embed team, embed agent, id) and a visitorHash match, 404 before a run row exists.',
+  },
+  'agents/embed/public/embed-public.types.ts:WidgetFeedbackSchema.runId': {
+    verdict: 'ownership-checked',
+    by: 'EmbedPublicService.feedback → runs.findRun(embed team, embed agent, id), a widget source and a visitorHash match on its conversation, 404 before any write.',
+  },
+  'evaluations/experiments/experiments.types.ts:CreateExperimentSchema.agent_id': {
+    verdict: 'ownership-checked',
+    by: 'ExperimentsService.createForAgent → AgentsRepository.findById(teamId, id), 404.',
+  },
+  'agents/agents.types.ts:CreateAgentSchema.knowledgeBases[].deciderModelId': {
+    verdict: 'ownership-checked',
+    by: 'AgentsService.assertQuerySettings → repo.modelExists(teamId, id), 404; then a Decisions probe.',
+  },
+  'agents/agents.types.ts:UpdateAgentSchema.knowledgeBases[].deciderModelId': {
+    verdict: 'ownership-checked',
+    by: 'Same check on the update path.',
+  },
+  'knowledge/knowledge.types.ts:QuerySettingsSchema.deciderModelId': {
+    verdict: 'ownership-checked',
+    by: 'The shape SearchKnowledgeBaseSchema and the agent attachment both extend: KnowledgeService.search and AgentsService.assertQuerySettings check it, 404.',
+  },
+  'knowledge/knowledge.types.ts:SearchKnowledgeBaseSchema.deciderModelId': {
+    verdict: 'ownership-checked',
+    by: 'KnowledgeService.search → repo.gatewayModelExists(teamId, id), 404.',
+  },
+  'agents/agents.types.ts:CreateAgentSchema.knowledgeBases[].rerankModelId': {
+    verdict: 'ownership-checked',
+    by: 'AgentsService.assertQuerySettings → repo.findModel(teamId, id), 404 before the kind check and the rerank probe.',
+  },
+  'agents/agents.types.ts:UpdateAgentSchema.knowledgeBases[].rerankModelId': {
+    verdict: 'ownership-checked',
+    by: 'Same check on the update path.',
+  },
+  'knowledge/knowledge.types.ts:QuerySettingsSchema.rerankModelId': {
+    verdict: 'ownership-checked',
+    by: 'The shape SearchKnowledgeBaseSchema and the agent attachment both extend: KnowledgeService.search and AgentsService.assertQuerySettings check it, 404.',
+  },
+  'knowledge/knowledge.types.ts:SearchKnowledgeBaseSchema.rerankModelId': {
+    verdict: 'ownership-checked',
+    by: 'KnowledgeService.search → repo.findGatewayModel(teamId, id), 404.',
+  },
+  'knowledge/knowledge.types.ts:CreateKnowledgeBaseSchema.embeddingModelId': {
+    verdict: 'ownership-checked',
+    by: 'KnowledgeService.probe → EmbeddingService.embed resolves the model within the team, 404.',
+  },
+  'knowledge/knowledge.types.ts:UpdateKnowledgeBaseSchema.embeddingModelId': {
+    verdict: 'ownership-checked',
+    by: 'Same probe on the update path.',
+  },
+
   'audit/audit.types.ts:TeamAuditQuerySchema.actorId': {
     verdict: 'filter-only',
     by: 'teamAuditWhere() ANDs it into a query already scoped to the team.',
@@ -328,7 +409,7 @@ function uuidPaths(schema: z.ZodTypeAny, prefix = '', depth = 0): string[] {
       uuidPaths(value, prefix ? `${prefix}.${key}` : key, depth + 1),
     );
   }
-  if (name === 'ZodUnion') {
+  if (name === 'ZodUnion' || name === 'ZodDiscriminatedUnion') {
     return (def.options as z.ZodTypeAny[]).flatMap((o) => uuidPaths(o, prefix, depth + 1));
   }
   return [];

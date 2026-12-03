@@ -1,6 +1,7 @@
 import { RunsRepository } from './runs.repository';
+import { reapStaleAgentRuns } from '../../agents/runs/stale-agent-runs';
 import { notifyRunFinished } from './finalize.processor';
-import { REAP_STALE_RUNS_JOB, type StaleRunsJobData } from './stale-runs.queue';
+import { REAP_STALE_AGENT_RUNS_JOB, REAP_STALE_RUNS_JOB, type StaleRunsJobData } from './stale-runs.queue';
 
 const runsRepo = new RunsRepository();
 
@@ -49,7 +50,8 @@ export async function reapStaleRuns(config: { staleMinutes: number }, now: Date 
 
 /**
  * Runs one stale-run queue job, routed by job name — the same shape as
- * `processRetentionJob`, so the one-Worker-per-queue pattern holds here too.
+ * `processRetentionJob`, so the one-Worker-per-queue pattern holds here too: the eval-run
+ * sweep, or the abandoned agent-run sweep.
  *
  * @param name - The BullMQ job name.
  * @param _data - The job payload (unused — the sweep carries no data).
@@ -68,6 +70,13 @@ export async function processStaleRunsJob(
     if (reaped > 0) {
       console.warn(`[stale-runs] failed ${reaped} run(s) with no progress for ${config.staleMinutes}+ minutes`);
     }
+    return;
+  }
+
+  if (name === REAP_STALE_AGENT_RUNS_JOB) {
+    // Server-side agent runs are not queue jobs, but a crash can strand them the same way.
+    const agentRuns = await reapStaleAgentRuns(now);
+    if (agentRuns > 0) console.warn(`[stale-runs] failed ${agentRuns} abandoned agent run(s)`);
     return;
   }
 

@@ -42,6 +42,9 @@ export function requireRole(...allowedRoles: string[]) {
       if (!role || !allowedRoles.includes(role)) {
         throw new ForbiddenError('Insufficient role for this action.');
       }
+      // Kept for handlers whose rules go finer than the route's (an editor may save the widget's
+      // settings but not create its key), so they need no second read.
+      req.teamRole = role;
 
       next();
     } catch (err) {

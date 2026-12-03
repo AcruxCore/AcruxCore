@@ -232,11 +232,12 @@ describe('POST /api/v1/prompts/:id/preview', () => {
   it("limits how many previews one team renders at once, without slowing another team's", async () => {
     const owner = await ownerWithPrompt();
     const other = await ownerWithPrompt();
-    // Each template loops long enough to keep the sandbox busy for a while, inside its
-    // per-template time limit, so the requests overlap.
-    const list = Array.from({ length: 250 }, (_, i) => i).join(',');
+    // Many light templates keep each preview busy long enough for the requests to overlap.
+    // Each template stays far inside its 250 ms limit, even on a loaded CI runner; heavier
+    // templates timed out there, so no preview succeeded.
+    const list = Array.from({ length: 100 }, (_, i) => i).join(',');
     const busy = `{% for a in [${list}] %}{% for b in [${list}] %}{% endfor %}{% endfor %}x`;
-    const draft = { messages: Array.from({ length: 8 }, () => ({ role: 'user', content: busy })), variables: {} };
+    const draft = { messages: Array.from({ length: 40 }, () => ({ role: 'user', content: busy })), variables: {} };
     const preview = (who: AuthedAgent & { promptId: string }) =>
       who.agent.post(`/api/v1/prompts/${who.promptId}/preview`).send(draft).then((r) => r);
 

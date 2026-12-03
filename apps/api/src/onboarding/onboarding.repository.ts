@@ -19,10 +19,14 @@ export class OnboardingRepository {
 
   /**
    * @param teamId - The team to check.
-   * @returns True when the team has registered a gateway model.
+   * @returns True when the team has registered a chat model. Embedding, rerank and
+   *   decision models do not count: the checklist's next step sends a chat request,
+   *   which a model of another kind refuses with MODEL_KIND_MISMATCH.
    */
   async hasModel(teamId: string): Promise<boolean> {
-    return (await prisma.gatewayModel.findFirst({ where: { teamId }, select: { id: true } })) !== null;
+    return (
+      await prisma.gatewayModel.findFirst({ where: { teamId, kind: 'chat' }, select: { id: true } })
+    ) !== null;
   }
 
   /**

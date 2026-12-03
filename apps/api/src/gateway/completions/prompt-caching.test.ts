@@ -83,7 +83,7 @@ async function arrange(publicName: string, upstreamModel: string) {
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName, upstreamModel, credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+    .send({ kind: 'chat', publicName, upstreamModel, credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
     .expect(201);
   const prompt = await agent.post('/api/v1/prompts').send({ name: `docs-${Date.now()}` }).expect(201);
   const version = await agent

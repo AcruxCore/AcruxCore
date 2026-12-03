@@ -171,7 +171,7 @@ describe('a caller-chosen trace id is scoped to the caller’s team', () => {
       .expect(201);
     await b.agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'pong', upstreamModel: 'pong-1', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+      .send({ kind: 'chat', publicName: 'pong', upstreamModel: 'pong-1', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
       .expect(201);
 
     await b.agent

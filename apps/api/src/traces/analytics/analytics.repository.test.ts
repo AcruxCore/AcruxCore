@@ -153,7 +153,7 @@ describe('AnalyticsRepository.bucket — model alias resolution', () => {
       .expect(201);
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'prod-mini', upstreamModel: 'gpt-4o-mini', credentialId: cred.body.id })
+      .send({ kind: 'chat', publicName: 'prod-mini', upstreamModel: 'gpt-4o-mini', credentialId: cred.body.id })
       .expect(201);
     jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,

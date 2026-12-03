@@ -69,6 +69,12 @@ interface Fixture {
   teamApiKeyId: string;
   inviteId: string;
   gatewayRequestId: string;
+  kbId: string;
+  documentId: string;
+  agentId: string;
+  agentPromptId: string;
+  conversationId: string;
+  agentRunId: string;
   teamId: string;
   userId: string;
 }
@@ -138,7 +144,7 @@ async function buildFixture(a: AuthedAgent, tag: string, upstreamUrl: string): P
     .expect(201);
   const model = await a.agent
     .post('/api/v1/gateway/models/')
-    .send({ publicName: modelName, upstreamModel: 'gpt-4o-mini', credentialId: connection.body.id })
+    .send({ kind: 'chat', publicName: modelName, upstreamModel: 'gpt-4o-mini', credentialId: connection.body.id })
     .expect(201);
   const virtualKey = await a.agent.post('/api/v1/gateway/keys').send({ name: `xt-key-${tag}` }).expect(201);
   const budget = await a.agent
@@ -213,6 +219,40 @@ async function buildFixture(a: AuthedAgent, tag: string, upstreamUrl: string): P
   // leak on a route that is fine, with the real cause (this fixture) invisible.
   expect(gatewayRequestId).toBeTruthy();
 
+  // A knowledge base needs an embedding model (its creation probes it), and an agent
+  // needs a prompt and a chat model; the run gives a conversation and a run id.
+  const embedModel = await a.agent
+    .post('/api/v1/gateway/models/')
+    .send({ publicName: `xt-emb-${tag}`, upstreamModel: 'text-embedding-3-small', credentialId: connection.body.id, kind: 'embedding' })
+    .expect(201);
+  const kb = await a.agent
+    .post('/api/v1/knowledge-bases')
+    .send({ name: `xt-kb-${tag}`, embeddingModelId: embedModel.body.id })
+    .expect(201);
+  const document = await a.agent
+    .post(`/api/v1/knowledge-bases/${kb.body.id}/documents`)
+    .send({ filename: 'xt.txt', text: `only ${tag} may read this` })
+    .expect(201);
+  // Its own prompt: the one above binds a `client` tool, which a server run refuses.
+  const agentPrompt = await a.agent.post('/api/v1/prompts').send({ name: `xt-agent-prompt-${tag}` }).expect(201);
+  await a.agent
+    .post(`/api/v1/prompts/${agentPrompt.body.id}/versions`)
+    .send({ messages: [{ role: 'system', content: 'Help.' }] })
+    .expect(201);
+  await a.agent
+    .post(`/api/v1/prompts/${agentPrompt.body.id}/aliases/production/promote`)
+    .send({ version_number: 1 })
+    .expect(200);
+  const agentRow = await a.agent
+    .post('/api/v1/agents')
+    .send({ name: `xt-agent-${tag}`, promptId: agentPrompt.body.id, modelId: model.body.id, knowledgeBases: [{ knowledgeBaseId: kb.body.id }] })
+    .expect(201);
+  const agentRun = await a.agent
+    .post(`/api/v1/agents/${agentRow.body.id}/runs`)
+    .send({ message: 'hi', newConversation: true })
+    .expect(200);
+  expect(agentRun.body).toMatchObject({ status: 'succeeded', conversationId: expect.any(String) });
+
   return {
     promptId: prompt.body.id,
     promptName,
@@ -237,6 +277,12 @@ async function buildFixture(a: AuthedAgent, tag: string, upstreamUrl: string): P
     teamApiKeyId: teamApiKey.body.id,
     inviteId: invite.body.id,
     gatewayRequestId,
+    kbId: kb.body.id,
+    documentId: document.body.data[0].id,
+    agentId: agentRow.body.id,
+    agentPromptId: agentPrompt.body.id,
+    conversationId: agentRun.body.conversationId,
+    agentRunId: agentRun.body.id,
     teamId: a.teamId,
     userId: a.userId,
   };
@@ -266,6 +312,67 @@ function probesFor(a: Fixture, b: Fixture): Record<string, Probe> {
   const bind = { tool_alias: 'production' };
   return {
     'DELETE /api/v1/api-keys/:id': { url: `/api/v1/api-keys/${a.apiKeyId}` },
+
+    'GET /api/v1/agents/:id': { url: `/api/v1/agents/${a.agentId}` },
+    'PATCH /api/v1/agents/:id': { url: `/api/v1/agents/${a.agentId}`, body: { name: 'taken' } },
+    'DELETE /api/v1/agents/:id': { url: `/api/v1/agents/${a.agentId}` },
+    'POST /api/v1/agents/:agentRef/runs': { url: `/api/v1/agents/${a.agentId}/runs`, body: { message: 'hi' } },
+    'GET /api/v1/agents/:id/runs': { url: `/api/v1/agents/${a.agentId}/runs` },
+    'GET /api/v1/agents/:id/runs/:runId': { url: `/api/v1/agents/${a.agentId}/runs/${a.agentRunId}` },
+    'GET /api/v1/agents/:id/conversations': { url: `/api/v1/agents/${a.agentId}/conversations` },
+    'GET /api/v1/agents/:id/conversations/:cid': { url: `/api/v1/agents/${a.agentId}/conversations/${a.conversationId}` },
+    'DELETE /api/v1/agents/:id/conversations/:cid': { url: `/api/v1/agents/${a.agentId}/conversations/${a.conversationId}` },
+    'GET /api/v1/agents/:id/embed': { url: `/api/v1/agents/${a.agentId}/embed` },
+    'PUT /api/v1/agents/:id/embed': { url: `/api/v1/agents/${a.agentId}/embed`, body: { enabled: false } },
+
+    'GET /api/v1/knowledge-bases/:id': { url: `/api/v1/knowledge-bases/${a.kbId}` },
+    'PATCH /api/v1/knowledge-bases/:id': { url: `/api/v1/knowledge-bases/${a.kbId}`, body: { name: 'taken' } },
+    'DELETE /api/v1/knowledge-bases/:id': { url: `/api/v1/knowledge-bases/${a.kbId}` },
+    'POST /api/v1/knowledge-bases/:id/search': { url: `/api/v1/knowledge-bases/${a.kbId}/search`, body: { query: 'read' } },
+    'GET /api/v1/knowledge-bases/:id/documents': { url: `/api/v1/knowledge-bases/${a.kbId}/documents` },
+    'POST /api/v1/knowledge-bases/:id/documents': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents`,
+      body: { filename: 'taken.txt', text: 'taken' },
+    },
+    'DELETE /api/v1/knowledge-bases/:id/documents/:docId': { url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}` },
+    'GET /api/v1/knowledge-bases/:id/documents/:docId': { url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}` },
+    'PATCH /api/v1/knowledge-bases/:id/documents/:docId': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}`,
+      body: { filename: 'taken.txt' },
+    },
+    'GET /api/v1/knowledge-bases/:id/documents/:docId/chunks': { url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/chunks` },
+    // The fixture document is not ingested, so there is no real chunk id; the document check answers first.
+    'PATCH /api/v1/knowledge-bases/:id/documents/:docId/chunks/:chunkId': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/chunks/${randomUUID()}`,
+      body: { content: 'taken' },
+    },
+    'DELETE /api/v1/knowledge-bases/:id/documents/:docId/chunks/:chunkId': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/chunks/${randomUUID()}`,
+    },
+    'GET /api/v1/knowledge-bases/:id/documents/:docId/rows': { url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/rows` },
+    'POST /api/v1/knowledge-bases/:id/documents/:docId/rows': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/rows`,
+      body: { values: { id: 1 }, expectedHash: 'x' },
+    },
+    'PATCH /api/v1/knowledge-bases/:id/documents/:docId/rows/:rowNumber': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/rows/0`,
+      body: { values: { id: 1 }, expectedHash: 'x' },
+    },
+    'DELETE /api/v1/knowledge-bases/:id/documents/:docId/rows/:rowNumber': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/rows/0?expectedHash=x`,
+    },
+    'POST /api/v1/knowledge-bases/:id/query': { url: `/api/v1/knowledge-bases/${a.kbId}/query`, body: { sql: 'SELECT 1' } },
+    'POST /api/v1/knowledge-bases/:id/documents/:docId/reprocess': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/documents/${a.documentId}/reprocess`,
+      body: {},
+    },
+    'GET /api/v1/knowledge-bases/:id/sitemap': { url: `/api/v1/knowledge-bases/${a.kbId}/sitemap` },
+    'PUT /api/v1/knowledge-bases/:id/sitemap': {
+      url: `/api/v1/knowledge-bases/${a.kbId}/sitemap`,
+      body: { url: 'https://shop.example/sitemap.xml' },
+    },
+    'DELETE /api/v1/knowledge-bases/:id/sitemap': { url: `/api/v1/knowledge-bases/${a.kbId}/sitemap` },
+    'POST /api/v1/knowledge-bases/:id/sitemap/crawl': { url: `/api/v1/knowledge-bases/${a.kbId}/sitemap/crawl`, body: { full: true } },
 
     'GET /api/v1/datasets/:id': { url: `/api/v1/datasets/${a.datasetId}` },
     'PATCH /api/v1/datasets/:id': { url: `/api/v1/datasets/${a.datasetId}`, body: { name: 'taken' } },
@@ -454,6 +561,22 @@ const TEAM_SCOPED = new Set([
  */
 const NOT_AN_OBJECT_LOOKUP = new Map<string, string>([
   [
+    'GET /api/v1/embed/:publicId/config',
+    'public widget route: the public id is published in a script tag on purpose, and the origin check guards it — covered by embed-public.test.ts',
+  ],
+  [
+    'POST /api/v1/embed/:publicId/messages',
+    'public widget route: no team credentials are accepted; the origin, the visitor token and the embed key scope it — covered by embed-public.test.ts',
+  ],
+  [
+    'GET /api/v1/embed/:publicId/conversations/:cid',
+    'public widget route: a conversation is returned only to the visitor token that started it — covered by embed-public.test.ts',
+  ],
+  [
+    'POST /api/v1/embed/:publicId/feedback',
+    'public widget route: feedback is accepted only on an answer this embed gave the same visitor token — covered by embed-public.test.ts',
+  ],
+  [
     'POST /api/v1/teams/invites/:token/accept',
     'the token IS the credential — it is unguessable by design, and covered by invites.test.ts',
   ],
@@ -494,8 +617,13 @@ describe('cross-tenant object access', () => {
   beforeAll(async () => {
     // A stand-in for a model provider, so the two completions below are a local
     // round trip rather than a call to api.openai.com.
-    upstream = http.createServer((_req, res) => {
+    upstream = http.createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
+      // The knowledge base's embedding model is probed when the base is created.
+      if (req.url?.endsWith('/embeddings')) {
+        res.end(JSON.stringify({ object: 'list', data: [{ object: 'embedding', index: 0, embedding: [0.1, 0.2, 0.3] }], usage: { prompt_tokens: 1, total_tokens: 1 } }));
+        return;
+      }
       res.end(
         JSON.stringify({
           id: 'chatcmpl-xt',
@@ -755,5 +883,30 @@ describe('cross-tenant object access', () => {
       .post('/api/v1/experiments/')
       .send({ ...base, prompt_id: B.promptId, version_ids: [B.versionId, A.versionId] });
     expect(foreignVersion.status).toBe(404);
+  });
+
+  it('refuses agent, knowledge-base, run and experiment bodies that name another team’s objects', async () => {
+    // The agent platform adds these body-borne references. Each is sent here with
+    // team A's id from team B, alongside B's own ids, so a 404 can only come from
+    // the one foreign id.
+    const own = { name: 'xt-foreign', promptId: B.agentPromptId, modelId: B.modelId, knowledgeBases: [{ knowledgeBaseId: B.kbId }] };
+    const attempts: Array<[string, () => PromiseLike<{ status: number }>]> = [
+      ['agent.promptId', () => bAgent.agent.post('/api/v1/agents').send({ ...own, promptId: A.promptId })],
+      ['agent.modelId', () => bAgent.agent.post('/api/v1/agents').send({ ...own, modelId: A.modelId })],
+      ['agent.knowledgeBaseId', () => bAgent.agent.post('/api/v1/agents').send({ ...own, knowledgeBases: [{ knowledgeBaseId: A.kbId }] })],
+      ['agent update.knowledgeBaseId', () => bAgent.agent.patch(`/api/v1/agents/${B.agentId}`).send({ knowledgeBases: [{ knowledgeBaseId: A.kbId }] })],
+      ['agent.deciderModelId', () => bAgent.agent.post('/api/v1/agents').send({ ...own, knowledgeBases: [{ knowledgeBaseId: B.kbId, deciderModelId: A.modelId }] })],
+      ['agent update.deciderModelId', () => bAgent.agent.patch(`/api/v1/agents/${B.agentId}`).send({ knowledgeBases: [{ knowledgeBaseId: B.kbId, deciderModelId: A.modelId }] })],
+      ['search.deciderModelId', () => bAgent.agent.post(`/api/v1/knowledge-bases/${B.kbId}/search`).send({ query: 'x', deciderModelId: A.modelId })],
+      ['agent.rerankModelId', () => bAgent.agent.post('/api/v1/agents').send({ ...own, knowledgeBases: [{ knowledgeBaseId: B.kbId, rerankModelId: A.modelId }] })],
+      ['agent update.rerankModelId', () => bAgent.agent.patch(`/api/v1/agents/${B.agentId}`).send({ knowledgeBases: [{ knowledgeBaseId: B.kbId, rerankModelId: A.modelId }] })],
+      ['search.rerankModelId', () => bAgent.agent.post(`/api/v1/knowledge-bases/${B.kbId}/search`).send({ query: 'x', rerankModelId: A.modelId })],
+      ['kb.embeddingModelId', () => bAgent.agent.post('/api/v1/knowledge-bases').send({ name: 'xt-foreign', embeddingModelId: A.modelId })],
+      ['run.conversationId', () => bAgent.agent.post(`/api/v1/agents/${B.agentId}/runs`).send({ message: 'hi', conversationId: A.conversationId })],
+      ['experiment.agent_id', () => bAgent.agent.post('/api/v1/experiments/').send({ dataset_id: B.datasetId, agent_id: A.agentId, judge_model: B.modelName })],
+    ];
+    const answered: string[] = [];
+    for (const [what, req] of attempts) answered.push(`${what} ${(await req()).status}`);
+    expect(answered).toEqual(attempts.map(([what]) => `${what} 404`));
   });
 });

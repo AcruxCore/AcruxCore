@@ -39,7 +39,7 @@ async function registerPricedModel(
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({
+    .send({ kind: 'chat',
       publicName,
       upstreamModel,
       credentialId: conn.body.id,

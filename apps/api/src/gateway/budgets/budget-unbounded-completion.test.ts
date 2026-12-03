@@ -146,7 +146,7 @@ async function arrange(provider: "openai_compatible" | "openai" = "openai_compat
     .expect(201);
   await agent
     .post("/api/v1/gateway/models")
-    .send({
+    .send({ kind: 'chat',
       publicName: "m",
       upstreamModel: "gpt-6-luna",
       credentialId: conn.body.id,
@@ -394,11 +394,11 @@ describe("a budget bounds a call that omits max_tokens", () => {
     // The fallback costs 125x the primary.
     const dear = await agent
       .post("/api/v1/gateway/models")
-      .send({ publicName: "dear", upstreamModel: "dear", credentialId: conn.body.id, inputPricePerM: 15, outputPricePerM: 75 })
+      .send({ kind: 'chat', publicName: "dear", upstreamModel: "dear", credentialId: conn.body.id, inputPricePerM: 15, outputPricePerM: 75 })
       .expect(201);
     await agent
       .post("/api/v1/gateway/models")
-      .send({
+      .send({ kind: 'chat',
         publicName: "m",
         upstreamModel: "down",
         credentialId: conn.body.id,

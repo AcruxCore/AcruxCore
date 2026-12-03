@@ -57,7 +57,7 @@ async function arrange() {
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
+    .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 1 })
     .expect(201);
   return { agent, teamId };
 }

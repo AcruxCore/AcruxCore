@@ -27,8 +27,8 @@ OTEL_NOT_AVAILABLE: ErrorCode = "OTEL_NOT_AVAILABLE"
 UNKNOWN_INSTRUMENTOR: ErrorCode = "UNKNOWN_INSTRUMENTOR"
 #: ``instrument=[...]`` named a framework whose OpenInference package isn't installed.
 INSTRUMENTOR_NOT_INSTALLED: ErrorCode = "INSTRUMENTOR_NOT_INSTALLED"
-
-
+#: ``agents.run`` / ``agents.stream``: the run's event stream closed or dropped before the run finished.
+STREAM_ENDED: ErrorCode = "STREAM_ENDED"
 
 #: How much of a server error message to carry into the raised one.
 MAX_SERVER_DETAIL = 400

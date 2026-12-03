@@ -63,7 +63,7 @@ async function arrangeTeam(): Promise<{ agent: Agent; teamId: string; promptId: 
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
 
   const prompt = (await agent.post('/api/v1/prompts').send({ name: 'reply' }).expect(201)).body;

@@ -83,7 +83,7 @@ async function arrange(agent: ReturnType<typeof request.agent>) {
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
   const prompt = (await agent.post('/api/v1/prompts').send({ name: 'receipt-reader' }).expect(201)).body;
   const version = (
@@ -341,7 +341,7 @@ describe('an eval over a prompt with an image (issue #573)', () => {
       .expect(201);
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+      .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
       .expect(201);
     const prompt = (await agent.post('/api/v1/prompts').send({ name: 'plain' }).expect(201)).body;
     const version = (

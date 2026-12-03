@@ -45,6 +45,8 @@ export interface CellJobData {
   promptVersionId?: string;
   /** ID of the optimizer-drafted candidate to use for this cell (E6). Unset for a `'version'` cell. */
   promptCandidateId?: string;
+  /** The agent an `'agent'` cell runs (phase 6). Unset for every other kind. */
+  agentId?: string;
   /** Human-readable label for the model/variant. */
   variantLabel: string;
   /** Type of variant (e.g. "version", "candidate"). */

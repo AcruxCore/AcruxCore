@@ -26,8 +26,11 @@ export const CreateExperimentSchema = z.object({
   dataset_id: z.string().uuid(),
   prompt_id: z.string().uuid().optional(),
   name: z.string().min(1).max(200).optional(),
-  version_ids: z.array(z.string().uuid()).min(1).max(MAX_EXPERIMENT_DIMENSION),
-  models: z.array(z.string().min(1)).min(1).max(MAX_EXPERIMENT_DIMENSION),
+  // Phase 6: an experiment can target a server-side agent instead of prompt versions.
+  // Then `version_ids`, `models` and `prompt_id` are not sent: the agent decides them.
+  agent_id: z.string().uuid().optional(),
+  version_ids: z.array(z.string().uuid()).max(MAX_EXPERIMENT_DIMENSION).default([]),
+  models: z.array(z.string().min(1)).max(MAX_EXPERIMENT_DIMENSION).default([]),
   // Which alias's version is the auto-injected baseline cell (design
   // "Alias-based baseline"). Omitted -> resolveGrid uses the prompt's
   // 'production' alias, falling back to its latest committed version if it
@@ -46,6 +49,20 @@ export const CreateExperimentSchema = z.object({
   // Omitted -> the built-in judge. Checked in the service: it must be this
   // team's prompt with at least one committed version.
   judge_prompt_id: z.string().uuid().optional(),
+}).superRefine((b, ctx) => {
+  if (b.agent_id) {
+    if (b.version_ids.length || b.models.length || b.prompt_id) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'An agent experiment takes agent_id instead of prompt_id, version_ids and models.' });
+    }
+    return;
+  }
+  // Same messages the old per-field `.min(1)` produced, so existing callers see no change.
+  if (b.version_ids.length < 1) {
+    ctx.addIssue({ code: z.ZodIssueCode.too_small, minimum: 1, inclusive: true, type: 'array', path: ['version_ids'], message: 'Array must contain at least 1 element(s)' });
+  }
+  if (b.models.length < 1) {
+    ctx.addIssue({ code: z.ZodIssueCode.too_small, minimum: 1, inclusive: true, type: 'array', path: ['models'], message: 'Array must contain at least 1 element(s)' });
+  }
 });
 
 /** Validated create-experiment payload. */
@@ -53,6 +70,10 @@ export type CreateExperimentDto = z.infer<typeof CreateExperimentSchema>;
 
 /** Resolved (prompt-variant × model) sweep persisted on `experiments.config`. */
 export interface ExperimentConfig {
+  /** `'agent'` for an agent experiment (phase 6), `'local'` for a local one; absent for prompt versions. */
+  kind?: 'agent' | 'local';
+  /** The agent an `'agent'` experiment runs. */
+  agentId?: string;
   versionIds: string[];
   models: string[];
   alias?: string;

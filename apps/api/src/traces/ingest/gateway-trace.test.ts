@@ -40,7 +40,7 @@ async function createConnection(agent: ReturnType<typeof request.agent>): Promis
 async function registerModel(agent: ReturnType<typeof request.agent>, credentialId: string, name = 'gpt-4o-mini'): Promise<void> {
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: name, upstreamModel: name, ...registryPrices(name), credentialId })
+    .send({ kind: 'chat', publicName: name, upstreamModel: name, ...registryPrices(name), credentialId })
     .expect(201);
 }
 
@@ -608,7 +608,7 @@ describe('gateway trace hook — a rescued call carries a warning', () => {
   ): Promise<string> {
     const res = await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName, upstreamModel: publicName, ...registryPrices(publicName), credentialId, fallbackModelIds })
+      .send({ kind: 'chat', publicName, upstreamModel: publicName, ...registryPrices(publicName), credentialId, fallbackModelIds })
       .expect(201);
     return res.body.id;
   }

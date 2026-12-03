@@ -25,7 +25,7 @@ from .steps import current_frame, reset_current_frame, set_current_frame
 #: Namespaces exposed on the sync client, the same names as on :class:`AcruxCore`.
 _NAMESPACES = (
     "prompts", "gateway", "traces", "tools", "sessions",
-    "datasets", "experiments", "runs", "optimize",
+    "datasets", "experiments", "runs", "optimize", "agents", "knowledge_bases", "models",
 )
 
 
@@ -101,6 +101,15 @@ class _SyncNamespace:
 
     def __getattr__(self, name: str) -> Any:
         attr = getattr(self._target, name)
+        if inspect.isasyncgenfunction(attr):
+            # e.g. ``agents.stream``: calling it only builds the generator, so it is
+            # wrapped as a plain iterator that steps it on the client's loop.
+            def iterate(*args: Any, **kwargs: Any) -> "_SyncIterator":
+                return _SyncIterator(attr(*args, **kwargs), self._run, self._loop)
+
+            iterate.__name__ = name
+            iterate.__doc__ = attr.__doc__
+            return iterate
         if not inspect.iscoroutinefunction(attr):
             return attr
 
@@ -191,6 +200,25 @@ class AcruxCoreSync:
 
         return asyncio.run_coroutine_threadsafe(in_caller_step(), self._loop).result()
 
+    def run_agent(self, agent: str, **kwargs: Any) -> Any:
+        """Runs a server-side agent and waits for its answer. Same as ``agents.run``,
+        whose keyword arguments it takes (``message``, ``variables``, ``conversation_id``,
+        ``new_conversation``).
+
+        :returns: The finished :class:`~acruxcore.agents_api.AgentRun`.
+        :raises AcruxCoreError: As :meth:`~acruxcore.agents_api.AgentsNamespace.run` does.
+        """
+        return self._run(lambda: self._async.run_agent(agent, **kwargs))
+
+    def stream_agent(self, agent: str, **kwargs: Any) -> "_SyncIterator":
+        """Runs a server-side agent and yields each step. Same as ``agents.stream``.
+
+        :returns: A plain iterator of :class:`~acruxcore.agents_api.AgentRunEvent`; close
+            it (or use ``with``) to stop early and release the stream.
+        :raises AcruxCoreError: As :meth:`~acruxcore.agents_api.AgentsNamespace.stream` does.
+        """
+        return _SyncIterator(self._async.stream_agent(agent, **kwargs), self._run, self._loop)
+
     def flush(self) -> None:
         """Send every buffered trace now and wait for it — before reading one back."""
         self._run(self._async.traces.flush)
@@ -223,6 +251,9 @@ class AcruxCoreSync:
     experiments: Any
     runs: Any
     optimize: Any
+    agents: Any
+    knowledge_bases: Any
+    models: Any
 
 
 def _stop_loop(loop: asyncio.AbstractEventLoop, thread: threading.Thread) -> None:

@@ -74,7 +74,7 @@ async function arrange() {
     .expect(201);
   await agent
     .post("/api/v1/gateway/models")
-    .send({
+    .send({ kind: 'chat',
       publicName: "m",
       upstreamModel: "endless-1",
       credentialId: conn.body.id,

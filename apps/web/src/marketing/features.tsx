@@ -2,12 +2,20 @@ import { type ReactNode } from 'react';
 import { Ic, DOCS, API_BASE_URL, type CodeVariant } from './marketing-chrome';
 
 /**
- * The seven platform pillars, each with its own public page at
+ * The eight platform pillars, each with its own public page at
  * `/features/<slug>`. The landing page's pillar grid, the footer Product column,
  * the router, and the prerender manifest are all driven from this one list, so a
  * new pillar cannot appear in one place and be missing from another.
  */
-export type FeatureSlug = 'prompts' | 'gateway' | 'tracing' | 'tools' | 'evaluation' | 'audit' | 'mcp';
+export type FeatureSlug =
+  | 'prompts'
+  | 'gateway'
+  | 'tracing'
+  | 'tools'
+  | 'agents'
+  | 'evaluation'
+  | 'audit'
+  | 'mcp';
 
 /** One capability card on a feature page. */
 interface Capability {
@@ -263,6 +271,52 @@ ${kw('const')} result = ${kw('await')} hub.gateway.${fn('runToolLoop')}({
 ${cm('// name, description and argument schema')}
 ${cm('// came from the function — nothing to sync')}`;
 
+// The agent samples are curl only: the SDK calls for agents (`hub.agents.run`,
+// `client.agents.run()`) are not in a published SDK release yet, and a public
+// page must not teach a call the registry version lacks. Each request and its
+// response fields are the ones recorded in docs/api/_internal/agents.md and
+// knowledge-bases.md.
+// The run sample streams because a run can take up to 300 s and a non-streamed one sends
+// nothing until it ends: Cloudflare in front of acruxcore.com closes a silent request after
+// 100 s, and the shipped nginx after 120 s. The SDKs always stream for the same reason.
+const AGENTS_CODE_RUN = `${cm('# run an agent by its name or its id')}
+${fn('curl')} -N -X POST $ACRUX/agents/Help%20desk/runs \\
+  -H ${st('"Authorization: Bearer $API_KEY"')} \\
+  -H ${st('"Content-Type: application/json"')} \\
+  -d ${st(`'{
+    "message": "How fast is express shipping?",
+    "newConversation": true,
+    "stream": true
+  }'`)}
+
+${cm('# event: run.started    the conversationId to send')}
+${cm('#                       with the next message')}
+${cm('# event: step.llm       the model asks to search')}
+${cm('# event: step.tool      the passages it got back')}
+${cm('# event: run.completed  output, steps, costUsd, traceId')}`;
+
+const AGENTS_CODE_JSON = `${cm('# or wait for the whole run as one JSON reply')}
+${fn('curl')} -X POST $ACRUX/agents/Help%20desk/runs \\
+  -H ${st('"Authorization: Bearer $API_KEY"')} \\
+  -H ${st('"Content-Type: application/json"')} \\
+  -d ${st(`'{ "message": "Can I return swimwear?" }'`)}
+
+${cm('# → output, steps, costUsd and traceId')}
+${cm('# nothing arrives until the run ends, and proxies')}
+${cm('# often close a silent request after 100 s, so')}
+${cm('# stream any run that may take longer')}`;
+
+const AGENTS_CODE_SQL = `${cm("# run a SELECT as the agent's query tool does")}
+${fn('curl')} -X POST $ACRUX/knowledge-bases/$KB/query \\
+  -H ${st('"Authorization: Bearer $API_KEY"')} \\
+  -H ${st('"Content-Type: application/json"')} \\
+  -d ${st(`'{
+    "sql": "SELECT count(*) FROM orders"
+  }'`)}
+
+${cm('# → columns, rows (200 at most) and rowCount')}
+${cm('# one SELECT only: a DELETE gets a 400')}`;
+
 // Every id in this sample is a UUID. The shortened literals below say so at a
 // glance, and `$EXP_ID` / `$RUN_ID` are read from the previous response — the
 // earlier version used `v7`/`v8` (rejected by the API, which validates
@@ -370,7 +424,7 @@ ${fn('claude')} mcp add acruxcore \\
   -e ACRUXCORE_API_KEY=$API_KEY \\
   -- npx -y @acruxcoreai/mcp-server --read-only
 
-${cm('# --read-only: 19 tools that only read')}`;
+${cm('# --read-only: 27 tools that only read')}`;
 
 const MCP_CODE_JSON = `{
   ${st('"mcpServers"')}: {
@@ -393,7 +447,7 @@ ${fn('curl')} -X POST $ACRUX/mcp \\
   -d ${st(`'{"jsonrpc":"2.0","id":1,
        "method":"tools/list","params":{}}'`)}
 
-${cm('# → 32 tools, each with a description,')}
+${cm('# → 49 tools, each with a description,')}
 ${cm('# an argument schema and readOnlyHint')}`;
 
 /** The pillar definitions, in the order they appear everywhere on the site. */
@@ -874,6 +928,217 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     },
   },
 
+  agents: {
+    slug: 'agents',
+    name: 'Agents',
+    primaryQuery: 'AI agents with a knowledge base',
+    summary:
+      'AI agents with a knowledge base: answers from your documents, SQL over your spreadsheets, and every step in one trace.',
+    eyebrow: 'Agents & knowledge bases',
+    title: 'AI agents with a knowledge base that answer from your data.',
+    lead: 'An agent searches your documents and your website’s pages, counts and filters rows in your spreadsheets with SQL, and calls your HTTP tools. AcruxCore runs the whole loop on the server, so your app sends one message and gets the answer back. Every step of the run lands in one trace, with its tokens and cost. One script tag puts the agent on your own website as a chat button.',
+    metaTitle: 'AI agents with a knowledge base, traced — AcruxCore',
+    metaDescription:
+      'AI agents with a knowledge base: search your documents and website, query spreadsheets with SQL, call HTTP tools, and read every step and its cost in one trace.',
+    icon: (
+      <Ic>
+        <rect x={4} y={8} width={16} height={12} rx={2} />
+        <path d="M12 8V4" />
+        <path d="M9 13v2" />
+        <path d="M15 13v2" />
+      </Ic>
+    ),
+    capabilitiesTitle: 'Documents, tables, search settings and one trace per run.',
+    capabilities: [
+      {
+        title: 'Answers from your documents',
+        body: 'Upload .txt, .md, .pdf and .docx files, or paste text. Each document is split into chunks and embedded with an embedding model from your own gateway. The agent searches those chunks when a question needs them.',
+      },
+      {
+        title: 'Counts from your spreadsheets',
+        body: 'A search returns the closest passages, not a total. For a count, a sum or a filter, the agent writes a SELECT over the CSV files and Excel sheets in a tables knowledge base.',
+      },
+      {
+        title: 'Runs on the server',
+        body: 'An agent is a prompt alias, the tools bound to it, up to five knowledge bases, a chat model and a step limit. AcruxCore calls the model, runs each search and tool call, and feeds the results back until the model answers.',
+      },
+      {
+        title: 'One trace per run',
+        body: 'Each model call, search, SQL query and tool call is a span in the run’s trace. A reranker and a decision model each add a span that shows what it kept.',
+      },
+    ],
+    code: [
+      { id: 'run', filename: 'run-agent.sh', label: 'RUN', lang: 'curl: run an agent', html: AGENTS_CODE_RUN },
+      { id: 'json', filename: 'run-json.sh', label: 'JSON', lang: 'curl: one JSON reply', html: AGENTS_CODE_JSON },
+      { id: 'sql', filename: 'query-table.sh', label: 'SQL', lang: 'curl: query a table', html: AGENTS_CODE_SQL },
+    ],
+    sections: [
+      {
+        eyebrow: 'Knowledge bases',
+        title: 'Documents for questions, tables for numbers.',
+        lead: 'You choose the kind of a knowledge base when you create it. A documents base gives the agent a search tool, and a tables base gives it a SQL tool.',
+        cards: [
+          {
+            title: 'A documents base',
+            body: 'Takes .txt, .md, .pdf and .docx files of up to 10 MB each, or pasted text. Its search tool returns the closest chunks, each with a similarity score.',
+          },
+          {
+            title: 'A tables base',
+            body: 'Takes .csv and .xlsx files of up to 10 MB each, at most 20 files and 50 MB per base. Each CSV file is one table, and each non-empty sheet of a workbook is a table of its own.',
+          },
+          {
+            title: 'How documents are split',
+            body: 'Documents can be split by paragraphs and sentences, at a fixed size, at Markdown headings, or by meaning, into chunks of 100 to 2,000 tokens. Changing the method re-embeds every document, and search uses the old chunks until the new ones replace them.',
+          },
+        ],
+        note: 'The embedding model is locked once a base has documents, because every chunk was embedded with it. A tables base has no embedding model, so it costs nothing to embed.',
+        links: [
+          { label: 'Guide: run an agent with a knowledge base', href: DOCS.agentGuide },
+          { label: 'Guide: let an agent count and filter a spreadsheet', href: DOCS.agentSpreadsheet },
+        ],
+      },
+      {
+        eyebrow: 'Websites',
+        title: 'Read your website into a knowledge base.',
+        lead: 'Add your site’s sitemap to a documents base, and the crawler reads up to 1000 of its pages. Each page becomes a document with its URL, so the agent can link the page it answered from.',
+        cards: [
+          {
+            title: 'The main text of each page',
+            body: 'The crawler keeps a page’s headings, lists, tables and code blocks as Markdown, and leaves out menus, footers and images. It follows the site’s robots.txt.',
+          },
+          {
+            title: 'A refresh from the sitemap dates',
+            body: 'A daily or weekly refresh reads new pages, re-reads pages whose <lastmod> date is newer, and deletes pages that left the sitemap. A page with no <lastmod> is updated only when you click Re-crawl whole site.',
+          },
+          {
+            title: 'Pages the crawler cannot read',
+            body: 'The crawler does not run JavaScript. A page with less than 50 words of main text is marked Needs text, and you send its text through the API with the page’s URL.',
+          },
+        ],
+        note: 'A page whose text has not changed is not embedded again, so a re-crawl costs page fetches, not embedding calls.',
+        links: [{ label: 'Guide: add a website to a knowledge base', href: DOCS.agentWebsite }],
+      },
+      {
+        eyebrow: 'Search settings',
+        title: 'Set how each agent searches a base.',
+        lead: 'Search settings belong to the agent, not to the knowledge base, so two agents can search one base in different ways. Changing a setting re-embeds nothing.',
+        table: {
+          head: ['Setting', 'What it does'],
+          rows: [
+            ['Results to return', 'How many chunks one search gives the model, from 1 to 20. The default is 5.'],
+            [
+              'Reranker',
+              'Puts the closest chunks in a new order with a Jina rerank model. It runs on your own Jina key, and each call is logged in usage with its cost.',
+            ],
+            [
+              'Decision model',
+              'Gives each passage a probability that it is relevant, and drops the ones under your threshold, 0.5 by default. When it drops every passage, the search tool tells the model that no relevant passage was found.',
+            ],
+          ],
+        },
+        note: 'A reranker or decision model that fails never fails the search. The search skips that step, and the step’s span says why. The decision model calls OpenRouter’s Decisions API, so it needs a connection that serves it.',
+        links: [{ label: 'Guide: rerank and filter an agent’s search results', href: DOCS.agentRerank }],
+      },
+      {
+        eyebrow: 'Tracing',
+        title: 'Every step of a run in one trace.',
+        lead: 'When an answer is wrong, the trace shows which step went wrong: the query the model searched for, the passages that came back, or the SQL it ran.',
+        cards: [
+          {
+            title: 'Search steps',
+            body: 'A search is a retrieval span with its query and the passages it returned. The rerank and decision spans sit under it, and each one shows how many passages it kept.',
+          },
+          {
+            title: 'SQL and tool steps',
+            body: 'A SQL query is a tool span with the statement as its input and the rows as its output. An HTTP tool call is a tool span with its arguments and its result.',
+          },
+          {
+            title: 'Tokens and cost',
+            body: 'Model calls, rerank calls and decision calls each carry their tokens and cost. The run itself reports its total tokens and total cost.',
+          },
+        ],
+        note: 'Inputs and outputs are stored while your team has payload capture on, which is the default. Tokens, cost and timing are always stored.',
+        links: [{ label: 'Guide: read the search steps of an agent', href: DOCS.agentSearchSteps }],
+      },
+      {
+        eyebrow: 'On your website',
+        title: 'Put the agent on your site as a chat button.',
+        lead: 'Turn on the agent’s widget, list the domains it may run on, and paste one script tag into your pages. Visitors get answers from the same knowledge bases the agent uses in the dashboard.',
+        cards: [
+          {
+            title: 'Limits on what it spends',
+            body: 'Set how many messages one visitor may send per hour, 20 by default, and a daily spend cap, 5 USD by default. When the cap is reached, the widget stops answering until 00:00 UTC.',
+          },
+          {
+            title: 'Ratings from visitors',
+            body: 'Each answer has a thumbs-up and a thumbs-down button and an optional comment. The rating is saved on the answer’s trace as end-user feedback.',
+          },
+          {
+            title: 'Conversations in the dashboard',
+            body: 'Conversations that visitors started are labelled Website on the agent’s Chat page, and each answer links to its trace.',
+          },
+        ],
+        note: 'A visitor sees their own messages and the agent’s answers. The widget never shows the tool calls, passages, SQL rows, costs or traces.',
+        links: [{ label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed }],
+      },
+      {
+        eyebrow: 'Limits',
+        title: 'What an agent can run, and when it stops.',
+        lead: 'An agent runs on AcruxCore, so it can call only the tools that AcruxCore can run itself.',
+        cards: [
+          {
+            title: 'HTTP tools only',
+            body: 'An agent calls HTTP tools from the catalog and its own knowledge-base tools. A prompt with a client tool bound to it cannot run as an agent, and the run is refused before it starts.',
+          },
+          {
+            title: 'A step limit',
+            body: 'Max steps is the most model calls one message may take. It can be 1 to 25, and the default is 8. A run that reaches it ends with the status max_steps.',
+          },
+          {
+            title: 'A time limit',
+            body: 'A run that takes longer than 300 seconds ends as failed. If your client disconnects, the run keeps going and is still recorded.',
+          },
+        ],
+        note: 'Self-hosting needs Postgres with the pgvector extension. The Docker setup uses the pgvector/pgvector image, which has it.',
+        links: [{ label: 'Guide: create a tool', href: DOCS.createTool }],
+      },
+    ],
+    shot: {
+      src: '/img/features/agent-chat.png',
+      alt: 'The AcruxCore agent chat page for a Trip planner agent. The user asks for a winter trip with snow, and the Steps panel shows two tool calls: a search_trip_itineraries search for "winter trip with snow" and its result.',
+      caption: 'The chat page: each step shows the tool the model called, its arguments and what came back.',
+      width: 1280,
+      height: 800,
+    },
+    dashboard: [
+      'Create an agent from a prompt, a chat model and up to five knowledge bases, and see every tool the model will get.',
+      'Chat with an agent and read each step: the search query, the passages, the tool arguments and the result.',
+      'Continue a conversation, and the agent sees its earlier turns.',
+      'Try a question on a documents base under Test a search, or a SELECT on a tables base under Try a query.',
+      'Try an agent’s search settings on a question before you save them.',
+      'Edit a document’s text or a single chunk, and add, change or delete the rows of a table.',
+      'Add your website’s sitemap to a base, pick a daily or weekly refresh, and see which pages need their text sent.',
+      'Turn on the agent’s website widget and copy its script tag.',
+      'Open the Runs tab to list every run with its status, and open the trace of any run.',
+    ],
+    docs: [
+      { label: 'Tutorial: build a help-desk agent from documents and a spreadsheet', href: DOCS.agentTutorial },
+      { label: 'Guide: run an agent with a knowledge base', href: DOCS.agentGuide },
+      { label: 'Guide: rerank and filter an agent’s search results', href: DOCS.agentRerank },
+      { label: 'Guide: let an agent count and filter a spreadsheet', href: DOCS.agentSpreadsheet },
+      { label: 'Guide: read the search steps of an agent', href: DOCS.agentSearchSteps },
+      { label: 'Guide: add a website to a knowledge base', href: DOCS.agentWebsite },
+      { label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed },
+      { label: 'Guide: create a tool', href: DOCS.createTool },
+      { label: 'Guide: connect a tool to a prompt', href: DOCS.connectToolToPrompt },
+      { label: 'Guide: configure payload capture', href: DOCS.payloadCapture },
+    ],
+    cta: {
+      title: 'Build your first agent.',
+      body: 'Create a knowledge base, upload a few documents, and attach it to an agent with a prompt and a chat model. Then ask it a question on the chat page. No credit card required.',
+    },
+  },
+
   evaluation: {
     slug: 'evaluation',
     name: 'Evaluation',
@@ -1172,7 +1437,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       'An MCP server for prompt management. Claude Code, Claude Desktop, Cursor and other MCP clients can list, version, promote and run your prompts.',
     eyebrow: 'Model Context Protocol',
     title: 'An MCP server for prompt management and tracing.',
-    lead: 'Connect Claude Code, Claude Desktop, Cursor or any other MCP client to your AcruxCore team. The assistant gets 32 tools for prompts, the gateway, the tool catalog, traces and evaluations. You ask in plain language, and the assistant picks the tool.',
+    lead: 'Connect Claude Code, Claude Desktop, Cursor or any other MCP client to your AcruxCore team. The assistant gets 49 tools for prompts, the gateway, the tool catalog, knowledge bases, agents, traces and evaluations. You ask in plain language, and the assistant picks the tool.',
     metaTitle: 'MCP server for prompt management — AcruxCore',
     metaDescription:
       'An MCP server for prompt management: Claude Code, Cursor and other MCP clients version, promote and run your prompts, then read the trace of each run.',
@@ -1184,15 +1449,15 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
         <path d="M12 17v4" />
       </Ic>
     ),
-    capabilitiesTitle: 'Two ways to connect, 32 tools, slash commands and a read-only mode.',
+    capabilitiesTitle: 'Two ways to connect, 49 tools, slash commands and a read-only mode.',
     capabilities: [
       {
         title: 'Hosted or local',
         body: 'The hosted endpoint at /api/v1/mcp uses Streamable HTTP, so you install nothing. The local server is a Node 20 program that runs on your machine over stdio.',
       },
       {
-        title: '32 tools in five toolsets',
-        body: 'The toolsets are prompts, gateway, tools, traces and evaluations. Each tool comes with a name, a description and its arguments, and the assistant reads them to choose a tool for your request.',
+        title: '49 tools in seven toolsets',
+        body: 'The toolsets are prompts, gateway, tools, knowledge, agents, traces and evaluations. Each tool comes with a name, a description and its arguments, and the assistant reads them to choose a tool for your request.',
       },
       {
         title: 'Prompts as slash commands',
@@ -1200,7 +1465,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       },
       {
         title: 'A read-only mode',
-        body: 'Add ?read-only=true to the hosted URL, or start the local server with --read-only, and you get 19 tools. The assistant can list, read, render and diff, but it cannot create, commit, promote or run anything.',
+        body: 'Add ?read-only=true to the hosted URL, or start the local server with --read-only, and you get 27 tools. The assistant can list, read, render and diff, but it cannot create, commit, promote, run or search anything.',
       },
     ],
     code: [
@@ -1307,6 +1572,7 @@ export const FEATURE_LIST: Feature[] = [
   FEATURES.gateway,
   FEATURES.tracing,
   FEATURES.tools,
+  FEATURES.agents,
   FEATURES.evaluation,
   FEATURES.audit,
   FEATURES.mcp,

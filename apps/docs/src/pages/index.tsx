@@ -83,6 +83,19 @@ const GUIDES: Guide[] = [
     ),
   },
   {
+    title: 'Agents',
+    href: '/docs/guides/run-an-agent-with-a-knowledge-base',
+    body: 'Agents that answer from your documents, website and spreadsheets, run on the server and traced step by step.',
+    icon: (
+      <Ic>
+        <rect x={4} y={8} width={16} height={12} rx={2} />
+        <path d="M12 8V4" />
+        <path d="M9 13v2" />
+        <path d="M15 13v2" />
+      </Ic>
+    ),
+  },
+  {
     title: 'Evaluation',
     href: '/docs/guides/evaluate-a-prompt',
     body: 'Build datasets from real feedback or a CSV/JSON file, and run experiments to compare prompt or model versions on quality.',

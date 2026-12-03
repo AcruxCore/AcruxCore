@@ -81,7 +81,7 @@ describe("a team model's cached input price (issue #594)", () => {
 
     const created = await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
+      .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
       .expect(201);
     expect(created.body.cachedInputPricePerM).toBe(CACHED);
 
@@ -95,14 +95,14 @@ describe("a team model's cached input price (issue #594)", () => {
     const rows = (Array.isArray(listed.body) ? listed.body : listed.body.data) as Array<{ id: string; cachedInputPricePerM: unknown }>;
     expect(rows.find((m) => m.id === created.body.id)?.cachedInputPricePerM).toBeNull();
 
-    await agent.post('/api/v1/gateway/models').send({ publicName: 'neg', upstreamModel: 'x', credentialId, cachedInputPricePerM: -1 }).expect(400);
+    await agent.post('/api/v1/gateway/models').send({ kind: 'chat', publicName: 'neg', upstreamModel: 'x', credentialId, cachedInputPricePerM: -1 }).expect(400);
   });
 
   it("bills a cache hit at the team's cached price, not at the fixed 0.5x", async () => {
     const { agent, credentialId } = await arrange();
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
+      .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
       .expect(201);
 
     const res = await agent.post('/api/v1/gateway/chat/completions').send(ASK).expect(200);
@@ -124,7 +124,7 @@ describe("a team model's cached input price (issue #594)", () => {
     const { agent, credentialId } = await arrange();
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: 0, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
+      .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: 0, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
       .expect(201);
 
     const res = await agent.post('/api/v1/gateway/chat/completions').send(ASK).expect(200);
@@ -136,7 +136,7 @@ describe("a team model's cached input price (issue #594)", () => {
     const { agent, credentialId } = await arrange();
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
+      .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT, cachedInputPricePerM: CACHED })
       .expect(201);
 
     const res = await agent.post('/api/v1/gateway/chat/completions').send({ ...ASK, stream: true }).expect(200);
@@ -149,7 +149,7 @@ describe("a team model's cached input price (issue #594)", () => {
     const { agent, credentialId } = await arrange();
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT })
+      .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: IN, outputPricePerM: OUT })
       .expect(201);
 
     const res = await agent.post('/api/v1/gateway/chat/completions').send(ASK).expect(200);
@@ -167,7 +167,7 @@ describe('x-gateway-cost-usd formatting (issue #422)', () => {
     // gpt-4o-mini's rates: these produce a cost that is not exact in binary floating point.
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: 0.15, outputPricePerM: 0.6 })
+      .send({ kind: 'chat', publicName: 'glm', upstreamModel: 'glm-5.3', credentialId, inputPricePerM: 0.15, outputPricePerM: 0.6 })
       .expect(201);
 
     const res = await agent.post('/api/v1/gateway/chat/completions').send(ASK).expect(200);

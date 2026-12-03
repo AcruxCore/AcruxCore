@@ -11,6 +11,21 @@ export interface PlaygroundPrefill {
   variables?: Record<string, unknown>;
 }
 
+/** Span kinds whose model is not a chat model: the Playground could not replay their call. */
+const NOT_CHAT_KINDS: ReadonlySet<Span['kind']> = new Set(['embedding', 'rerank', 'decision']);
+
+/**
+ * Whether a span gets "Open in Playground": it names a model, and its kind is not one whose
+ * model only embeds, reranks or decides. The Playground sends a chat completion, so for those
+ * it would open with a model the chat picker does not list and nothing to send.
+ *
+ * @param span - The span's kind and served model.
+ * @returns True when the Playground can replay the call.
+ */
+export function canOpenInPlayground(span: Pick<Span, 'kind' | 'model'>): boolean {
+  return span.model != null && !NOT_CHAT_KINDS.has(span.kind);
+}
+
 /**
  * Decides how to prefill the Playground from a span: prefer prompt lineage
  * (raw templates resolved later via useVersionById); else fall back to the

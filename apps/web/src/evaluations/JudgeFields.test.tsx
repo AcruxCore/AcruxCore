@@ -38,6 +38,23 @@ afterEach(() => {
 });
 
 describe('JudgeModelField', () => {
+  it('offers only chat models as the judge', async () => {
+    const models = [
+      { id: 'm1', publicName: 'gpt-4o-mini', kind: 'chat' },
+      { id: 'm2', publicName: 'text-embedding-3-small', kind: 'embedding' },
+      { id: 'm3', publicName: 'decider-1', kind: 'decision' },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => fakeResponse(String(url).includes('/gateway/models') ? models : [])));
+
+    render(createElement(JudgeModelField, { id: 'judge', value: '', onChange: vi.fn(), grades: 'every result' }), {
+      wrapper: wrapper(quietClient()),
+    });
+
+    await screen.findByRole('option', { name: 'gpt-4o-mini' });
+    expect(screen.queryByRole('option', { name: 'text-embedding-3-small' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'decider-1' })).toBeNull();
+  });
+
   it('does not claim the team has no models when the models request fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => fakeResponse({ error: 'boom' }, 500)));
 

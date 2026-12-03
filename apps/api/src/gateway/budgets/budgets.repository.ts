@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../shared/db/client';
 import { computeResetsAt } from './period';
+import { detectBudgetCrossings } from './thresholds';
 import type { Budget, CreateBudgetInput, UpdateBudgetInput } from './budgets.types';
+import type { BudgetCrossingRecord } from './notify-budget-crossings';
 
 /**
  * Data access for the `budgets` table. The only budgets file that imports prisma.
@@ -175,6 +177,42 @@ export class BudgetsRepository {
     const row = rows[0];
     if (!row) return null;
     return { before: row.spend_usd.minus(row.delta), after: row.spend_usd, limit: row.limit_usd };
+  }
+
+  /**
+   * Adds a call's cost to every budget that applies to it, without checking the limit.
+   *
+   * For the calls that take no reservation (embeddings, rerank, decisions; phase-6 FAQ Q4):
+   * they are never refused by a budget, but their spend still counts, so the next chat call
+   * sees it and a cap such as the website widget's daily one holds. Each budget is reset
+   * first when its period has ended, so the cost lands in the current period.
+   *
+   * @param teamId - The calling team.
+   * @param virtualKeyId - The calling virtual key, if any.
+   * @param costUsd - The call's cost; zero, negative or null charges nothing.
+   * @returns The alerts this charge crossed, one per (budget, alert), for the caller to pass
+   *   to `notifyBudgetCrossings`. Without them a team whose spend passes 80% through
+   *   embeddings alone never hears about it: the next chat call starts above the line.
+   */
+  async chargeUnreserved(teamId: string, virtualKeyId: string | undefined, costUsd: number | null): Promise<BudgetCrossingRecord[]> {
+    if (costUsd == null || !(costUsd > 0)) return [];
+    const delta = new Prisma.Decimal(costUsd);
+    const crossed: BudgetCrossingRecord[] = [];
+    for (const budget of await this.applicableBudgets(teamId, virtualKeyId)) {
+      const current = await this.resetIfElapsed(budget);
+      // One atomic UPDATE; `before` is derived from its result, as in `reserveSpend`, so a
+      // concurrent charge cannot slip between a read and the write.
+      const rows = await prisma.$queryRaw<{ spend_usd: Prisma.Decimal; limit_usd: Prisma.Decimal }[]>(Prisma.sql`
+        UPDATE budgets SET spend_usd = spend_usd + ${delta}, updated_at = now()
+        WHERE id = ${current.id}::uuid
+        RETURNING spend_usd, limit_usd`);
+      const row = rows[0];
+      if (!row) continue; // deleted mid-call
+      for (const crossing of detectBudgetCrossings({ before: row.spend_usd.minus(delta), after: row.spend_usd, limit: row.limit_usd })) {
+        crossed.push({ budget: { ...current, limitUsd: row.limit_usd }, crossing, spendUsd: Number(row.spend_usd) });
+      }
+    }
+    return crossed;
   }
 
   /**

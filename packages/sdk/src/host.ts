@@ -13,6 +13,7 @@ export interface NamespaceHost {
   _request(
     method: string,
     path: string,
+    /** A plain object is sent as JSON; `FormData` as multipart. */
     body?: unknown,
     errorContext?: string,
     extraHeaders?: Record<string, string>,

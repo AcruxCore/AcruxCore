@@ -70,7 +70,7 @@ async function createConnection(agent: ReturnType<typeof request.agent>): Promis
 async function registerModel(agent: ReturnType<typeof request.agent>, credentialId: string, name = 'gpt-4o-mini'): Promise<void> {
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: name, upstreamModel: name, credentialId })
+    .send({ kind: 'chat', publicName: name, upstreamModel: name, credentialId })
     .expect(201);
 }
 
@@ -428,7 +428,7 @@ describe('POST /prompts/:promptId/optimize + processOptimize', () => {
     ).body.id;
     await agent
       .post('/api/v1/gateway/models')
-      .send({ publicName: 'gpt-4o', upstreamModel: 'gpt-4o', credentialId: credId })
+      .send({ kind: 'chat', publicName: 'gpt-4o', upstreamModel: 'gpt-4o', credentialId: credId })
       .expect(201);
 
     const run = (

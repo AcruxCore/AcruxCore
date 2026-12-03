@@ -37,6 +37,7 @@ async function arrange(): Promise<{ promptId: string; versionId: string; dataset
     config: {},
   });
   await rest(harness, 'POST', '/gateway/models', {
+    kind: 'chat',
     publicName: 'gpt-4o-mini',
     upstreamModel: 'gpt-4o-mini',
     credentialId: connection.id,

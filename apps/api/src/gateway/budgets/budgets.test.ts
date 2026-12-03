@@ -214,7 +214,7 @@ async function storeOpenAiConnection(ctx: TestAuthContext) {
     await request(app)
       .post('/api/v1/gateway/models')
       .set(authHeaders(ctx))
-      .send({ publicName: name, upstreamModel: name, ...registryPrices(name), credentialId: conn.body.id })
+      .send({ kind: 'chat', publicName: name, upstreamModel: name, ...registryPrices(name), credentialId: conn.body.id })
       .expect(201);
   }
   return conn;

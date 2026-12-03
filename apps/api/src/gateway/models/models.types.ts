@@ -1,10 +1,22 @@
 import { z } from 'zod';
+import type { GatewayModelKind } from '@prisma/client';
+import { GATEWAY_MODEL_KINDS } from './model-kind';
+
+/** A model's kind: what it is for. Each model picker and save check accepts only its own kind. */
+const kindSchema = z.enum(GATEWAY_MODEL_KINDS, {
+  errorMap: (issue, ctx) => ({
+    message:
+      issue.code === 'invalid_type' && ctx.data === undefined
+        ? `kind is required: one of ${GATEWAY_MODEL_KINDS.join(', ')}.`
+        : `kind must be one of: ${GATEWAY_MODEL_KINDS.join(', ')}.`,
+  }),
+});
 
 /** Non-negative USD-per-1M price with up to 4 decimals; null clears pricing. */
 const priceSchema = z.number().nonnegative().nullable();
 
 /**
- * Body for POST /gateway/models. `fallbackModelIds` is an ordered list of other
+ * Body for POST /gateway/models. `kind` is required. `fallbackModelIds` is an ordered list of other
  * registered models tried on failure; each must belong to the same team and
  * differ from the model being created. A price omitted is stored as null, for every
  * upstream model (see the service).
@@ -17,6 +29,11 @@ export const CreateModelSchema = z.object({
   outputPricePerM: priceSchema.optional(),
   /** USD per 1M cached prompt tokens. Omitted or null = the provider's default cache rate. */
   cachedInputPricePerM: priceSchema.optional(),
+  /**
+   * What the model is for. Required: the server never guesses it, because a wrong kind hides
+   * the model from the picker that needs it.
+   */
+  kind: kindSchema,
   fallbackModelIds: z.array(z.string().uuid()).default([]),
 });
 
@@ -35,11 +52,19 @@ export const UpdateModelSchema = z.object({
   inputPricePerM: priceSchema.optional(),
   outputPricePerM: priceSchema.optional(),
   cachedInputPricePerM: priceSchema.optional(),
+  /** A new kind is refused (409 `MODEL_KIND_IN_USE`) while the model is used as its old kind. */
+  kind: kindSchema.optional(),
   fallbackModelIds: z.array(z.string().uuid()).optional(),
 });
 
 /** Validated update payload. */
 export type UpdateModelDto = z.infer<typeof UpdateModelSchema>;
+
+/** Query for GET /gateway/models: `kind` keeps only models of that kind. */
+export const ListModelsQuerySchema = z.object({ kind: kindSchema.optional() });
+
+/** Validated list query. */
+export type ListModelsQuery = z.infer<typeof ListModelsQuerySchema>;
 
 /**
  * Read shape returned by every endpoint. Prices are plain numbers (or null);
@@ -57,6 +82,8 @@ export interface GatewayModelDto {
   outputPricePerM: number | null;
   /** USD per 1M cached prompt tokens; null means the provider's default cache rate applies. */
   cachedInputPricePerM: number | null;
+  /** What the model is for: `chat`, `embedding`, `decision` or `rerank`. */
+  kind: GatewayModelKind;
   fallbacks: { id: string; publicName: string }[];
   createdAt: Date;
   updatedAt: Date;

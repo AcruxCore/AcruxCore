@@ -47,7 +47,7 @@ export function PromptDetailPage() {
   const prompt = usePrompt(id);
   const versions = useVersions(id);
   const aliases = useAliases(id);
-  const models = useModels();
+  const models = useModels('chat');
   const commit = useCommitVersion();
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Determine the version to seed the editor draft from: production, else latest.

@@ -122,6 +122,18 @@ export const DOCS = {
   /** The MCP pillar: the setup guide and the hosted endpoint's reference page. */
   mcpGuide: `${DOCS_URL}/docs/guides/connect-an-mcp-client`,
   mcpApi: `${DOCS_URL}/api-reference/mcp`,
+  /**
+   * The agents pillar. The agents and knowledge-bases API pages sit under
+   * `docs/api/_internal/`, which the public reference hides, so the feature page
+   * links the guides and the tutorial, and no API reference page.
+   */
+  agentGuide: `${DOCS_URL}/docs/guides/run-an-agent-with-a-knowledge-base`,
+  agentSearchSteps: `${DOCS_URL}/docs/guides/read-the-search-steps-of-an-agent`,
+  agentRerank: `${DOCS_URL}/docs/guides/rerank-and-filter-search-results`,
+  agentSpreadsheet: `${DOCS_URL}/docs/guides/let-an-agent-query-a-spreadsheet`,
+  agentTutorial: `${DOCS_URL}/docs/tutorials/build-a-help-desk-agent`,
+  agentWebsite: `${DOCS_URL}/docs/guides/add-a-website-to-a-knowledge-base`,
+  agentEmbed: `${DOCS_URL}/docs/guides/embed-an-agent-on-your-website`,
 } as const;
 
 /**
@@ -512,6 +524,7 @@ const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
       { label: 'Gateway', to: '/features/gateway' },
       { label: 'Tracing', to: '/features/tracing' },
       { label: 'Tools', to: '/features/tools' },
+      { label: 'Agents', to: '/features/agents' },
       { label: 'Evaluation', to: '/features/evaluation' },
       { label: 'Audit', to: '/features/audit' },
       { label: 'MCP server', to: '/features/mcp' },
@@ -654,6 +667,7 @@ export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }):
   const toRoot = { state: { fromLogo: true } };
   const navItems: (FooterLink & { state?: { fromLogo: boolean } })[] = [
     { label: 'Features', to: `${home}#pillars`, ...toRoot },
+    { label: 'Agents', to: '/features/agents' },
     { label: 'How it works', to: `${home}#how`, ...toRoot },
     { label: 'Pricing', to: '/pricing' },
     { label: 'Docs', href: DOCS_URL, external: true },
@@ -850,7 +864,7 @@ export function MarketingFooter(): ReactNode {
             <BrandLockup height={22} />
           </Link>
           <p style={cssToStyle('font-size:13.5px;color:var(--faint);margin:0;max-width:30ch;line-height:1.6;')}>
-            Version prompts, route LLM calls, trace and evaluate — one platform.
+            Version prompts, route LLM calls, run agents, trace and evaluate — one platform.
           </p>
         </div>
         {FOOTER_COLS.map((col) => (
@@ -1019,8 +1033,8 @@ export const MARKETING_CSS = `
 }
 
 /* ── landing pillar grid ── */
-/* Seven pillars. An auto-fit grid put them 3 + 3 + 1 on a laptop, with the last card
-   alone on its row. Fixed column counts give 4 + 3 on desktop, and on a tablet the odd
+/* Eight pillars. An auto-fit grid put seven of them 3 + 3 + 1 on a laptop, with the last
+   card alone on its row. Fixed column counts give 4 + 4 on desktop, and on a tablet an odd
    last card spans both columns. One column on phones. */
 .acx-landing .acx-pillar-grid{display:grid;gap:16px;grid-template-columns:1fr;}
 @media (min-width:640px){

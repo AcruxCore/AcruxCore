@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --ssr src/marketing/entry-prerender.tsx --outDir dist-ssr && node scripts/prerender.mjs",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/marketing/entry-prerender.tsx --outDir dist-ssr && node scripts/prerender.mjs && npm run build:widget",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "build:widget": "vite build -c vite.widget.config.ts",
+    "dev:widget": "WIDGET_OUT_DIR=public vite build -c vite.widget.config.ts --watch"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

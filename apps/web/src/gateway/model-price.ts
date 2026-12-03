@@ -1,3 +1,28 @@
+import type { GatewayModelKind } from '@/api';
+
+/**
+ * What bills a call to a model of this kind. Chat calls use both prices. Embedding and
+ * rerank calls are billed on input tokens only (`tokens / 1e6 x inputPricePerM` in apps/api),
+ * so the output price is never read. A decision call uses both prices when both are set,
+ * and the provider's reported cost otherwise (`decisionCost` in apps/api); it has no cached
+ * price.
+ *
+ * @param kind - A model kind.
+ * @returns `'input-output'`, `'input'` or `'decision'`.
+ */
+export function priceBilling(kind: GatewayModelKind): 'input-output' | 'input' | 'decision' {
+  if (kind === 'embedding' || kind === 'rerank') return 'input';
+  if (kind === 'decision') return 'decision';
+  return 'input-output';
+}
+
+/** The hint under each price field of a decision model. */
+export const DECISION_PRICE_FIELD_HINT = "Your provider's price. If either price is blank, the cost your provider reports is used.";
+
+/** The hint under the input price field of a kind billed on input tokens only. */
+export const INPUT_ONLY_PRICE_FIELD_HINT =
+  "Your provider's price, billed per 1M input tokens. If blank, the whole call counts as $0.";
+
 /**
  * The hint under each price field in the model dialog. The gateway logs a null cost
  * when either price is missing, so one blank field zeroes the whole call.
@@ -34,6 +59,9 @@ function price(n: number | null): string {
  * @param outputPricePerM - USD per million output tokens, or null when unknown.
  * @param cachedInputPricePerM - USD per million cached input tokens, or null for the
  *   provider's default cache rate. Shown only when set.
+ * @param kind - The model's kind; chat when omitted. Embedding and rerank are billed on input
+ *   only, so they warn only about a missing input price. Decision never warns: without both
+ *   prices its cost is the one the provider reports.
  * @returns `text`, the short price line, and `warning`, a full sentence to show on its
  *   own line (it must not be truncated), or null when both prices are set.
  */
@@ -41,7 +69,22 @@ export function modelPriceText(
   inputPricePerM: number | null,
   outputPricePerM: number | null,
   cachedInputPricePerM: number | null = null,
+  kind: GatewayModelKind = 'chat',
 ): { text: string; warning: string | null } {
+  const billing = priceBilling(kind);
+  if (billing === 'decision') {
+    if (inputPricePerM == null || outputPricePerM == null) return { text: 'cost reported by the provider', warning: null };
+    return { text: `in ${price(inputPricePerM)} / out ${price(outputPricePerM)} per 1M`, warning: null };
+  }
+  if (billing === 'input') {
+    if (inputPricePerM == null) {
+      return {
+        text: 'no price set',
+        warning: `No input price set, so calls through this model are counted as $0 in Usage and budgets. ${SPAN_NOTE}`,
+      };
+    }
+    return { text: `in ${price(inputPricePerM)} per 1M`, warning: null };
+  }
   if (inputPricePerM == null && outputPricePerM == null) {
     return {
       text: 'no price set',

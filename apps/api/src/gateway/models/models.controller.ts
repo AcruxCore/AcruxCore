@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ModelsService } from './models.service';
-import { CreateModelSchema, UpdateModelSchema } from './models.types';
+import { CreateModelSchema, ListModelsQuerySchema, UpdateModelSchema } from './models.types';
 import { ValidationError } from '../../shared/errors';
 
 /**
@@ -22,10 +22,12 @@ export class ModelsController {
     }
   };
 
-  /** GET /api/v1/gateway/models — list the team's models (any role). */
+  /** GET /api/v1/gateway/models — list the team's models (any role); `?kind=` keeps one kind. */
   list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.service.list(req.teamId!);
+      const query = ListModelsQuerySchema.safeParse(req.query);
+      if (!query.success) throw new ValidationError(query.error.issues[0].message);
+      const result = await this.service.list(req.teamId!, query.data.kind);
       res.status(200).json(result);
     } catch (err) {
       next(err);

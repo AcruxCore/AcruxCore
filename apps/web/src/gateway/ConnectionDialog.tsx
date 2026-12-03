@@ -5,7 +5,7 @@ import { Button, Dialog, DialogFooter, Field, Input, Select, Textarea, useToast 
 import { PROVIDER_LABELS } from './format';
 import { formatHeaderLines, parseHeaderLines } from './connection-headers';
 
-const PROVIDERS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'runware', 'openai_compatible'];
+const PROVIDERS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'runware', 'openai_compatible', 'jina'];
 
 export interface ConnectionDialogProps {
   open: boolean;
@@ -145,7 +145,9 @@ export function ConnectionDialog({ open, onOpenChange, connection }: ConnectionD
               ? 'Leave blank to keep the current key.'
               : provider === 'runware'
                 ? 'Calls go to api.runware.ai. Every Runware chat model is listed when you add a model.'
-                : undefined
+                : provider === 'jina'
+                  ? 'For reranking knowledge-base search, billed to this key. Register a rerank model on it next.'
+                  : undefined
           }
         >
           <Input

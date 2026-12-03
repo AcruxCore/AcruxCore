@@ -7,6 +7,28 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-03
+
+### Added
+
+- `knowledge` toolset: create a knowledge base, add documents (text, CSV, or a file as base64),
+  read their ingest status, search a base by meaning, run SQL on a tables base, and point a
+  base at a website sitemap.
+- `agents` toolset: create and update a server-side agent from a prompt, a model and up to 5
+  knowledge bases, run it (`run_agent`, streamed, up to 300 s), and read its runs.
+- `list_models` takes `kind` (`chat`, `embedding`, `decision` or `rerank`) and lists only that kind.
+- `get_trace_analytics` filters by the `rerank` and `decision` span kinds.
+- `run_agent` reports the server's error and the run id when the server fails after the run started,
+  and STREAM_ENDED with the run id, to read with `get_agent_run`, when the stream drops mid-run.
+- `update_knowledge_base` says the embedding model can change only while a base has no documents.
+
+The two new toolsets are on by default. A client started with `--toolsets` keeps only the
+toolsets it names, so it does not get them.
+
+### Fixed
+
+- A proxy's HTML 413 is reported as `PAYLOAD_TOO_LARGE` with a plain message, not the HTML page.
+
 ## 0.4.0 — 2026-11-22
 
 ### Added

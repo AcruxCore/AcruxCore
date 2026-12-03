@@ -15,25 +15,12 @@ give ``test_byo_integration.py`` a live server plus a fully self-provisioned tea
 but provisions its own lighter-weight team (no prompt/gateway connection) rather
 than reusing ``provisioned_env`` — see that file's module docstring.
 
-CONCURRENCY WARNING: CI runs these tests (`.github/workflows/sdk-tests.yml`,
-`pytest -m server`) on the same database as the Node SDK integration suite,
-and is safe only because the two run one after the other. Locally, the subprocess
-`apps/api` server points at the SAME `TEST_DATABASE_URL`
-that `npm test` (apps/api's own Jest suite, run in-process via supertest) and
-`packages/sdk`'s own integration suite use. Do NOT run this suite at the same
-time as `npm test` or another live integration suite against that database —
-none of these suites coordinate locking or truncation with each other, so
-concurrent runs can race (e.g. one suite's `TRUNCATE ... CASCADE` deleting rows
-another is mid-read on). Each run here is self-contained (a fresh UUID-based
-signup, and no truncation of its own — truncating is exactly the hazard just
-described for anything running alongside), so sequential re-runs are safe — only
-*concurrent* runs against the same database are the hazard. It is a real one: a
-`packages/sdk` integration run truncating `users`/`api_keys` mid-run makes every
-call here fail with a bare 401 that looks nothing like a truncation. To run
-alongside another suite, point this run at its own database instead —
-`createdb <name>`, `DATABASE_URL=… DIRECT_URL=… npx prisma migrate deploy` from
-`apps/api`, then `TEST_DATABASE_URL=…/<name> pytest tests/test_byo_integration.py`
-(the subprocess server is handed that variable, see `api_server`).
+OWN DATABASE: each pytest session runs the subprocess `apps/api` server on a database of
+its own, created next to `TEST_DATABASE_URL` (same server, name `acx_pytest_<random>`),
+migrated with `prisma migrate deploy` and dropped at the end (see `_session_database`).
+`apps/api`'s Jest suites and `packages/sdk`'s integration suite truncate `users`/`api_keys`
+on `TEST_DATABASE_URL` between tests, so sharing it made every call here fail with a bare
+401 whenever one of them ran at the same time (issue #892).
 
 CLEANUP: because it does not truncate, this suite explicitly deletes the one row
 that must never accumulate — the gateway connection it registers, which stores an
@@ -57,8 +44,10 @@ import socket
 import subprocess
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterator
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 import pytest
@@ -124,6 +113,52 @@ def _load_root_env() -> None:
     load_dotenv(dotenv_path=_repo_root() / ".env", override=False)
 
 
+def _prisma(api_dir: Path, args: list[str], env: Dict[str, str], stdin: str | None = None) -> None:
+    """Runs the `apps/api` Prisma CLI, raising with its output when it fails."""
+    done = subprocess.run(
+        ["npx", "prisma", *args],
+        cwd=str(api_dir),
+        env=env,
+        input=stdin,
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode != 0:
+        raise RuntimeError(f"prisma {' '.join(args)} failed (code {done.returncode}):\n{done.stdout}\n{done.stderr}")
+
+
+@contextmanager
+def _session_database(api_dir: Path) -> Iterator[str]:
+    """A migrated database for this pytest session only, dropped on exit.
+
+    Created on the server `TEST_DATABASE_URL` names, so it needs nothing that run does not
+    already need. `prisma migrate deploy` creates the database when it is missing.
+
+    :param api_dir: `apps/api`, where the Prisma schema and CLI live.
+    :yields: The new database's URL.
+    :raises RuntimeError: When `TEST_DATABASE_URL` is unset, or a Prisma command fails.
+    """
+    base = os.environ.get("TEST_DATABASE_URL")
+    if not base:
+        raise RuntimeError("TEST_DATABASE_URL is not set: the live suites create their database on that server.")
+    parts = urlsplit(base)
+    name = f"acx_pytest_{uuid.uuid4().hex[:12]}"
+    url = urlunsplit(parts._replace(path=f"/{name}"))
+    env = {**os.environ, "DATABASE_URL": url, "DIRECT_URL": url}
+    _prisma(api_dir, ["migrate", "deploy"], env)
+    try:
+        yield url
+    finally:
+        # Run against the shared database, since a database cannot drop itself. FORCE ends
+        # any connection the server subprocess left open.
+        _prisma(
+            api_dir,
+            ["db", "execute", "--url", base, "--stdin"],
+            {**os.environ},
+            stdin=f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE);',
+        )
+
+
 def _free_port() -> int:
     """Ask the OS for an unused TCP port, the same way Node's `server.listen(0)` does."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -133,13 +168,13 @@ def _free_port() -> int:
 
 @pytest.fixture(scope="session")
 def api_server() -> Iterator[str]:
-    """Boots a real `apps/api` server as a subprocess against the shared test DB.
+    """Boots a real `apps/api` server as a subprocess, on a database of this session's own.
 
     Equivalent of the Node suite's in-process `createServer(app)` — Python has no
     way to boot the (TypeScript) Express app in-process, so this launches the real
-    `npx tsx server.ts` entry point as a child process instead, pointed at
-    `TEST_DATABASE_URL` via `NODE_ENV=test` (see `apps/api/src/shared/db/client.ts`),
-    and polls a real endpoint until it answers.
+    `npx tsx server.ts` entry point as a child process instead, pointed (through
+    `TEST_DATABASE_URL` and `NODE_ENV=test`, see `apps/api/src/shared/db/client.ts`) at the
+    database `_session_database` creates, and polls a real endpoint until it answers.
 
     :yields: The server's `/api/v1`-prefixed base URL.
     :raises RuntimeError: If the server does not answer within `_BOOT_TIMEOUT_S`
@@ -157,8 +192,15 @@ def api_server() -> Iterator[str]:
     port = _free_port()
     base_url = f"http://localhost:{port}/api/v1"
 
+    with _session_database(api_dir) as database_url:
+        yield from _serve(api_dir, port, base_url, database_url)
+
+
+def _serve(api_dir: Path, port: int, base_url: str, database_url: str) -> Iterator[str]:
+    """Runs the server subprocess on `database_url` until the session ends; see `api_server`."""
     env = {
         **os.environ,
+        "TEST_DATABASE_URL": database_url,
         "NODE_ENV": "test",
         "PORT": str(port),
         # Mirrors `apps/api/src/test-utils/jest-env.ts`: the repo-root `.env` sets
@@ -167,8 +209,6 @@ def api_server() -> Iterator[str]:
         # off — without this, sign-up never returns a usable session.
         "AUTH_REQUIRE_EMAIL_VERIFICATION": "false",
     }
-    if os.environ.get("TEST_DATABASE_URL"):
-        env["TEST_DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 
     # Captures the subprocess's stdout/stderr for the (rare) case of a boot
     # failure. Always deleted before this fixture returns — on every exit path,
@@ -390,6 +430,7 @@ def provisioned_env(api_server: str) -> Iterator[Dict[str, Any]]:
         model_res = c.post(
             "/gateway/models",
             json={
+                "kind": "chat",
                 "publicName": test_model,
                 "upstreamModel": test_model,
                 "credentialId": connection_id,

@@ -17,7 +17,7 @@ import {docsHeaderRules} from './plugins/cloudflare-headers';
 
 const config: Config = {
   title: 'AcruxCore',
-  tagline: 'Version prompts, route LLM calls, trace and evaluate — one platform.',
+  tagline: 'Version prompts, route LLM calls, run agents, trace and evaluate — one platform.',
   favicon: 'img/favicon.ico',
 
   future: {
@@ -302,6 +302,7 @@ const config: Config = {
             {label: 'Version a prompt', to: '/docs/guides/version-a-prompt'},
             {label: 'Use the gateway', to: '/docs/guides/route-calls-through-the-gateway'},
             {label: 'Trace a call', to: '/docs/guides/trace-an-llm-call'},
+            {label: 'Run an agent', to: '/docs/guides/run-an-agent-with-a-knowledge-base'},
             {label: 'Connect an MCP client', to: '/docs/guides/connect-an-mcp-client'},
           ],
         },

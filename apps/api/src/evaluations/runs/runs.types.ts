@@ -35,6 +35,8 @@ export interface RunGridCell {
   variantKind: string;
   promptVersionId?: string;
   promptCandidateId?: string;
+  /** The agent an `'agent'` cell runs (phase 6). */
+  agentId?: string;
   variantLabel: string;
   model: string;
   /**

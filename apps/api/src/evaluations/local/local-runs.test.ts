@@ -220,7 +220,7 @@ describe('local experiments (phase-5 FAQ Q46)', () => {
       .post('/api/v1/gateway/connections')
       .send({ provider: 'openai', label: 'openai test', apiKey: 'sk-test-abcdAB12', config: {} })
       .expect(201);
-    await agent.post('/api/v1/gateway/models').send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id }).expect(201);
+    await agent.post('/api/v1/gateway/models').send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id }).expect(201);
     const prompt = (await agent.post('/api/v1/prompts').send({ name: 'reply' }).expect(201)).body;
     const version = (await agent.post(`/api/v1/prompts/${prompt.id}/versions`).send({ messages: [{ role: 'user', content: 'Reply to {{ message }}' }] }).expect(201)).body;
     const experiment = (
@@ -356,7 +356,7 @@ describe('local experiments (phase-5 FAQ Q46)', () => {
         .expect(201);
       await agent
         .post('/api/v1/gateway/models')
-        .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+        .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
         .expect(201);
       const dataset = (
         await agent
@@ -418,7 +418,7 @@ describe('local experiments (phase-5 FAQ Q46)', () => {
         .expect(201);
       await agent
         .post('/api/v1/gateway/models')
-        .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+        .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
         .expect(201);
       const dataset = (await agent.post('/api/v1/datasets').send({ name: 'routing' }).expect(201)).body;
       await agent
@@ -479,7 +479,7 @@ describe('local experiments (phase-5 FAQ Q46)', () => {
         .expect(201);
       await agent
         .post('/api/v1/gateway/models')
-        .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+        .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
         .expect(201);
       const dataset = (await agent.post('/api/v1/datasets').send({ name: 'routing' }).expect(201)).body;
       await agent

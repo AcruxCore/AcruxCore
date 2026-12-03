@@ -227,8 +227,9 @@ describe('digest content', () => {
     const digest = await theDigest(owner.teamId);
 
     expect(digest.text).toContain('new this week');
-    expect(digest.text).not.toMatch(/NaN|Infinity/);
-    expect(digest.html).not.toMatch(/NaN|Infinity/);
+    // Whole words only: the unsubscribe token is random base64url and can contain "NaN".
+    expect(digest.text).not.toMatch(/\b(NaN|Infinity)\b/);
+    expect(digest.html).not.toMatch(/\b(NaN|Infinity)\b/);
   });
 
   it('reports budget standing against the cap', async () => {

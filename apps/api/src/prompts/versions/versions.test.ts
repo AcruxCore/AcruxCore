@@ -69,7 +69,7 @@ async function registerGatewayModel(
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName, upstreamModel: publicName, credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName, upstreamModel: publicName, credentialId: conn.body.id })
     .expect(201);
   return publicName;
 }

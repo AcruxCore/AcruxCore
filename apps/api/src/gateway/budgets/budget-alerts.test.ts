@@ -65,7 +65,7 @@ async function setupTeam(): Promise<{
   const model = 'gpt-4o-mini';
   await owner.agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: model, upstreamModel: model, ...registryPrices(model), credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: model, upstreamModel: model, ...registryPrices(model), credentialId: conn.body.id })
     .expect(201);
   const key = await owner.agent.post('/api/v1/api-keys').send({ name: 'budget test' }).expect(201);
   return { owner, apiKey: key.body.key as string, model };
@@ -323,7 +323,7 @@ describe('budget alerts', () => {
     // ESTIMATE and the eventual REAL cost land on exact, chosen dollar amounts.
     await owner.agent
       .post('/api/v1/gateway/models')
-      .send({
+      .send({ kind: 'chat',
         publicName: 'race-model',
         upstreamModel: 'race-model', ...registryPrices('race-model'),
         credentialId: conn.body.id,

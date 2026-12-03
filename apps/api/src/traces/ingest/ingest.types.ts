@@ -3,7 +3,7 @@ import { dropAboveInt4 } from './int4-range';
 import { dropOversizedCost } from './cost-range';
 
 /** Span kind — mirrors T1's `span_kind` Postgres enum exactly. */
-export const SPAN_KINDS = ['llm', 'tool', 'retrieval', 'embedding', 'agent', 'chain', 'other'] as const;
+export const SPAN_KINDS = ['llm', 'tool', 'retrieval', 'embedding', 'agent', 'chain', 'other', 'rerank', 'decision'] as const;
 /** Span status — mirrors T1's `span_status` Postgres enum exactly. */
 export const SPAN_STATUSES = ['ok', 'error', 'unset'] as const;
 

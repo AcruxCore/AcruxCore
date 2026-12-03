@@ -10,6 +10,7 @@ import type {
   CreateVirtualKeyInput,
   GatewayMeta,
   GatewayModel,
+  GatewayModelKind,
   GatewayRequestItem,
   ModelTestResult,
   Paginated,
@@ -95,11 +96,27 @@ export function useConnectionModels(connectionId: string, enabled = true) {
 
 // ── Model registry ──────────────────────────────────────────────────────────
 
-/** List the team's registered models (with credential label + fallbacks). Any role. */
-export function useModels() {
+// One filter per kind, defined once: react-query re-runs `select` only when its function
+// changes, so a stable reference keeps `data` the same array between renders.
+const SELECT_KIND: Record<GatewayModelKind, (rows: GatewayModel[]) => GatewayModel[]> = {
+  chat: (rows) => rows.filter((m) => m.kind === 'chat'),
+  embedding: (rows) => rows.filter((m) => m.kind === 'embedding'),
+  decision: (rows) => rows.filter((m) => m.kind === 'decision'),
+  rerank: (rows) => rows.filter((m) => m.kind === 'rerank'),
+};
+
+/**
+ * List the team's registered models (with credential label + fallbacks). Any role.
+ *
+ * @param kind - When given, only models of this kind: a picker passes the kind it needs. The
+ *   filter runs on the one cached list, so every picker shares a request and an invalidation.
+ * @returns The query; `data` holds only the asked-for kind.
+ */
+export function useModels(kind?: GatewayModelKind) {
   return useQuery({
     queryKey: keys.models,
     queryFn: () => api<GatewayModel[]>('/gateway/models'),
+    select: kind ? SELECT_KIND[kind] : undefined,
   });
 }
 

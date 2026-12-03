@@ -724,6 +724,7 @@ export class RunsRepository {
     variantKind: string;
     promptVersionId?: string;
     promptCandidateId?: string;
+    agentId?: string;
     variantLabel: string;
     model: string;
     output: Prisma.InputJsonValue;
@@ -737,6 +738,7 @@ export class RunsRepository {
         variantKind: data.variantKind,
         promptVersionId: data.promptVersionId ?? null,
         promptCandidateId: data.promptCandidateId ?? null,
+        agentId: data.agentId ?? null,
         variantLabel: data.variantLabel,
         model: data.model,
         output: data.output,

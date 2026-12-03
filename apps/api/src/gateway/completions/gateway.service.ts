@@ -6,15 +6,12 @@ import { connectionHeaders } from '../connections/connection-headers';
 import { GatewayRepository } from './gateway.repository';
 import { BudgetsRepository } from '../budgets/budgets.repository';
 import { checkAndRecord, recordTokens } from '../budgets/rate-limiter';
-import {
-  budgetPeriodKey,
-  detectBudgetCrossings,
-  type BudgetCrossing,
-} from '../budgets/thresholds';
+import { detectBudgetCrossings } from '../budgets/thresholds';
 // Concrete file, not the `../../notifications` barrel — that barrel re-exports
 // `notificationsRouter` and would pull Express into apps/worker's graph (same
 // concern as the `AliasesService` import below).
 import { notify } from '../../notifications/notify';
+import { notifyBudgetCrossings, type BudgetCrossingRecord } from '../budgets/notify-budget-crossings';
 import { appLink } from '../../email';
 import { getAdapter, ProviderError, gatewayChainDeadlineMs, OWN_TIMEOUT_CODE } from '../providers/adapter';
 import { cacheRatesForModel, computeCostFromPrices } from '../providers/models';
@@ -41,6 +38,7 @@ import { ToolResolver, ToolRefNotFoundError } from '../../tools/resolver';
 import type { ResolvedToolDefinition } from '../../tools/resolver';
 import { randomUUID } from 'node:crypto';
 import { resolveDeployments, callWithFallback, FallbackExhaustedError } from './router';
+import { assertModelKind } from '../models/model-kind';
 import { raceDeadline } from './deadline';
 import type { DeploymentInvoker, FallbackTrailEntry, ResolvedDeployment } from './router';
 import type { GatewayCallContext, GatewayCompletionRequest, GatewayResult } from './completions.types';
@@ -136,19 +134,6 @@ export interface GatewayStream {
 
 /** A budget row after lazy reset, as returned by the reserve helper. */
 type FreshBudget = Awaited<ReturnType<BudgetsRepository['applicableBudgets']>>[number];
-
-/**
- * One budget alert a single spend transition crossed.
- *
- * Three things produce these: the reservation, the reconciliation, and a *rejected*
- * reservation. All of them feed the same `notifyBudgetCrossings` after their
- * transaction has settled.
- */
-interface BudgetCrossingRecord {
-  budget: FreshBudget;
-  crossing: BudgetCrossing;
-  spendUsd: number;
-}
 
 // Reads the base_url out of a connection's JSONB config (openai_compatible only).
 function connectionBaseUrl(config: unknown): string | undefined {
@@ -692,78 +677,15 @@ export class GatewayService {
   }
 
   /**
-   * Mails the owners and admins about each budget alert one request crossed.
-   *
-   * Called **after** the money transaction commits, never inside it: a
-   * rolled-back request must not have sent an alert, and an email enqueue has no
-   * business holding a database transaction open.
-   *
-   * It must therefore not reject, and every iteration is guarded to guarantee that.
-   * `notify()` swallows its own failures, but the two name lookups around it do not,
-   * and the streaming caller reads *any* rejection from this point on as "the ledger
-   * row was never written" and credits the reservation back — a second time, after
-   * reconciliation has already done it. A pool blip while fetching a team name would
-   * then leave the team's recorded spend below the truth for the rest of the period,
-   * which is the defect issue #488 was filed for, reached through a new door.
-   *
-   * @param crossings - One entry per (budget, alert) the increment produced.
-   * @param teamId - Team the budgets belong to.
-   * @param contributingSource - Set when the call that caused this crossing was
-   *   made on behalf of an internal caller (e.g. an online-eval judge run), so the
-   *   `budget_exhausted` email can name what contributed to the spend.
+   * Mails the owners and admins about each budget alert one request crossed. See
+   * {@link notifyBudgetCrossings}: never rejects, and runs after the money write commits.
    */
   private async notifyBudgetCrossings(
-    crossings: {
-      budget: FreshBudget;
-      crossing: BudgetCrossing;
-      spendUsd: number;
-    }[],
+    crossings: BudgetCrossingRecord[],
     teamId: string,
     contributingSource?: string,
   ): Promise<void> {
-    for (const { budget, crossing, spendUsd } of crossings) {
-      try {
-      const keyName = budget.virtualKeyId
-        ? await this.budgetsRepo.findVirtualKeyName(budget.virtualKeyId, teamId)
-        : null;
-      const scopeLabel = budget.virtualKeyId
-        ? `Virtual key "${keyName ?? 'unknown'}"`
-        : 'Team-wide';
-
-      const teamName = await this.budgetsRepo.findTeamName(teamId);
-      const props = {
-        teamName: teamName ?? 'your team',
-        scopeLabel,
-        period: budget.period as string,
-        limitUsd: Number(budget.limitUsd),
-        spendUsd,
-        budgetsUrl: appLink('/gateway/budgets'),
-        contributingSource,
-      };
-
-      await notify({
-        teamId,
-        // Spend is a billing concern, and editors/viewers cannot change a budget.
-        category: 'budget_alerts',
-        audience: { roles: ['owner', 'admin'] },
-        // Two requests crossing simultaneously derive the same key and BullMQ
-        // keeps one job. The period component means the next period, after
-        // `resets_at` rolls forward, legitimately alerts again.
-        dedupeKey: `budget:${budget.id}:${budgetPeriodKey(budget.resetsAt)}:${crossing}`,
-        // Built per branch rather than with a ternary on `type`: the payload is a
-        // discriminated union, and a union-typed `type` field cannot be correlated
-        // with its `props` by the compiler.
-        payload:
-          crossing === 'threshold'
-            ? { type: 'budget_threshold', props }
-            : { type: 'budget_exhausted', props },
-      });
-      } catch (err) {
-        // Log and move to the next crossing. The spend itself is recorded correctly
-        // either way; a missing alert email is much the smaller failure.
-        console.error('[budget alert] failed to enqueue', { budgetId: budget.id, crossing }, err);
-      }
-    }
+    await notifyBudgetCrossings(crossings, teamId, contributingSource, this.budgetsRepo);
   }
 
   /**
@@ -868,6 +790,8 @@ export class GatewayService {
    * @throws {PaymentRequiredError} 402 BUDGET_EXCEEDED when an applicable spend cap is reached (G4).
    * @throws {AppError} 400 NO_CONNECTION when no connection can serve the model, or
    *   400 PROVIDER_BAD_REQUEST when the provider rejects the request.
+   * @throws {AppError} 400 MODEL_KIND_MISMATCH when the model is registered with a kind other
+   *   than chat (embedding, decision or rerank), before any provider call.
    * @throws {ProviderFailedError} 503 PROVIDER_ERROR when all candidate connections fail.
    * @throws {ProviderTimeoutError} 503 PROVIDER_TIMEOUT on a provider timeout.
    * @throws {ProviderPermanentError} 409 when every candidate failed in a way no retry
@@ -973,6 +897,20 @@ export class GatewayService {
     // 4a. Rate limit — in-memory sliding window (process-local; Redis deferred, Q3).
     const { rlKey, remaining: rateLimitRemaining } = this.enforceRateLimit(ctx);
 
+    // 6. Resolve the deployment chain from the model registry (primary + fallbacks). Before the
+    // cache lookup, so a model whose kind changed away from chat gets no cached answer either.
+    const deployments = await resolveDeployments(ctx.teamId, normalized.model);
+    if (deployments.length === 0) {
+      throw new AppError(
+        `Model '${normalized.model}' is not registered. Add it under Gateway → Models.`,
+        400,
+        'MODEL_NOT_REGISTERED',
+      );
+    }
+    // Only a chat model has a chat endpoint; an embedding, decision or rerank model would fail
+    // at the provider with a message that names neither the model nor the fix.
+    assertModelKind(deployments[0].model, 'chat', 'called through chat completions');
+
     // ── Stage 5: cache lookup ────────────────────────────────────────────────
     // Opt-in per virtual key (cacheTtlSeconds > 0), deterministic (temperature 0),
     // not bypassed by x-gateway-cache: no-store. teamId partitions the cache.
@@ -1029,16 +967,6 @@ export class GatewayService {
 
         return result;
       }
-    }
-
-    // 6. Resolve the deployment chain from the model registry (primary + fallbacks).
-    const deployments = await resolveDeployments(ctx.teamId, normalized.model);
-    if (deployments.length === 0) {
-      throw new AppError(
-        `Model '${normalized.model}' is not registered. Add it under Gateway → Models.`,
-        400,
-        'MODEL_NOT_REGISTERED',
-      );
     }
 
     // Provider allow-list (G3): now that we know the primary deployment's provider.
@@ -1117,7 +1045,7 @@ export class GatewayService {
         const blockedOnFailure = this.blockedConnectionsIn(err.meta.trail);
         if (blockedOnFailure.length > 0)
           await this.notifyBlockedConnections(ctx.teamId, blockedOnFailure, false);
-        throw this.mapProviderError(err.lastError, err.retriable).withTrace({ ...traced, requestId: errorRow.id });
+        throw mapProviderError(err.lastError, err.retriable).withTrace({ ...traced, requestId: errorRow.id });
       }
       throw err;
     }
@@ -1242,7 +1170,8 @@ export class GatewayService {
    * @throws {ForbiddenError} A scoped-out model/provider (no stream opened).
    * @throws {PaymentRequiredError} A budget is already exceeded (no stream opened).
    * @throws {RateLimitedError} RPM/TPM exceeded (no stream opened).
-   * @throws {AppError} 400 NO_CONNECTION when no connection can serve the model.
+   * @throws {AppError} 400 NO_CONNECTION when no connection can serve the model, or
+   *   400 MODEL_KIND_MISMATCH when the model's kind is not chat (no stream opened).
    * @throws {ProviderFailedError} Every candidate provider failed before the first chunk.
    * @throws {ProviderPermanentError} 409 when every candidate failed before the first
    *   chunk in a way no retry can fix, as for `complete()`.
@@ -1353,6 +1282,9 @@ export class GatewayService {
         'MODEL_NOT_REGISTERED',
       );
     }
+    // Only a chat model has a chat endpoint; an embedding, decision or rerank model would fail
+    // at the provider with a message that names neither the model nor the fix.
+    assertModelKind(deployments[0].model, 'chat', 'called through chat completions');
     const scopedDeployments = this.scopeDeploymentsToKey(ctx, deployments);
 
     // 4b. Budget reserve (G4/G5 fix, mirrors complete() — see its comment).
@@ -1520,7 +1452,7 @@ export class GatewayService {
       // pre-minted id the row above was written under.
       const traced = await recordGatewayErrorSpan({ ctx, request: req, gatewayRequestId: requestId });
       const failure = terminalStreamError
-        ? this.mapProviderError(terminalStreamError, streamRetriable)
+        ? mapProviderError(terminalStreamError, streamRetriable)
         : new ProviderFailedError('All providers failed before streaming started.');
       throw failure.withTrace({ ...traced, requestId });
     }
@@ -1814,78 +1746,79 @@ export class GatewayService {
     if (crossed.length > 0) await this.notifyBudgetCrossings(crossed, p.ctx.teamId, p.ctx.contributingSource);
   }
 
-  /**
-   * Map a terminal provider error (from `callWithFallback`) to the caller-facing HTTP error.
-   *
-   * A 4xx forwards the provider's own message. That message is the only thing that says
-   * *which* rule was broken — OpenAI's strict-mode 400 names the exact property missing
-   * from `required` — and a 4xx is the provider describing the caller's own malformed
-   * request, so there is nothing to leak in returning it. Flattening it left the caller
-   * one opaque sentence and no way to tell two different mistakes apart (issue #356).
-   *
-   * A 5xx stays flattened: the provider is describing its own internals there, which are
-   * neither the caller's business nor useful to them. So does a 401 — it is about the
-   * *team's stored credential*, not about the request, and a provider 401 body can echo
-   * a masked copy of the key it was sent.
-   *
-   * A 429 is the exception among those: it is neither our fault nor a secret. Flattening
-   * it to a 502 left the caller unable to tell "you are out of quota" (fix the billing
-   * plan) from "you are sending too fast" (back off), and answering 5xx invited the
-   * retry-on-5xx every HTTP client does by default — the worst possible reply to a rate
-   * limit. So it forwards the provider's own reason and its `Retry-After`, under a code
-   * distinct from our own limiter's `RATE_LIMITED`.
-   *
-   * Every other failure the provider marked as not retriable fails the same way on each
-   * attempt, so it gets a named code from {@link permanentFailure}. The status depends on
-   * the whole chain, not on this one error: a 409 when no retry can help, so the SDKs and
-   * the OpenAI clients do not send it again (issue #737); a 503 when some other attempt
-   * failed for a passing reason, since the next call may then succeed. The code is the
-   * same either way, so the team still learns which connection to fix.
-   *
-   * @param err - The error `FallbackExhaustedError` reports: a blocked address when the
-   *   chain saw one, otherwise the last error.
-   * @param chainRetriable - Whether calling the chain again could succeed (see
-   *   `FallbackExhaustedError.retriable`).
-   * @returns 400 PROVIDER_BAD_REQUEST for a provider 400 (caller's fault), or a
-   *   404/413/422 that says why; 429 PROVIDER_RATE_LIMITED for a provider 429; 503
-   *   PROVIDER_TIMEOUT for a 504/408; for a permanent failure, its
-   *   {@link ProviderPermanentCode} as a 409, or as a 503 when `chainRetriable`; else 503
-   *   PROVIDER_ERROR. Never 502/504: see {@link ProviderFailedError}.
-   */
-  private mapProviderError(err: ProviderError, chainRetriable: boolean): AppError {
-    if (err.status === 400) {
-      return new AppError(
-        `Provider rejected the request (400): ${err.detail ?? err.message}`,
-        400,
-        'PROVIDER_BAD_REQUEST',
-      );
-    }
-    if (err.status === 504 || err.status === 408) {
-      return new ProviderTimeoutError(undefined, err.providerCode !== OWN_TIMEOUT_CODE);
-    }
-    if (err.status === 429) {
-      return new ProviderRateLimitedError(
-        `Provider rate limit (429): ${err.detail ?? err.message}`,
-        err.retryAfter,
-      );
-    }
-    if (REQUEST_FAULT_STATUSES.has(err.status) && err.detail) {
-      // Unknown model, oversized body, unprocessable schema: the same shape of problem as
-      // the 400 above, and the provider has already said which one it is.
-      return new AppError(
-        `Provider rejected the request (${err.status}): ${err.detail}`,
-        err.status,
-        'PROVIDER_BAD_REQUEST',
-      );
-    }
-    const permanent = permanentFailure(err);
-    if (permanent) {
-      return chainRetriable
-        ? new ProviderFailedError(permanent.code, permanent.message)
-        : new ProviderPermanentError(permanent.code, permanent.message);
-    }
-    return new ProviderFailedError(`Provider error (${err.status}): ${err.message}`);
+}
+
+/**
+ * Map a terminal provider error (from `callWithFallback`) to the caller-facing HTTP error.
+ *
+ * A 4xx forwards the provider's own message. That message is the only thing that says
+ * *which* rule was broken — OpenAI's strict-mode 400 names the exact property missing
+ * from `required` — and a 4xx is the provider describing the caller's own malformed
+ * request, so there is nothing to leak in returning it. Flattening it left the caller
+ * one opaque sentence and no way to tell two different mistakes apart (issue #356).
+ *
+ * A 5xx stays flattened: the provider is describing its own internals there, which are
+ * neither the caller's business nor useful to them. So does a 401 — it is about the
+ * *team's stored credential*, not about the request, and a provider 401 body can echo
+ * a masked copy of the key it was sent.
+ *
+ * A 429 is the exception among those: it is neither our fault nor a secret. Flattening
+ * it to a 502 left the caller unable to tell "you are out of quota" (fix the billing
+ * plan) from "you are sending too fast" (back off), and answering 5xx invited the
+ * retry-on-5xx every HTTP client does by default — the worst possible reply to a rate
+ * limit. So it forwards the provider's own reason and its `Retry-After`, under a code
+ * distinct from our own limiter's `RATE_LIMITED`.
+ *
+ * Every other failure the provider marked as not retriable fails the same way on each
+ * attempt, so it gets a named code from {@link permanentFailure}. The status depends on
+ * the whole chain, not on this one error: a 409 when no retry can help, so the SDKs and
+ * the OpenAI clients do not send it again (issue #737); a 503 when some other attempt
+ * failed for a passing reason, since the next call may then succeed. The code is the
+ * same either way, so the team still learns which connection to fix.
+ *
+ * @param err - The error `FallbackExhaustedError` reports: a blocked address when the
+ *   chain saw one, otherwise the last error.
+ * @param chainRetriable - Whether calling the chain again could succeed (see
+ *   `FallbackExhaustedError.retriable`).
+ * @returns 400 PROVIDER_BAD_REQUEST for a provider 400 (caller's fault), or a
+ *   404/413/422 that says why; 429 PROVIDER_RATE_LIMITED for a provider 429; 503
+ *   PROVIDER_TIMEOUT for a 504/408; for a permanent failure, its
+ *   {@link ProviderPermanentCode} as a 409, or as a 503 when `chainRetriable`; else 503
+ *   PROVIDER_ERROR. Never 502/504: see {@link ProviderFailedError}.
+ */
+export function mapProviderError(err: ProviderError, chainRetriable: boolean): AppError {
+  if (err.status === 400) {
+    return new AppError(
+      `Provider rejected the request (400): ${err.detail ?? err.message}`,
+      400,
+      'PROVIDER_BAD_REQUEST',
+    );
   }
+  if (err.status === 504 || err.status === 408) {
+    return new ProviderTimeoutError(undefined, err.providerCode !== OWN_TIMEOUT_CODE);
+  }
+  if (err.status === 429) {
+    return new ProviderRateLimitedError(
+      `Provider rate limit (429): ${err.detail ?? err.message}`,
+      err.retryAfter,
+    );
+  }
+  if (REQUEST_FAULT_STATUSES.has(err.status) && err.detail) {
+    // Unknown model, oversized body, unprocessable schema: the same shape of problem as
+    // the 400 above, and the provider has already said which one it is.
+    return new AppError(
+      `Provider rejected the request (${err.status}): ${err.detail}`,
+      err.status,
+      'PROVIDER_BAD_REQUEST',
+    );
+  }
+  const permanent = permanentFailure(err);
+  if (permanent) {
+    return chainRetriable
+      ? new ProviderFailedError(permanent.code, permanent.message)
+      : new ProviderPermanentError(permanent.code, permanent.message);
+  }
+  return new ProviderFailedError(`Provider error (${err.status}): ${err.message}`);
 }
 
 /**

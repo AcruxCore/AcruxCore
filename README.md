@@ -61,6 +61,8 @@ Compared with Helicone, Langfuse, Laminar, MLflow, Opik and Phoenix ([full table
 - 🌐 **AI gateway** — one endpoint in front of OpenAI, Anthropic, Gemini and more, with routing, caching and retries
 - 🔍 **Tracing** — every gateway request lands as a trace automatically, with no separate instrumentation to wire up
 - 📊 **Evaluation** — run a prompt, or a full session, against a dataset and compare scores across runs
+- 🤖 **[AI agents](https://acruxcore.com/features/agents)** — agents run on the server and answer from knowledge bases: your documents, your website's pages read from its sitemap, and SQL over your spreadsheets
+- 💬 **[Website chat widget](https://docs.acruxcore.com/docs/guides/embed-an-agent-on-your-website)** — one script tag puts an agent on your site, with a per-visitor limit and a daily spend cap
 - 🔌 **[MCP server](https://docs.acruxcore.com/docs/guides/connect-an-mcp-client)** — connect Claude Code, Claude Desktop or any Model Context Protocol client and let an assistant operate all of the above
 - 🔓 **Open source, self-hostable** — Apache 2.0, no gated or enterprise-only directory, run it on your own infra against your own Postgres
 
@@ -109,7 +111,7 @@ One app built and measured on three platforms: **[AcruxCore vs Langfuse vs LangS
 Two Compose files, for two different jobs:
 
 - **`docker-compose.local.yml`** — the quickstart above. Every value already has a working default, nothing to fill in.
-- **`docker-compose.yml`** — the production shape. Bring your own Postgres and reverse proxy; every secret is required, none are defaulted. This is what `acruxcore.com` itself runs on a VPS, from the same Docker Hub images.
+- **`docker-compose.yml`** — the production shape. Bring your own Postgres with the pgvector extension, and your own reverse proxy; every secret is required, none are defaulted. This is what `acruxcore.com` itself runs on a VPS, from the same Docker Hub images.
 
 ```bash
 curl -O https://raw.githubusercontent.com/AcruxCore/AcruxCore/main/docker-compose.yml

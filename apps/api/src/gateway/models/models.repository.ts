@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import type { GatewayModel } from '@prisma/client';
+import type { GatewayModel, GatewayModelKind } from '@prisma/client';
 import prisma from '../../shared/db/client';
 
 /** A team model row (priced or not) plus the provider of the connection that serves it. */
@@ -36,6 +36,7 @@ export class ModelsRepository {
     inputPricePerM: Prisma.Decimal | null;
     outputPricePerM: Prisma.Decimal | null;
     cachedInputPricePerM: Prisma.Decimal | null;
+    kind: GatewayModelKind;
     createdBy: string;
     fallbackModelIds: string[];
   }): Promise<GatewayModelWithRelations> {
@@ -49,6 +50,7 @@ export class ModelsRepository {
           inputPricePerM: params.inputPricePerM,
           outputPricePerM: params.outputPricePerM,
           cachedInputPricePerM: params.cachedInputPricePerM,
+          kind: params.kind,
           createdBy: params.createdBy,
         },
       });
@@ -61,10 +63,11 @@ export class ModelsRepository {
    * Lists a team's models, newest first, with credential + fallbacks.
    *
    * @param teamId - The current team's UUID.
+   * @param kind - When given, only models of this kind.
    */
-  async listByTeam(teamId: string): Promise<GatewayModelWithRelations[]> {
+  async listByTeam(teamId: string, kind?: GatewayModelKind): Promise<GatewayModelWithRelations[]> {
     return prisma.gatewayModel.findMany({
-      where: { teamId },
+      where: { teamId, ...(kind ? { kind } : {}) },
       orderBy: { createdAt: 'desc' },
       include: modelInclude,
     });
@@ -134,7 +137,7 @@ export class ModelsRepository {
    * bumps `updatedAt`. Ownership must already be verified by the caller.
    *
    * @param id - Model UUID.
-   * @param patch - Any subset of publicName/upstreamModel/credentialId/prices.
+   * @param patch - Any subset of publicName/upstreamModel/credentialId/prices/kind.
    * @param fallbackModelIds - When provided, replaces the ordered fallback set.
    * @returns The updated row with relations.
    */
@@ -147,6 +150,7 @@ export class ModelsRepository {
       inputPricePerM?: Prisma.Decimal | null;
       outputPricePerM?: Prisma.Decimal | null;
       cachedInputPricePerM?: Prisma.Decimal | null;
+      kind?: GatewayModelKind;
     },
     fallbackModelIds?: string[],
   ): Promise<GatewayModelWithRelations> {
@@ -160,6 +164,7 @@ export class ModelsRepository {
       if (patch.inputPricePerM !== undefined) data.inputPricePerM = patch.inputPricePerM;
       if (patch.outputPricePerM !== undefined) data.outputPricePerM = patch.outputPricePerM;
       if (patch.cachedInputPricePerM !== undefined) data.cachedInputPricePerM = patch.cachedInputPricePerM;
+      if (patch.kind !== undefined) data.kind = patch.kind;
 
       await tx.gatewayModel.update({ where: { id }, data });
 
@@ -181,6 +186,51 @@ export class ModelsRepository {
   }
 
   /**
+   * The name of an active knowledge base that embeds with this model, if any (blocks
+   * deletion: its stored vectors only match this model's).
+   *
+   * @param id - Model UUID.
+   * @returns A base name, or null when no active base uses the model.
+   */
+  async knowledgeBaseUsing(id: string): Promise<string | null> {
+    const kb = await prisma.knowledgeBase.findFirst({ where: { embeddingModelId: id, deletedAt: null }, select: { name: true } });
+    return kb?.name ?? null;
+  }
+
+  /**
+   * What this model is used as right now, one example per use, so a kind change can name
+   * the thing that would break. Only active knowledge bases and agents count.
+   *
+   * @param id - Model UUID.
+   * @returns The name of a base that embeds with it, of an agent that runs on it, of an agent
+   *   that uses it as an attachment's decider, and of one that reranks with it; each null when
+   *   there is none.
+   */
+  async usesOf(
+    id: string,
+  ): Promise<{ knowledgeBase: string | null; agentModel: string | null; deciderAgent: string | null; rerankAgent: string | null }> {
+    const activeAttachment = { agent: { deletedAt: null }, knowledgeBase: { deletedAt: null } };
+    const [kb, agent, decider, reranker] = await Promise.all([
+      prisma.knowledgeBase.findFirst({ where: { embeddingModelId: id, deletedAt: null }, select: { name: true } }),
+      prisma.agent.findFirst({ where: { modelId: id, deletedAt: null }, select: { name: true } }),
+      prisma.agentKnowledgeBase.findFirst({
+        where: { deciderModelId: id, ...activeAttachment },
+        select: { agent: { select: { name: true } } },
+      }),
+      prisma.agentKnowledgeBase.findFirst({
+        where: { rerankModelId: id, ...activeAttachment },
+        select: { agent: { select: { name: true } } },
+      }),
+    ]);
+    return {
+      knowledgeBase: kb?.name ?? null,
+      agentModel: agent?.name ?? null,
+      deciderAgent: decider?.agent.name ?? null,
+      rerankAgent: reranker?.agent.name ?? null,
+    };
+  }
+
+  /**
    * Whether this model is used as another model's fallback (blocks deletion).
    *
    * @param id - Model UUID.
@@ -191,19 +241,40 @@ export class ModelsRepository {
   }
 
   /**
-   * Counts how many of the given ids are models in this team (fallback validation).
+   * Looks up candidate fallback models in this team, with what the kind check needs.
    *
    * @param teamId - Isolation boundary.
    * @param ids - Candidate model ids.
-   * @returns The set of ids that exist in the team.
+   * @returns Each id that is a model in the team, mapped to its public name and kind; an id in
+   *   another team or not a model at all is absent.
    */
-  async existingIdsInTeam(teamId: string, ids: string[]): Promise<Set<string>> {
-    if (ids.length === 0) return new Set();
+  async fallbackCandidatesInTeam(
+    teamId: string,
+    ids: string[],
+  ): Promise<Map<string, { publicName: string; kind: GatewayModelKind }>> {
+    if (ids.length === 0) return new Map();
     const rows = await prisma.gatewayModel.findMany({
       where: { teamId, id: { in: ids } },
-      select: { id: true },
+      select: { id: true, publicName: true, kind: true },
     });
-    return new Set(rows.map((r) => r.id));
+    return new Map(rows.map((r) => [r.id, { publicName: r.publicName, kind: r.kind }]));
+  }
+
+  /**
+   * A model that falls back to this one and is not of `kind`, so a kind change can name the
+   * chain it would split.
+   *
+   * @param id - Model UUID (the fallback).
+   * @param kind - The kind the model would have.
+   * @returns The public name of one such model, or null when every model that falls back to
+   *   this one is of `kind` (or none does).
+   */
+  async primaryOfOtherKind(id: string, kind: GatewayModelKind): Promise<string | null> {
+    const row = await prisma.gatewayModelFallback.findFirst({
+      where: { fallbackModelId: id, model: { kind: { not: kind } } },
+      select: { model: { select: { publicName: true } } },
+    });
+    return row?.model.publicName ?? null;
   }
 
   // Writes the ordered fallback rows for a model. `position` is the array index.

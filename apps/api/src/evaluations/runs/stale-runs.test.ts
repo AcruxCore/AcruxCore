@@ -27,7 +27,7 @@ async function arrange(agent: ReturnType<typeof request.agent>): Promise<Arrange
     .expect(201);
   await agent
     .post('/api/v1/gateway/models')
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
 
   const prompt = (await agent.post('/api/v1/prompts').send({ name: 'greeting' }).expect(201)).body;

@@ -38,7 +38,7 @@ async function createOpenAiConnection(ctx: TestAuthContext): Promise<void> {
   await request(app)
     .post('/api/v1/gateway/models')
     .set(authHeaders(ctx))
-    .send({ publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
+    .send({ kind: 'chat', publicName: 'gpt-4o-mini', upstreamModel: 'gpt-4o-mini', credentialId: conn.body.id })
     .expect(201);
 }
 

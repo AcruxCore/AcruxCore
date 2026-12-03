@@ -2,6 +2,9 @@ import type { acruxcoreConfig, ProviderConfig } from './types';
 import { createHash } from 'node:crypto';
 import { acruxcoreError, serverDetail } from './error';
 import { fetchWithRetry } from './fetch';
+import { AgentsNamespace, type AgentRun, type RunAgentOptions } from './agents-api';
+import { KnowledgeBasesNamespace } from './knowledge-bases-api';
+import { ModelsNamespace } from './models-api';
 import { ToolsNamespace } from './tools-api';
 import { TracesNamespace } from './traces-api';
 import { SessionsNamespace } from './sessions-api';
@@ -76,6 +79,13 @@ export class acruxcore {
   /** Gateway, BYO-provider, and tool-loop operations — see {@link GatewayNamespace}. */
   public readonly gateway: GatewayNamespace;
 
+  /** Server-side agents: create and manage them, run one, or stream its steps. */
+  public readonly agents: AgentsNamespace;
+  /** Hosted knowledge bases: create, add documents, search. Attach one to an agent to let it search. */
+  public readonly knowledgeBases: KnowledgeBasesNamespace;
+  /** The team's gateway models (read-only), e.g. to find a model's id by its name. */
+  public readonly models: ModelsNamespace;
+
   /**
    * Initialises the acruxcore client. Throws immediately on missing required config.
    *
@@ -117,6 +127,9 @@ export class acruxcore {
     this.experiments = new ExperimentsNamespace(this);
     this.runs = new RunsNamespace(this);
     this.optimize = new OptimizeNamespace(this);
+    this.agents = new AgentsNamespace(this);
+    this.knowledgeBases = new KnowledgeBasesNamespace(this);
+    this.models = new ModelsNamespace(this);
 
     this.spanQueue = new SpanQueue(async (batch) => {
       const response = await fetchWithRetry(
@@ -159,26 +172,46 @@ export class acruxcore {
   }
 
   /**
+   * Runs a server-side agent and waits for its answer. Same as `hub.agents.run`.
+   *
+   * @param agent - The agent's id or exact name.
+   * @param options - Message, prompt variables and conversation choice.
+   * @returns The finished run (a `failed` run is returned, not thrown).
+   * @throws {acruxcoreError} API_ERROR when the run is refused before it starts.
+   */
+  runAgent(agent: string, options?: RunAgentOptions): Promise<AgentRun> {
+    return this.agents.run(agent, options);
+  }
+
+  /**
    * Generic authenticated fetch against this instance's baseUrl.
+   *
+   * A plain object body is sent as JSON; a `FormData` body is sent as multipart, with
+   * the Content-Type (and its boundary) left to fetch.
    *
    * @internal Not part of the public API — callers go through typed methods.
    */
   async _request(
     method: string,
     path: string,
-    body?: Record<string, unknown>,
+    body?: unknown,
     errorContext = `calling "${path}"`,
     extraHeaders?: Record<string, string>,
   ): Promise<Response> {
     const url = `${this.baseUrl}${path}`;
+    // A FormData body is sent as multipart: fetch writes the Content-Type with its
+    // boundary, so the JSON one must not be set.
+    const multipart = body instanceof FormData;
+    const headers = this._authHeaders(extraHeaders);
+    if (multipart) delete headers['Content-Type'];
 
     try {
       return await fetchWithRetry(
         url,
         {
           method,
-          headers: this._authHeaders(extraHeaders),
-          body: body !== undefined ? JSON.stringify(body) : undefined,
+          headers,
+          body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
         },
         this.maxRetries,
         this.retryInterval,
@@ -197,12 +230,19 @@ export class acruxcore {
    * The API's own `error.message` is appended when there is one. Without it the thrown
    * message was only a status and a gerund — `acruxcore API error 404 resolving tools` —
    * while the sentence naming the tool and the cause sat unread in `body` (issue #349).
+   * A 413 with no JSON body (a proxy's HTML page) says the request body was too large.
    */
   async _parseJsonOrThrow(response: Response, errorContext: string): Promise<unknown> {
     if (!response.ok) {
       const body = await response.json().catch(() => undefined);
+      // A 413 that is not our JSON came from a proxy in front of the API (nginx answers
+      // with HTML), so there is no server message to append: say what it means instead.
+      const detail =
+        response.status === 413 && body === undefined
+          ? ': the request body is too large for a proxy between this client and AcruxCore'
+          : serverDetail(body);
       throw new acruxcoreError(
-        `acruxcore API error ${response.status} ${errorContext}${serverDetail(body)}`,
+        `acruxcore API error ${response.status} ${errorContext}${detail}`,
         'API_ERROR',
         response.status,
         body,

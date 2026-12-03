@@ -147,7 +147,7 @@ beforeAll(async () => {
     await request(app)
       .post('/api/v1/gateway/models')
       .set('Cookie', cookie)
-      .send({ publicName: MODEL, upstreamModel: MODEL, credentialId: connRes.body.id })
+      .send({ kind: 'chat', publicName: MODEL, upstreamModel: MODEL, credentialId: connRes.body.id })
       .expect(201);
   }
 

@@ -5,6 +5,7 @@ import { flattenSpanTree, spanBarGeometry, spanHasWarning, traceWindow } from '.
 import { SpanPanel } from './SpanPanel';
 import { numberSteps } from './step-numbers';
 import { searchSummary } from './search-summary';
+import { stageSummary } from './stage-summary';
 import type { Feedback, Span } from '@/api/types';
 
 /** The warning's own message, for the badge's tooltip. */
@@ -106,11 +107,23 @@ export function SpanTree({ spans, traceId, feedback, initialExpandedSpanId }: Sp
                   {kind.glyph} {kind.label}
                 </span>
                 {/* Shrinks and truncates; beside a search summary it is capped so the summary keeps room. */}
-                <span className={`min-w-0 truncate text-[13px] text-ink ${span.retrieval ? 'max-w-[45%]' : ''}`}>{span.name}</span>
+                {/* A rerank or decision span's name is one short word: kept whole, so its summary truncates instead. */}
+                <span
+                  className={`min-w-0 truncate text-[13px] text-ink ${span.retrieval ? 'max-w-[45%]' : stageSummary(span) ? 'shrink-0' : ''}`}
+                >
+                  {span.name}
+                </span>
                 {/* What a search asked for and what came back, readable without opening it. */}
                 {span.retrieval && (
                   <span className="min-w-[5rem] flex-1 truncate text-[12.5px] text-muted" data-testid="span-search-summary">
                     {searchSummary(span.retrieval, span.status)}
+                  </span>
+                )}
+                {/* What a rerank or decision stage did to the search's passages. */}
+                {/* Short by design, so it keeps its width; the model chip after it gives way first. */}
+                {stageSummary(span) && (
+                  <span className="shrink-0 text-[12.5px] text-muted" data-testid="span-stage-summary">
+                    {stageSummary(span)}
                   </span>
                 )}
                 {/* An unnamed gateway span is named after the requested model alias (phase-3
