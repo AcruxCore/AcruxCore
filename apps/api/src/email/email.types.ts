@@ -15,6 +15,8 @@ export type EmailType =
   | 'budget_threshold'
   | 'budget_exhausted'
   | 'connection_blocked'
+  | 'free_plan_limit'
+  | 'platform_key_out_of_credit'
   | 'eval_run_finished'
   | 'eval_rule_alert'
   | 'agent_lead'
@@ -176,6 +178,28 @@ export interface BudgetAlertEmailProps {
   unsubscribeUrl: string;
   /** Set when an online-eval rule's judge calls contributed to this crossing. */
   contributingSource?: string;
+}
+
+/** Props for the operator alert sent when the platform OpenRouter key is out of credit. */
+export interface PlatformKeyOutOfCreditEmailProps {
+  /** ISO timestamp of the first 402 in this alert's hour. Rendered as UTC. */
+  since: string;
+}
+
+/** Props for the free plan's limit email (80% warning and the limit reached). */
+export interface FreePlanLimitEmailProps {
+  /** Team that reached the limit. User-supplied — must be escaped. */
+  teamName: string;
+  /** What the team has used this month. */
+  used: number;
+  /** The server's limit for it. */
+  limit: number;
+  /** Which limit this is; answers are the only kind so far. */
+  kind: 'answers';
+  /** Absolute link to the page that explains how to connect an own provider key. */
+  unlockUrl: string;
+  /** Absolute link that turns this category off for the recipient. */
+  unsubscribeUrl: string;
 }
 
 /** Props for the eval-run-finished email. */
@@ -341,6 +365,8 @@ export type EmailPayload =
   | { type: 'budget_threshold'; props: BudgetAlertEmailProps }
   | { type: 'budget_exhausted'; props: BudgetAlertEmailProps }
   | { type: 'connection_blocked'; props: ConnectionBlockedEmailProps }
+  | { type: 'free_plan_limit'; props: FreePlanLimitEmailProps }
+  | { type: 'platform_key_out_of_credit'; props: PlatformKeyOutOfCreditEmailProps }
   | { type: 'eval_run_finished'; props: EvalRunFinishedEmailProps }
   | { type: 'eval_rule_alert'; props: EvalRuleAlertEmailProps }
   | { type: 'agent_lead'; props: AgentLeadEmailProps }

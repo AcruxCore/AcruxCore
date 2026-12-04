@@ -1,4 +1,4 @@
-import { Prisma, provider_kind } from '@prisma/client';
+import { Prisma, provider_kind, type GatewayModelKind } from '@prisma/client';
 import prisma from '../../shared/db/client';
 import { ProviderConnection } from '../../shared/db/schema';
 
@@ -83,7 +83,7 @@ export class ConnectionsRepository {
    * verified by the caller (the service checks via {@link findByIdForTeam}).
    *
    * @param id - Connection UUID.
-   * @param patch - Any subset of label / secretCiphertext / keyLastFour / config.
+   * @param patch - Any subset of label / secretCiphertext / keyLastFour / config / verifiedAt.
    * @returns The updated row.
    */
   async update(
@@ -93,9 +93,12 @@ export class ConnectionsRepository {
       secretCiphertext?: Buffer;
       keyLastFour?: string;
       config?: Prisma.InputJsonValue;
+      /** `null` clears the check (a new key is untested); a date records a passed check. */
+      verifiedAt?: Date | null;
     },
   ): Promise<ProviderConnection> {
     const data: Prisma.ProviderConnectionUpdateInput = { updatedAt: new Date() };
+    if (patch.verifiedAt !== undefined) data.verifiedAt = patch.verifiedAt;
     if (patch.label !== undefined) data.label = patch.label;
     if (patch.keyLastFour !== undefined) data.keyLastFour = patch.keyLastFour;
     if (patch.config !== undefined) data.config = patch.config;
@@ -113,5 +116,49 @@ export class ConnectionsRepository {
    */
   async delete(id: string): Promise<void> {
     await prisma.providerConnection.delete({ where: { id } });
+  }
+
+  /**
+   * Records that the key worked, without touching `updatedAt` (it keys the model-list cache,
+   * and a passed check changes no list).
+   *
+   * @param id - Connection UUID. Ownership must already be verified by the caller.
+   * @returns The updated row.
+   */
+  async markVerified(id: string): Promise<ProviderConnection> {
+    return prisma.providerConnection.update({ where: { id }, data: { verifiedAt: new Date() } });
+  }
+
+  /**
+   * Sets `verifiedAt` only when it is still null, only on a team's own connection. One
+   * conditional statement, so a busy connection pays a no-op update, never a read.
+   *
+   * @param id - Connection UUID that just served a successful provider call.
+   */
+  async markVerifiedIfUnset(id: string): Promise<void> {
+    await prisma.providerConnection.updateMany({
+      where: { id, managed: false, verifiedAt: null },
+      data: { verifiedAt: new Date() },
+    });
+  }
+
+  /**
+   * Finds the model the one-call key check calls: the connection's first chat or decision model,
+   * else its first embedding model, else its first rerank model (oldest first within a kind).
+   *
+   * @param connectionId - Connection UUID.
+   * @returns The model's kind and upstream id, or undefined when the connection has no model.
+   */
+  async findFirstTestableModel(connectionId: string): Promise<{ kind: GatewayModelKind; upstreamModel: string } | undefined> {
+    const rows = await prisma.gatewayModel.findMany({
+      where: { credentialId: connectionId },
+      orderBy: { createdAt: 'asc' },
+      select: { kind: true, upstreamModel: true },
+    });
+    for (const kinds of [['chat', 'decision'], ['embedding'], ['rerank']] as const) {
+      const row = rows.find((r) => (kinds as readonly string[]).includes(r.kind));
+      if (row) return row;
+    }
+    return undefined;
   }
 }

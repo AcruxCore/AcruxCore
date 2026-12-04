@@ -1,0 +1,25 @@
+meta {
+  name: Verify Connection
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/gateway/connections/{{connectionId}}/verify
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{apiKey}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+docs {
+  Tests the saved key with one real call to the provider (OpenRouter: its /key endpoint; a
+  custom host: a chat-model call). A connection that fails is shown as not verified and does
+  not take the team off the free plan. Owner or admin.
+}

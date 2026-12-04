@@ -245,23 +245,23 @@ export class ModelsRepository {
   }
 
   /**
-   * Looks up candidate fallback models in this team, with what the kind check needs.
+   * Looks up candidate fallback models in this team, with what the kind and managed checks need.
    *
    * @param teamId - Isolation boundary.
    * @param ids - Candidate model ids.
-   * @returns Each id that is a model in the team, mapped to its public name and kind; an id in
+   * @returns Each id that is a model in the team, mapped to its public name, kind and managed flag; an id in
    *   another team or not a model at all is absent.
    */
   async fallbackCandidatesInTeam(
     teamId: string,
     ids: string[],
-  ): Promise<Map<string, { publicName: string; kind: GatewayModelKind }>> {
+  ): Promise<Map<string, { publicName: string; kind: GatewayModelKind; managed: boolean }>> {
     if (ids.length === 0) return new Map();
     const rows = await prisma.gatewayModel.findMany({
       where: { teamId, id: { in: ids } },
-      select: { id: true, publicName: true, kind: true },
+      select: { id: true, publicName: true, kind: true, managed: true },
     });
-    return new Map(rows.map((r) => [r.id, { publicName: r.publicName, kind: r.kind }]));
+    return new Map(rows.map((r) => [r.id, { publicName: r.publicName, kind: r.kind, managed: r.managed }]));
   }
 
   /**

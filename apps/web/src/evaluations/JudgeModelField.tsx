@@ -30,7 +30,7 @@ interface JudgeModelFieldProps {
  * @param props - See {@link JudgeModelFieldProps}.
  */
 export function JudgeModelField({ id, value, onChange, grades, against = 'the example criteria' }: JudgeModelFieldProps) {
-  const gatewayModels = useModels('chat');
+  const gatewayModels = useModels('chat', { hideFree: true });
   // With no credential, "Create model" opens a form that cannot be completed.
   const connections = useConnections();
   const hasCredential = (connections.data?.length ?? 0) > 0 || !connections.isSuccess;

@@ -26,6 +26,35 @@ export class ApiError extends Error {
   }
 }
 
+/** Called with every {@link ApiError} a request produces; see {@link addApiErrorListener}. */
+export type ApiErrorListener = (err: ApiError) => void;
+
+const errorListeners = new Set<ApiErrorListener>();
+
+/**
+ * Hears every API error, wherever it was caught, for a notice that is about the account rather
+ * than one screen (the free models' pause banner).
+ *
+ * @param cb - Called with each error, after it is built and before it is thrown.
+ * @returns A function that removes the listener.
+ */
+export function addApiErrorListener(cb: ApiErrorListener): () => void {
+  errorListeners.add(cb);
+  return () => {
+    errorListeners.delete(cb);
+  };
+}
+
+/**
+ * Passes an error to every listener. {@link api} and {@link responseError} call it; a stream that
+ * reports a failure inside its body (an agent run's final event) calls it too.
+ *
+ * @param err - The error to report.
+ */
+export function notifyApiError(err: ApiError): void {
+  for (const cb of errorListeners) cb(err);
+}
+
 /** Optional hook invoked whenever a request returns 401, for global sign-out. */
 let onUnauthorized: (() => void) | null = null;
 
@@ -63,7 +92,9 @@ export async function responseError(res: Response, fallback = 'Request failed'):
   }
   const err = ((data as { error?: unknown } | undefined)?.error ?? {}) as { code?: string; message?: string; [k: string]: unknown };
   const { code, message, ...extra } = err;
-  return new ApiError(res.status, code || 'UNKNOWN', message || `${fallback} (${res.status})`, extra);
+  const error = new ApiError(res.status, code || 'UNKNOWN', message || `${fallback} (${res.status})`, extra);
+  notifyApiError(error);
+  return error;
 }
 
 /** A single query-param value: scalar, a repeatable array, or a bracket-notation object. */
@@ -143,12 +174,14 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
       message?: string;
       [k: string]: unknown;
     };
-    throw new ApiError(
+    const error = new ApiError(
       res.status,
       code || 'UNKNOWN',
       message || `Request failed (${res.status})`,
       extra,
     );
+    notifyApiError(error);
+    throw error;
   }
 
   return data as T;

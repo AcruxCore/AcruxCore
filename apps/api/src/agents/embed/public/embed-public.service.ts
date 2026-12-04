@@ -77,6 +77,9 @@ export class EmbedPublicService {
       maxRpm: key.maxRpm,
       maxTpm: key.maxTpm,
       cacheTtlSeconds: key.cacheTtlSeconds,
+      // The widget is an allowed origin for free models: this key is the embed's own, held by
+      // the server. The same key sent over HTTP builds a context without this field.
+      freeModelOrigin: 'widget',
     };
     let started = false;
     const onEvent = (e: AgentRunEvent): void => {

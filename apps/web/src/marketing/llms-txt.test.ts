@@ -29,6 +29,13 @@ describe('buildLlmsTxt', () => {
     expect(lines[2].startsWith('> ')).toBe(true);
   });
 
+  // The pricing page offers a free start on our models; the summary a model reads must say so too.
+  it('describes the free plan the way the pricing page does', () => {
+    expect(output).not.toMatch(/bring your own provider keys|you connect your own provider credentials/i);
+    expect(output).toContain('Price: free to use. Start on models we provide, within monthly limits');
+    expect(output).toContain('New teams start on models we provide, within monthly limits.');
+  });
+
   // A model reading this file has no base URL to resolve against.
   it('makes every link absolute and https', () => {
     const links = [...output.matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1]);

@@ -6,7 +6,7 @@ import type { CrawlSummary } from './website.types';
 export const CRAWL_STALE_HOURS = 2;
 
 /** The fields of a website page the crawler compares against. */
-export type PageRow = Pick<KnowledgeDocument, 'id' | 'sourceUrl' | 'source' | 'status' | 'contentHash' | 'sitemapLastmod' | 'updatedAt'>;
+export type PageRow = Pick<KnowledgeDocument, 'id' | 'sourceUrl' | 'source' | 'status' | 'chunkCount' | 'contentHash' | 'sitemapLastmod' | 'updatedAt'>;
 
 /** All database access for website sitemaps and the pages they add. */
 export class WebsiteRepository {
@@ -149,7 +149,7 @@ export class WebsiteRepository {
   async pages(knowledgeBaseId: string): Promise<Map<string, PageRow>> {
     const rows = await prisma.knowledgeDocument.findMany({
       where: { knowledgeBaseId, sourceUrl: { not: null } },
-      select: { id: true, sourceUrl: true, source: true, status: true, contentHash: true, sitemapLastmod: true, updatedAt: true },
+      select: { id: true, sourceUrl: true, source: true, status: true, chunkCount: true, contentHash: true, sitemapLastmod: true, updatedAt: true },
     });
     return new Map(rows.map((r) => [r.sourceUrl!, r]));
   }

@@ -14,7 +14,7 @@ import { DatasetsService } from '../datasets/datasets.service';
 import { ConflictError, NotFoundError } from '../../shared/errors';
 import { AliasesRepository } from '../../prompts/aliases/aliases.repository';
 import { AliasesService } from '../../prompts/aliases/aliases.service';
-import { assertModelRegistered, resolveJudgePromptVersion } from '../judge';
+import { assertModelRegistered, assertNoFreeModels, resolveJudgePromptVersion } from '../judge';
 import { AgentsRepository } from '../../agents/agents.repository';
 
 /**
@@ -56,7 +56,9 @@ export class ExperimentsService {
    * @throws {ValidationError} If `version_ids.length * models.length * datasetExampleCount`
    *   exceeds `MAX_EXPERIMENT_GRID_SIZE` — each cell is a real, paid provider call. The
    *   baseline cell a run adds per model counts, when the baseline is not in `version_ids`.
-   * @throws {ValidationError} If `judge_model` is not a model this team has registered.
+   * @throws {ValidationError} If `judge_model` is not a model this team has registered, or `judge_model`
+   *   or one of `models` (or an agent experiment's agent model) is a free-plan managed model
+   *   (evaluations never run on one).
    * @throws {ValidationError} If `judge_prompt_id` is not this team's prompt, or has no committed version.
    */
   async create(teamId: string, createdBy: string | null, dto: CreateExperimentDto): Promise<CreateExperimentResult> {
@@ -103,6 +105,7 @@ export class ExperimentsService {
       : null;
 
     await assertModelRegistered(teamId, dto.judge_model);
+    await assertNoFreeModels(teamId, dto.models);
     if (dto.judge_prompt_id) await resolveJudgePromptVersion(teamId, dto.judge_prompt_id);
 
     const config: ExperimentConfig = {
@@ -181,6 +184,8 @@ export class ExperimentsService {
    * prompt alias, model and tools are used, so there are no versions or models to sweep.
    *
    * @throws {NotFoundError} The agent is not this team's.
+   * @throws {ValidationError} The judge is not registered, or the judge or the agent's model is a
+   *   free-plan managed model.
    */
   private async createForAgent(
     teamId: string,
@@ -192,6 +197,8 @@ export class ExperimentsService {
     if (!agent) throw new NotFoundError('Agent not found.');
     assertWithinGridCeiling(exampleCount, "experiment's grid");
     await assertModelRegistered(teamId, dto.judge_model);
+    // The agent's model is the one under test, so it is refused like an experiment's `models`.
+    if (agent.model) await assertNoFreeModels(teamId, [agent.model.publicName]);
     if (dto.judge_prompt_id) await resolveJudgePromptVersion(teamId, dto.judge_prompt_id);
     const config: ExperimentConfig = {
       kind: 'agent',

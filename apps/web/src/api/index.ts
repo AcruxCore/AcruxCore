@@ -1,5 +1,6 @@
 export * from './types';
-export { api, ApiError, setUnauthorizedHandler } from './client';
+export { api, ApiError, setUnauthorizedHandler, addApiErrorListener, notifyApiError } from './client';
+export type { ApiErrorListener } from './client';
 export { queryClient, keys } from './queryClient';
 export * from './auth';
 export * from './prompts';
@@ -20,3 +21,5 @@ export * from './eval-rules';
 export * from './tool-bindings';
 export * from './knowledge';
 export * from './agents';
+export * from './plan';
+export * from './website-setup';

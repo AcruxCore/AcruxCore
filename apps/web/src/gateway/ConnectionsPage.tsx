@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import type { ProviderConnection } from '@/api';
-import { useConnections, useDeleteConnection, ApiError } from '@/api';
+import { useConnections, useDeleteConnection, useVerifyConnection, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
 import { timeAgo } from '@/lib/format';
 import { Badge, Button, Dialog, DialogFooter, Empty, PageSpinner, useToast } from '@/ui';
 import { ConnectionDialog } from './ConnectionDialog';
 import { PROVIDER_LABELS } from './format';
 import { SetupNextStepBanner } from '@/onboarding';
+import { usePlan } from '@/plan/usePlan';
 
 /**
  * Provider connections (BYOK): the encrypted credentials the gateway uses to
@@ -18,6 +19,12 @@ export function ConnectionsPage() {
   const toast = useToast();
   const { data: connections, isLoading, isError } = useConnections();
   const del = useDeleteConnection();
+  const verify = useVerifyConnection();
+  const [testingId, setTestingId] = useState<string | null>(null);
+  // A key test only matters to the free plan's limits, so a server without free models (plan
+  // `none`) shows neither the badge nor the button. Null while loading: no flag on a guess.
+  const { plan } = usePlan();
+  const flagUntested = plan !== null && plan.plan !== 'none';
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProviderConnection | null>(null);
@@ -42,6 +49,20 @@ export function ConnectionsPage() {
       toast.error(e instanceof ApiError ? e.message : 'Could not delete credential');
     } finally {
       setDeleteId(null);
+    }
+  }
+
+  async function handleVerify(id: string) {
+    setTestingId(id);
+    try {
+      const r = await verify.mutateAsync(id);
+      if (r.verified) toast.success('The key works');
+      else if (r.note) toast.toast(`Not tested yet. ${r.note}`, 'info');
+      else toast.error(`The key test failed: ${r.error ?? 'no reason given'}`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not test the key');
+    } finally {
+      setTestingId(null);
     }
   }
 
@@ -86,16 +107,30 @@ export function ConnectionsPage() {
               key={c.id}
               className="flex items-center gap-4 border-b border-line-soft bg-surface px-4 py-3.5 last:border-b-0"
             >
-              <Badge tone="default">{PROVIDER_LABELS[c.provider]}</Badge>
+              {c.managed ? <Badge tone="prod">Free</Badge> : <Badge tone="default">{PROVIDER_LABELS[c.provider]}</Badge>}
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-medium text-ink">{c.label}</p>
-                <p className="mt-0.5 truncate font-mono text-[12px] text-faint">
-                  ••••{c.keyLastFour} · added {timeAgo(c.createdAt)}
-                  {c.config.base_url ? ` · ${c.config.base_url}` : ''}
+                <p className="flex items-center gap-2 truncate text-[14px] font-medium text-ink">
+                  {c.label}
+                  {flagUntested && !c.managed && c.verifiedAt === null && (
+                    <Badge tone="warn" className="py-0.5 text-[11px]">Not verified</Badge>
+                  )}
                 </p>
+                {c.managed ? (
+                  <p className="mt-0.5 truncate text-[12px] text-faint">The free plan&apos;s models, on our key. You cannot edit or delete them.</p>
+                ) : (
+                  <p className="mt-0.5 truncate font-mono text-[12px] text-faint">
+                    ••••{c.keyLastFour} · added {timeAgo(c.createdAt)}
+                    {c.config.base_url ? ` · ${c.config.base_url}` : ''}
+                  </p>
+                )}
               </div>
-              {canManageTeam && (
+              {canManageTeam && !c.managed && (
                 <div className="ml-auto flex flex-none gap-2">
+                  {flagUntested && c.verifiedAt === null && (
+                    <Button size="sm" disabled={testingId === c.id} onClick={() => handleVerify(c.id)}>
+                      {testingId === c.id ? 'Testing…' : 'Test key'}
+                    </Button>
+                  )}
                   <Button size="sm" onClick={() => openEdit(c)}>
                     Edit
                   </Button>

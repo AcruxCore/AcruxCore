@@ -128,6 +128,23 @@ The [self-hosting guide](https://docs.acruxcore.com/docs/getting-started/self-ho
 
 Auth is in-app (Better Auth) — accounts, sessions and password hashes all live in your own Postgres. There's no identity vendor to sign up for, and the API applies pending migrations on boot.
 
+**Free plan settings.** Set `PLATFORM_OPENROUTER_API_KEY` and new teams can use models you provide, within limits. Leave it unset and there is no free plan. Both the `api` and `worker` containers read these variables. Each limit has a default; `unlimited` turns one limit off, and `0` allows none.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PLATFORM_OPENROUTER_API_KEY` | unset | Turns the free plan on. Unset means no free plan |
+| `FREE_PLAN_CHAT_MODEL` | `deepseek/deepseek-v4-flash` | OpenRouter model for answers |
+| `FREE_PLAN_EMBEDDING_MODEL` | `openai/text-embedding-3-small` | OpenRouter model for indexing and search |
+| `FREE_PLAN_BASE_URL` | `https://openrouter.ai/api/v1` | Where the platform key is sent |
+| `FREE_PLAN_ANSWERS_PER_MONTH` | `100` | Answers per team per month |
+| `FREE_PLAN_WEBSITE_PAGES` | `200` | Website pages per team |
+| `FREE_PLAN_DOCUMENTS` | `20` | Documents per team |
+| `FREE_PLAN_PDF_PAGES` | `50` | Pages per PDF |
+| `FREE_PLAN_SPREADSHEET_FILES` | `5` | Spreadsheet tables per team, one per CSV file or XLSX sheet |
+| `FREE_PLAN_SPREADSHEET_MB` | `5` | Spreadsheet megabytes per team |
+
+A team leaves the free limits by connecting its own provider key with the **Unlock with your own key** button in the dashboard.
+
 **Pin a release.** Both Compose files pull `latest` unless you set `ACRUXCORE_IMAGE_TAG` in `.env`, for example `ACRUXCORE_IMAGE_TAG=2026.11.1`. Each [release](https://github.com/AcruxCore/AcruxCore/releases) lists the database migrations, new environment variables and SDK versions it brings, so read the notes of every release between yours and the new one before you upgrade.
 
 ## 🧑‍💻 Contributing

@@ -3,6 +3,11 @@ import type { Prisma } from '@prisma/client';
 import { GatewayService } from '../../gateway/completions/gateway.service';
 import { GatewayRepository } from '../../gateway/completions/gateway.repository';
 import { ConnectionsRepository } from '../../gateway/connections/connections.repository';
+import { ModelsRepository } from '../../gateway/models/models.repository';
+import { assertFreeModelAllowed } from '../../free-plan/free-model-guard';
+import { FreePlanRepository } from '../../free-plan/free-plan.repository';
+import { FreePlanService } from '../../free-plan/free-plan.service';
+import { notifyAnswerThresholds } from '../../free-plan/notify-answer-thresholds';
 import type { GatewayCallContext } from '../../gateway/completions/completions.types';
 import type { ChatMessage, ToolCall, ToolDefinition } from '../../gateway/providers/types';
 // Concrete files, not barrels: this module runs in apps/worker (agent eval cells), whose
@@ -110,6 +115,8 @@ interface Prepared {
   conversationId: string | null;
   /** The variables the caller sent (without the `message` copy the render adds). */
   callerVariables: Record<string, unknown>;
+  /** The run's model is a managed (free plan) one: it counts toward the monthly answers. */
+  freeModel: boolean;
   /** The user turns the model sees (history and the current message), for `capture_lead`'s check. */
   visitorMessages: string[];
 }
@@ -124,6 +131,9 @@ function messageText(m: ChatMessage): string {
   }
   return '';
 }
+
+/** Most steps a run on a managed model takes, whatever the agent's own `maxSteps` says. */
+const FREE_MODEL_MAX_STEPS = 8;
 
 /** Thrown inside the loop when the run's deadline passes. */
 class RunTimeoutError extends AppError {
@@ -152,6 +162,8 @@ export class AgentRunner {
     private readonly knowledge = new KnowledgeService(),
     private readonly traceSettings = new TraceSettingsRepository(),
     private readonly tables = new TablesService(),
+    private readonly models = new ModelsRepository(),
+    private readonly freePlan = new FreePlanService(new FreePlanRepository()),
     private readonly leads = new LeadsService(),
   ) {}
 
@@ -165,7 +177,9 @@ export class AgentRunner {
    * @throws {NotFoundError} The agent or the conversation is not this team's.
    * @throws {AppError} Before any run exists: 400 `AGENT_NO_MODEL`, 400
    *   `MISSING_VARIABLES`, 422 `AGENT_CLIENT_TOOL_UNSUPPORTED`, 422
-   *   `AGENT_TOOL_UNRESOLVED`, 409 `AGENT_TOOL_NAME_CLASH`, 403 `MODEL_NOT_ALLOWED`.
+   *   `AGENT_TOOL_UNRESOLVED`, 409 `AGENT_TOOL_NAME_CLASH`, 403 `MODEL_NOT_ALLOWED`, 403
+   *   `FREE_MODEL_NOT_ALLOWED` (a free model, and `opts.gateway` carries no free-model origin), 429
+   *   `FREE_PLAN_ANSWER_LIMIT` (a free model, and the team used its answers this month).
    */
   async run(teamId: string, agentRef: string, input: AgentRunInput, opts: AgentRunOptions): Promise<AgentRunDto> {
     const started = Date.now();
@@ -206,6 +220,7 @@ export class AgentRunner {
       traceId,
       promptVersionId: prep.promptVersionId,
       model: prep.model,
+      freeModel: prep.freeModel,
       createdBy: opts.createdBy ?? null,
       startedAt,
     });
@@ -234,9 +249,10 @@ export class AgentRunner {
     let output: string | null = null;
     let steps = 0;
     let error: { code: string; message: string } | null = null;
+    const maxSteps = prep.freeModel ? Math.min(agent.maxSteps, FREE_MODEL_MAX_STEPS) : agent.maxSteps;
 
     try {
-      while (steps < agent.maxSteps) {
+      while (steps < maxSteps) {
         const remaining = deadlineMs - (Date.now() - started);
         if (remaining <= 0) throw new RunTimeoutError(deadlineMs);
         steps += 1;
@@ -271,7 +287,7 @@ export class AgentRunner {
           status = 'succeeded';
           break;
         }
-        if (steps >= agent.maxSteps) {
+        if (steps >= maxSteps) {
           // The model still wants tools but no step is left. The unanswered calls are not
           // stored: a later turn would replay a half tool round, which providers refuse.
           if (content) messages.push({ role: 'assistant', content });
@@ -360,6 +376,13 @@ export class AgentRunner {
     if (allowed && allowed.length > 0 && !allowed.includes(model)) {
       throw new ForbiddenError('MODEL_NOT_ALLOWED', `Model '${model}' is not allowed for this key.`);
     }
+    // The gateway refuses a free model without an origin anyway; checking here makes the refusal
+    // a 403 before any run, trace or conversation is written, as for MODEL_NOT_ALLOWED above.
+    const registered = await this.models.findByPublicName(teamId, model);
+    if (registered) assertFreeModelAllowed(opts.gateway, registered);
+    const freeModel = registered?.managed === true;
+    // After the origin check, so a caller who may not use free models learns that, not the count.
+    if (freeModel) await this.freePlan.assertAnswerAvailable(teamId);
 
     let bound: AgentBoundTool[];
     try {
@@ -457,6 +480,7 @@ export class AgentRunner {
       promptVersionId: rendered.versionId,
       conversationId,
       callerVariables: input.variables ?? {},
+      freeModel,
       visitorMessages: [
         ...history.filter((m) => m.role === 'user').map(messageText),
         ...(input.message !== undefined ? [input.message] : []),
@@ -540,8 +564,11 @@ export class AgentRunner {
     let stages: KbSearchResult['stages'] = {};
     let failure: string | null = null;
     try {
+      // Any agent run may embed its query on free-embedding (phase-6 FAQ Q22), so an agent moved
+      // to the team's own chat model keeps its base when run by API key, SDK or evaluation. The
+      // run's own origin, when it has one, is kept; `agent-run` admits no managed chat model.
       const found = await this.knowledge.search(
-        { ...gatewayCtx, teamId },
+        { ...gatewayCtx, teamId, freeModelOrigin: gatewayCtx.freeModelOrigin ?? 'agent-run' },
         tool.knowledgeBaseId,
         query,
         tool.settings,
@@ -769,6 +796,8 @@ export class AgentRunner {
       row = await this.runs.finishRun(runId, { status: 'failed', output: null, stepCount: r.steps, messages: [], error: r.error!, endedAt });
     }
     if (prep.conversationId) await this.runs.touchConversation(prep.conversationId);
+    // Fire and forget: the email must not delay or fail the answer. It never rejects.
+    if (prep.freeModel) void notifyAnswerThresholds(teamId);
     const dto = toRunDto(row);
     if (r.status === 'failed') r.emit({ type: 'run.failed', run: dto, error: r.error! });
     else r.emit({ type: 'run.completed', run: dto });

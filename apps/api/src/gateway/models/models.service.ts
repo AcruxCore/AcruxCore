@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { ModelsRepository, GatewayModelWithRelations } from './models.repository';
 import { ConnectionsRepository } from '../connections/connections.repository';
-import { decryptStoredSecret } from '../connections/crypto';
+import { resolveConnectionSecret } from '../connections/connection-secret';
 import { connectionHeaders } from '../connections/connection-headers';
 import { getAdapter, ProviderError } from '../providers/adapter';
 import type { ProviderCredentials } from '../providers/types';
@@ -13,7 +13,8 @@ import { DecisionService } from '../decisions/decision.service';
 import type { ProviderKind } from '../connections/connections.types';
 import { audit } from '../../shared/audit';
 import prisma from '../../shared/db/client';
-import { AppError, ConflictError, NotFoundError, ValidationError } from '../../shared/errors';
+import { AppError, ConflictError, ManagedReadOnlyError, NotFoundError, ValidationError } from '../../shared/errors';
+import { assertModelNameNotReserved } from './reserved-model-names';
 
 // Reads the base_url out of a credential's JSONB config (openai_compatible only).
 function credentialBaseUrl(config: unknown): string | undefined {
@@ -49,13 +50,17 @@ export class ModelsService {
    * @param actorId - The creating user (createdBy + audit).
    * @param dto - Validated create payload.
    * @returns The created model as a DTO.
-   * @throws {ValidationError} If the credential is not in the team.
+   * @throws {ValidationError} If the credential is not in the team, or 400 when `publicName` is
+   *   `free-chat` or `free-embedding` (reserved for the free models).
    * @throws {AppError} 400 MODEL_KIND_MISMATCH if the kind does not fit the credential's provider
    *   (a Jina credential serves only `rerank` models, and a `rerank` model needs one).
    * @throws {AppError} 400 INVALID_FALLBACK if any fallback id is unknown/self/duplicate.
    * @throws {AppError} 400 MODEL_KIND_MISMATCH if a fallback's kind is not the model's kind.
+   * @throws {ManagedReadOnlyError} 403 MANAGED_READ_ONLY if the credential is the free plan's
+   *   managed connection: its key is ours, so a team cannot register models on it.
    */
   async create(teamId: string, actorId: string, dto: CreateModelDto): Promise<GatewayModelDto> {
+    assertModelNameNotReserved(dto.publicName);
     const provider = await this.assertCredentialInTeam(dto.credentialId, teamId);
     assertKindFitsProvider(dto.publicName, dto.kind, provider);
     await this.assertValidFallbacks(teamId, dto.fallbackModelIds, null, dto.publicName, dto.kind);
@@ -122,6 +127,9 @@ export class ModelsService {
    *   and the new kind is not that model's kind.
    * @throws {ConflictError} 409 MODEL_IN_USE_BY_KNOWLEDGE_BASE when `upstreamModel` changes while an
    *   active knowledge base embeds with the model.
+   * @throws {ManagedReadOnlyError} 403 MANAGED_READ_ONLY on a managed model, or when the new
+   *   credential is the managed connection.
+   * @throws {ValidationError} 400 when a rename asks for `free-chat` or `free-embedding`.
    */
   async update(
     id: string,
@@ -131,6 +139,8 @@ export class ModelsService {
   ): Promise<GatewayModelDto> {
     const existing = await this.repo.findByIdForTeam(id, teamId);
     if (!existing) throw new NotFoundError('Model not found.');
+    if (existing.managed) throw new ManagedReadOnlyError();
+    if (dto.publicName !== undefined && dto.publicName !== existing.publicName) assertModelNameNotReserved(dto.publicName);
 
     const provider =
       dto.credentialId !== undefined ? await this.assertCredentialInTeam(dto.credentialId, teamId) : existing.credential.provider;
@@ -200,10 +210,12 @@ export class ModelsService {
    * @throws {NotFoundError} If missing or in another team.
    * @throws {ConflictError} 409 MODEL_IS_FALLBACK if referenced by another model's chain;
    *   409 MODEL_IN_USE_BY_KNOWLEDGE_BASE while an active knowledge base embeds with it.
+   * @throws {ManagedReadOnlyError} 403 MANAGED_READ_ONLY on a managed model.
    */
   async delete(id: string, teamId: string, actorId: string): Promise<void> {
     const existing = await this.repo.findByIdForTeam(id, teamId);
     if (!existing) throw new NotFoundError('Model not found.');
+    if (existing.managed) throw new ManagedReadOnlyError();
 
     if (await this.repo.isFallbackOfAny(id)) {
       throw new ConflictError('MODEL_IS_FALLBACK', 'This model is used as a fallback by another model.');
@@ -242,16 +254,19 @@ export class ModelsService {
    * @param teamId - Isolation boundary.
    * @returns `{ ok, latencyMs }` on success or `{ ok:false, error }` on failure.
    * @throws {NotFoundError} If the model is missing or in another team.
+   * @throws {ManagedReadOnlyError} 403 MANAGED_READ_ONLY on the free plan's managed models.
    */
   async test(id: string, teamId: string): Promise<ModelTestResult> {
     const row = await this.repo.findByIdForTeam(id, teamId);
     if (!row) throw new NotFoundError('Model not found.');
+    // A test would call OpenRouter with the platform key outside the gateway's origin rule.
+    if (row.managed) throw new ManagedReadOnlyError();
     if (row.kind === 'rerank') return this.testRerank(id, teamId);
     if (row.kind === 'decision') return this.testDecision(id, teamId);
 
     const adapter = getAdapter(row.credential.provider);
     const creds: ProviderCredentials = {
-      apiKey: decryptStoredSecret(row.credential.secretCiphertext, 'provider_credential', row.credential.label),
+      apiKey: resolveConnectionSecret(row.credential),
       baseUrl: credentialBaseUrl(row.credential.config),
       headers: connectionHeaders(row.credential.config, row.credential.id),
     };
@@ -339,16 +354,19 @@ export class ModelsService {
     }
   }
 
-  // Returns the credential's provider, for the kind check.
+  // Returns the credential's provider, for the kind check. The managed connection is refused:
+  // only the free plan's own models live on it.
   private async assertCredentialInTeam(credentialId: string, teamId: string): Promise<ProviderKind> {
     const cred = await this.connectionsRepo.findByIdForTeam(credentialId, teamId);
     if (!cred) throw new ValidationError('credentialId does not reference a credential in this team.');
+    if (cred.managed) throw new ManagedReadOnlyError();
     return cred.provider;
   }
 
   // Validates the fallback set: no self-reference, every id belongs to a model in the team,
-  // and every fallback is of the model's own kind (a call for a chat model must never reach
-  // an embedding or rerank model). `ownId` is the model being edited (excluded).
+  // every fallback is of the model's own kind (a call for a chat model must never reach
+  // an embedding or rerank model), and none is a managed model (a failing call on a team's own
+  // key must never spill onto ours). `ownId` is the model being edited (excluded).
   private async assertValidFallbacks(
     teamId: string,
     ids: string[],
@@ -369,7 +387,16 @@ export class ModelsService {
         'INVALID_FALLBACK',
       );
     }
-    for (const fallback of existing.values()) assertModelKind(fallback, kind, `a fallback for "${ownName}"`);
+    for (const fallback of existing.values()) {
+      if (fallback.managed) {
+        throw new AppError(
+          `"${fallback.publicName}" is a free model we provide and cannot be a fallback.`,
+          400,
+          'INVALID_FALLBACK',
+        );
+      }
+      assertModelKind(fallback, kind, `a fallback for "${ownName}"`);
+    }
   }
 
   // Maps a DB row (with relations) to the read DTO.
@@ -386,6 +413,7 @@ export class ModelsService {
       cachedInputPricePerM: row.cachedInputPricePerM ? row.cachedInputPricePerM.toNumber() : null,
       searchPricePerK: row.searchPricePerK ? row.searchPricePerK.toNumber() : null,
       kind: row.kind,
+      managed: row.managed,
       fallbacks: row.fallbacks.map((f) => ({
         id: f.fallbackModel.id,
         publicName: f.fallbackModel.publicName,

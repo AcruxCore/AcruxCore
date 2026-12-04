@@ -56,7 +56,7 @@ export function ImproveFromFeedbackDialog({ open, onOpenChange, feedbackIds, onS
     () => filterPrompts(allPrompts.data ?? [], promptSearch),
     [allPrompts.data, promptSearch],
   );
-  const gatewayModels = useModels('chat');
+  const gatewayModels = useModels('chat', { hideFree: true });
   const optimize = useOptimize(promptId || 'unset');
   const aliases = useAliases(promptId);
   const judgeHasNoVersion = useJudgePromptHasNoVersion(judgePrompt);

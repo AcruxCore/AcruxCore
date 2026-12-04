@@ -102,7 +102,7 @@ export function ModelsPage() {
               key={m.id}
               className="flex items-center gap-4 border-b border-line-soft bg-surface px-4 py-3.5 last:border-b-0"
             >
-              <Badge tone="default">{m.provider}</Badge>
+              {m.managed ? <Badge tone="prod">Free</Badge> : <Badge tone="default">{m.provider}</Badge>}
               <Badge tone="default">{modelKindLabel(m.kind)}</Badge>
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-medium text-ink">
@@ -119,7 +119,8 @@ export function ModelsPage() {
                 {/* Its own wrapping line: the truncated line above would cut the warning off. */}
                 {priceInfo.warning && <p className="mt-1 text-[12px] text-warn">{priceInfo.warning}</p>}
               </div>
-              {canManageTeam && (
+              {/* A free model is ours and read-only: no test, edit or delete. */}
+              {canManageTeam && !m.managed && (
                 <div className="ml-auto flex flex-none gap-2">
                   <Button size="sm" disabled={testingId === m.id} onClick={() => handleTest(m.id)}>
                     {testingId === m.id ? 'Testing…' : 'Test'}

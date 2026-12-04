@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ProviderError } from '../providers/adapter';
 import { postProviderJson } from '../providers/post-provider-json';
-import { decryptStoredSecret } from '../connections/crypto';
+import { resolveConnectionSecret } from '../connections/connection-secret';
 import { connectionHeaders } from '../connections/connection-headers';
 import { GatewayRepository } from '../completions/gateway.repository';
 import { mapProviderError } from '../completions/gateway.service';
@@ -213,7 +213,7 @@ export class DecisionService {
     return {
       url,
       creds: {
-        apiKey: decryptStoredSecret(conn.secretCiphertext, 'provider_credential', conn.label),
+        apiKey: resolveConnectionSecret(conn),
         headers: connectionHeaders(conn.config, conn.id),
       },
     };

@@ -55,6 +55,21 @@ describe('JudgeModelField', () => {
     expect(screen.queryByRole('option', { name: 'decider-1' })).toBeNull();
   });
 
+  it('does not offer the free model as a judge, since a judge call on it is always refused', async () => {
+    const models = [
+      { id: 'm1', publicName: 'gpt-4o-mini', kind: 'chat', managed: false },
+      { id: 'm2', publicName: 'free-chat', kind: 'chat', managed: true },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => fakeResponse(String(url).includes('/gateway/models') ? models : [])));
+
+    render(createElement(JudgeModelField, { id: 'judge', value: '', onChange: vi.fn(), grades: 'every result' }), {
+      wrapper: wrapper(quietClient()),
+    });
+
+    await screen.findByRole('option', { name: 'gpt-4o-mini' });
+    expect(screen.queryByRole('option', { name: 'free-chat' })).toBeNull();
+  });
+
   it('does not claim the team has no models when the models request fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => fakeResponse({ error: 'boom' }, 500)));
 

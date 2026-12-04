@@ -19,7 +19,7 @@ export function TermsPage(): ReactNode {
         eyebrow="Legal"
         title="Terms of Service"
         lead="These terms govern your access to and use of the AcruxCore platform. By creating an account or using the service, you agree to them."
-        updated="July 26, 2026"
+        updated="December 4, 2026"
       />
       <div className="acx-prose">
         <h2>1. Agreement</h2>
@@ -61,6 +61,12 @@ export function TermsPage(): ReactNode {
           The Service routes calls to model providers using the keys you connect. We are not
           responsible for the availability, output, pricing, or terms of those third-party providers.
           Charges you incur directly with a provider are between you and that provider.
+        </p>
+        <p>
+          The free plan lets you use models we provide, within the limits on our pricing page. We
+          may suspend free access if it is abused, for example by sending automated or bulk
+          requests, or by using it to avoid limits. Connecting your own key ends the free plan
+          limits.
         </p>
 
         <h2>6. Plans, fees, and changes</h2>

@@ -11,6 +11,9 @@ import { DIRECT_PROVIDERS, STEP_TITLES, buildDirectSnippet, buildSnippet, buildT
 import type { DirectProvider, SetupPath, SnippetLang } from './checklist';
 import { useChecklist } from './useChecklist';
 import { BYO_GUIDE_URL, DOCS_GUIDES } from '@/gateway/StoredKeyRequired';
+import { PlanUsageCard } from '@/plan/PlanUsageCard';
+import { usePlan } from '@/plan/usePlan';
+import { ASK_ADMIN_TEXT } from './website/WebsiteSetupPage';
 
 /**
  * The query flag the post-sign-in default destination carries. With it, a team that
@@ -93,7 +96,11 @@ const PATH_OPTIONS: { value: SetupPath; title: string; summary: string }[] = [
 ];
 
 /**
- * First screen for a new team: the steps from an empty account to a traced call.
+ * First screen for a new team. An owner or admin first chooses between an assistant for their
+ * website (one setup screen, offered first) and the developer paths; other members see the
+ * developer paths with a line asking an owner or admin to add the assistant.
+ *
+ * On the developer side, the steps go from an empty account to a traced call.
  * The team picks a path first: through the gateway (four steps) or straight to its
  * provider with its own key (two steps). Each step is ticked from the team's real
  * data, so the page also shows a returning user exactly where they stopped.
@@ -103,10 +110,12 @@ export function GettingStartedPage() {
   const [searchParams] = useSearchParams();
   const fromSignIn = searchParams.get(FROM_SIGN_IN_PARAM) === FROM_SIGN_IN_VALUE;
 
-  const { loaded, failed, retry, path, setPath, steps, active, doneCount, isDone, connections } = useChecklist({ poll: true });
+  const { loaded, failed, retry, path, setPath, websiteAllowed, websiteOffered, steps, active, doneCount, isDone, connections } = useChecklist({ poll: true });
+  const website = path === 'website';
   // Chat models only: the list is newest first across every kind, and the snippets send a chat
   // completion, which an embedding, rerank or decision model refuses with MODEL_KIND_MISMATCH.
-  const models = useModels('chat');
+  // Own-key models only: an API key can never call a managed model, so the snippet skips them.
+  const models = useModels('chat', { hideFree: true });
   const createKey = useCreatePersonalKey();
   const toast = useToast();
 
@@ -121,6 +130,7 @@ export function GettingStartedPage() {
   // shown, so a tab left on step 1 should not read /tools every 5 s.
   const tools = useTools({ pollWhileEmptyMs: isDone('firstRequest') ? 5_000 : undefined });
   const agents = useAgents();
+  const { plan, loading: planLoading } = usePlan();
   // The credential and model forms open here, over the checklist, rather than on their
   // own pages: leaving for /gateway/connections stranded people there with no way back
   // to the next step except the sidebar.
@@ -134,7 +144,8 @@ export function GettingStartedPage() {
   // user who finished the last step here (say, by creating a key) on to /prompts at
   // once, and the key, which is shown only once, went with the page.
   const skipChecklist = useRef<boolean | null>(null);
-  if (loaded && skipChecklist.current === null) skipChecklist.current = fromSignIn && allDone;
+  // The website path has no checklist, so "every step done" says nothing about it.
+  if (loaded && skipChecklist.current === null) skipChecklist.current = fromSignIn && allDone && !website;
 
   if (failed) {
     return (
@@ -149,7 +160,8 @@ export function GettingStartedPage() {
     );
   }
 
-  if (!loaded) return <PageSpinner />;
+  // The plan decides the first path, so wait for it rather than show the developer path first.
+  if (!loaded || planLoading) return <PageSpinner />;
 
   if (skipChecklist.current) return <Navigate to="/prompts" replace />;
 
@@ -158,6 +170,7 @@ export function GettingStartedPage() {
   const snippet = buildSnippet(lang, { baseUrl, apiKey: newKey, model });
   const directSnippet = buildDirectSnippet(directLang, directProvider, { baseUrl, apiKey: newKey, model: null });
   const toolSnippet = buildToolSnippet(toolLang, path, directProvider, { baseUrl, apiKey: newKey, model });
+  const needsOwnKey = model === null;
   const toolCount = tools.data?.length ?? 0;
   const agentCount = agents.data?.length ?? 0;
 
@@ -179,9 +192,11 @@ export function GettingStartedPage() {
       <header>
         <h1 className="text-[22px] font-semibold tracking-tight">Get started</h1>
         <p className="mt-1 text-[13px] text-muted">
-          {path === 'gateway' ? 'Four' : 'Two'} steps from an empty account to your first traced LLM
-          call. Each step is marked done when you finish it.
+          {website
+            ? 'Add an assistant to your website, or set up your own app as a developer.'
+            : `${path === 'gateway' ? 'Four' : 'Two'} steps from an empty account to your first traced LLM call. Each step is marked done when you finish it.`}
         </p>
+        {!website && (
         <div className="mt-4 flex items-center gap-3">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elevated">
             <div
@@ -193,8 +208,21 @@ export function GettingStartedPage() {
             {doneCount} of {steps.length} done
           </span>
         </div>
+        )}
       </header>
 
+      {plan && <PlanUsageCard plan={plan} />}
+
+      {websiteAllowed && (
+        <GoalChoice website={website} onChange={(choice) => setPath(choice === 'website' ? 'website' : 'gateway')} />
+      )}
+      {!canManageTeam && websiteOffered === true && (
+        <p className="text-[12.5px] text-faint" data-testid="website-ask-admin">{ASK_ADMIN_TEXT}</p>
+      )}
+
+      {website ? (
+        <WebsiteStart agentCount={agents.data?.length ?? 0} free={plan?.plan === 'free'} onStart={() => setPath('website')} />
+      ) : (<>
       <PathChoice path={path} onChange={setPath} />
 
       {allDone && (
@@ -379,6 +407,7 @@ export function GettingStartedPage() {
               : 'Run this from your terminal. The gateway routes it, prices it and records a trace.'
           }
         >
+          {needsOwnKey && <OwnKeyNote testId="own-key-note" />}
           <div className="w-full min-w-0 self-stretch overflow-hidden rounded-lg border border-line-soft">
             <div className="flex items-center justify-between bg-surface pr-2">
               <Tabs items={LANGS} value={lang} onChange={(v) => setLang(v as SnippetLang)} className="border-b-0" />
@@ -428,6 +457,7 @@ export function GettingStartedPage() {
               : 'Define a function in your code and let the model call it. The SDK runs it and saves it to your tool catalog.'
           }
         >
+          {needsOwnKey && path === 'gateway' && <OwnKeyNote testId="own-key-note-tool" />}
           <div className="w-full min-w-0 self-stretch overflow-hidden rounded-lg border border-line-soft" data-testid="onboarding-tool">
             {path === 'direct' && (
               <Tabs
@@ -535,6 +565,7 @@ export function GettingStartedPage() {
           ))}
         </ul>
       </section>
+      </>)}
 
       <ConnectionDialog open={credentialOpen} onOpenChange={setCredentialOpen} />
       <ModelDialog open={modelOpen} onOpenChange={setModelOpen} />
@@ -606,6 +637,92 @@ function Step({ n, title, optional, summary, done, active, children }: StepProps
       </button>
       {open && <div className="flex min-w-0 flex-col items-start gap-3 px-4 pb-4 pl-[52px]">{children}</div>}
     </li>
+  );
+}
+
+/**
+ * The first choice on the page: an assistant for a website, or the developer paths. Only owners
+ * and admins see it, because only they may run the website setup.
+ */
+function GoalChoice({ website, onChange }: { website: boolean; onChange: (choice: 'website' | 'developer') => void }) {
+  const options = [
+    {
+      value: 'website' as const,
+      title: 'Add an AI assistant to my website',
+      summary: 'Give us your website address. We build an assistant that answers from your pages, and you paste one line of code into your site.',
+    },
+    {
+      value: 'developer' as const,
+      title: "I'm a developer",
+      summary: 'Call models from your own code through the gateway or straight to your provider, and trace every call.',
+    },
+  ];
+  return (
+    <section aria-labelledby="setup-goal-heading" className="flex flex-col gap-2">
+      <h2 id="setup-goal-heading" className="text-[13px] font-medium text-ink">What do you want to set up?</h2>
+      <div role="radiogroup" aria-labelledby="setup-goal-heading" className="grid gap-2 sm:grid-cols-2">
+        {options.map((o) => {
+          const selected = (o.value === 'website') === website;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(o.value)}
+              data-testid={`setup-goal-${o.value}`}
+              className={cn(
+                'flex min-w-0 items-start gap-3 rounded-xl border bg-surface px-3.5 py-3 text-left transition-colors',
+                selected ? 'border-accent bg-accent/5' : 'border-line hover:border-accent/50',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn('mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-full border', selected ? 'border-accent' : 'border-line')}
+              >
+                {selected && <span className="h-2 w-2 rounded-full bg-accent" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13.5px] font-medium text-ink">{o.title}</span>
+                <span className="mt-0.5 block text-[12.5px] text-muted">{o.summary}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** The line above a developer snippet that has no model of the team's own to name. */
+function OwnKeyNote({ testId }: { testId: string }) {
+  return (
+    <p className="text-[12.5px] text-muted" data-testid={testId}>
+      Calling models from code needs your own provider key.{' '}
+      <Link to="/unlock" className="text-accent hover:underline">Unlock with your own key</Link>
+    </p>
+  );
+}
+
+/** The website path's one step: open the setup screen. */
+function WebsiteStart({ agentCount, free, onStart }: { agentCount: number; free: boolean; onStart: () => void }) {
+  return (
+    <section className="flex flex-col items-start gap-3 rounded-xl border border-accent/50 bg-surface px-4 py-3.5" data-testid="website-start">
+      <p className="text-[13px] text-muted">
+        {free ? 'It takes a few minutes and no API key.' : 'It takes a few minutes.'} We find your site&apos;s pages, build
+        the assistant, and show you where to paste its code.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link to="/setup/website" onClick={onStart}>
+          <Button variant="primary">Add an AI assistant to my website</Button>
+        </Link>
+        {agentCount > 0 && (
+          <Link to="/agents" className="text-[13px] text-accent hover:underline">
+            Your agents ({agentCount})
+          </Link>
+        )}
+      </div>
+    </section>
   );
 }
 

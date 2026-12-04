@@ -123,6 +123,7 @@ describe('GET /api/v1/gateway/connections/:id/models', () => {
     // Rotating the key changes the connection's version, so the next read fetches with the new key.
     await agent.patch(`/api/v1/gateway/connections/${id}`).send({ apiKey: 'sk-test-second-key-CD34' }).expect(200);
     await agent.get(`/api/v1/gateway/connections/${id}/models`).expect(200);
+    // The rotation's key check never reads this host's list (no chat model, so nothing to call).
     expect(hits['/compat/v1/models']).toBe(before + 2);
     expect(seenKeys.at(-1)).toBe('Bearer sk-test-second-key-CD34');
   });

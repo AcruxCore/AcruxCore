@@ -18,6 +18,7 @@ import {
 import { deliverToCapture } from '../../auth/reset-link/reset-link';
 import { isFirstRunClaim } from '../../auth/first-run/claim-context';
 import { isGoogleEnabled, loadAuthConfig } from './auth.config';
+import { ensureManagedModels } from '../../free-plan/ensure-managed-models';
 import { RedisRateLimitStorage } from './rate-limit.storage';
 
 /** Where Better Auth's own endpoints live, under the versioned API prefix. */
@@ -246,7 +247,14 @@ function buildAuth() {
             // authenticated route has to cope with a teamless user. Idempotent,
             // and `requireAuth` calls it again as a safety net — see
             // `ensurePersonalTeam`.
-            await authRepo.ensurePersonalTeam(user.id, user.email);
+            const team = await authRepo.ensurePersonalTeam(user.id, user.email);
+            // The free plan's models, outside the team transaction. A failure here must not
+            // fail the sign-up: onboarding runs the same idempotent ensure on its next load.
+            try {
+              await ensureManagedModels(team.id, user.id);
+            } catch (err) {
+              console.error('[free-plan] could not seed managed models at sign-up', { teamId: team.id, err });
+            }
           },
         },
       },

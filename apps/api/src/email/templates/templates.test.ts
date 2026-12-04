@@ -3,6 +3,8 @@ import { escapeHtml, formatExpiry, htmlLayout, oneLine } from './layout';
 import { teamInviteEmail } from './team-invite';
 import { evalRuleAlertEmail } from './eval-rule-alert';
 import { connectionBlockedEmail } from './connection-blocked';
+import { freePlanLimitEmail } from './free-plan-limit';
+import { platformKeyOutOfCreditEmail } from './platform-key-out-of-credit';
 import { renderEmail } from './index';
 
 const BASE: TeamInviteEmailProps = {
@@ -211,6 +213,65 @@ describe('renderEmail', () => {
       props: { ...EVAL_RULE_BASE, score: 10, reason: 'ok' },
     });
     expect(rendered.subject).toContain('Tone check');
+  });
+});
+
+describe('platformKeyOutOfCreditEmail', () => {
+  it('says since when, what teams see and how to fix it', () => {
+    const { subject, html, text } = renderEmail({ type: 'platform_key_out_of_credit', props: { since: '2026-12-04T09:30:12.000Z' } });
+    expect(subject).toBe('Free models are paused: the platform OpenRouter key is out of credit');
+    expect(text).toContain('failing with 402 since 2026-12-04 09:30 UTC');
+    expect(text).toContain('Free models are paused for a short time');
+    expect(text).toContain('top up the credit');
+    expect(html).toContain('raise its credit limit');
+    expect(platformKeyOutOfCreditEmail({ since: '2026-12-04T09:30:12.000Z' }).subject).toBe(subject);
+  });
+});
+
+describe('freePlanLimitEmail', () => {
+  const props = {
+    teamName: 'Acme',
+    used: 80,
+    limit: 100,
+    kind: 'answers' as const,
+    unlockUrl: 'https://app.example.com/unlock',
+    unsubscribeUrl: 'https://app.example.com/api/v1/email/unsubscribe?token=abc',
+  };
+
+  it('warns with the count while answers are left', () => {
+    const { subject, html, text } = freePlanLimitEmail(props);
+    expect(subject).toBe('Acme: 80 of 100 free answers used this month');
+    expect(html).toContain('At 100% your website widget shows');
+    expect(text).toContain('https://app.example.com/unlock');
+  });
+
+  it('uses the singular for a limit of one answer', () => {
+    const { subject, html, text } = freePlanLimitEmail({ ...props, used: 1, limit: 1 });
+    expect(subject).toBe('Acme: 1 of 1 free answer used this month');
+    expect(html).toContain('has used 1 of 1 free answer this month.');
+    expect(text).toContain('has used 1 of 1 free answer this month.');
+  });
+
+  it('says the widget is unavailable once the limit is reached', () => {
+    const { html, text } = freePlanLimitEmail({ ...props, used: 100 });
+    expect(html).toContain('now shows');
+    expect(text).toContain('This assistant is unavailable right now.');
+    expect(text).toContain('OpenRouter free models work');
+  });
+
+  it('names both steps of the way forward: connect a key, then move the assistants to it', () => {
+    for (const used of [80, 100]) {
+      const { html, text } = freePlanLimitEmail({ ...props, used });
+      for (const body of [html, text]) {
+        expect(body).toContain('To keep going, connect your own provider key.');
+        expect(body).toContain('Then choose “Move my assistants to my own model” on the same screen, so your assistants answer on your key.');
+      }
+    }
+  });
+
+  it('renders through renderEmail and escapes a hostile team name', () => {
+    const { html } = renderEmail({ type: 'free_plan_limit', props: { ...props, teamName: '<img src=x onerror=alert(1)>' } });
+    expect(html).not.toContain('<img src=x');
   });
 });
 

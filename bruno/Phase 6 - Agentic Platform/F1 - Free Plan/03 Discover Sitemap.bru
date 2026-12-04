@@ -1,0 +1,29 @@
+meta {
+  name: Discover Sitemap
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/website-setup/discover
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{sessionCookie}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "url": "example.com"
+  }
+}
+
+docs {
+  Finds a site's sitemap: the address itself, robots.txt `Sitemap:` lines, /sitemap.xml, then
+  /sitemap_index.xml. Answers `{ sitemapUrl, tried }`; `sitemapUrl` is null when none answers.
+  Signed-in, email-verified session only; an API key gets 403 SESSION_REQUIRED. A host with
+  characters other than letters, digits, dots and hyphens is a 400.
+}

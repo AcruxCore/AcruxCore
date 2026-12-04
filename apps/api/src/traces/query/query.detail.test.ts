@@ -129,7 +129,8 @@ describe('GET /api/v1/traces/:id', () => {
 
   it('links promptVersionId and gatewayRequestId on a gateway-minted llm span', async () => {
     const { agent } = await authedAgent(app);
-    jest.spyOn(global, 'fetch').mockResolvedValue(
+    // A fresh Response per call: saving the connection tests its key through this fetch too.
+    jest.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify(OPENAI_RESPONSE), { status: 200, headers: { 'content-type': 'application/json' } }),
     );
 
@@ -277,7 +278,8 @@ describe('GET /api/v1/traces/:id', () => {
 
   it('T10: trace detail exposes span-level tags and metadata set via the gateway x-span-* contract', async () => {
     const { agent } = await authedAgent(app);
-    jest.spyOn(global, 'fetch').mockResolvedValue(
+    // A fresh Response per call: saving the connection tests its key through this fetch too.
+    jest.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify(OPENAI_RESPONSE), { status: 200, headers: { 'content-type': 'application/json' } }),
     );
     const conn = await agent.post('/api/v1/gateway/connections').send({ provider: 'openai', label: 't', apiKey: 'sk-test-000000000000AB12', config: {} }).expect(201);

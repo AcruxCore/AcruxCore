@@ -123,7 +123,7 @@ export const ACRUX_CORE = {
     source: { label: 'Invite a teammate', href: `${DOCS_URL}/docs/guides/invite-a-teammate` },
   },
   pricing: {
-    value: 'Free to use. You bring your own provider keys, and there is no paid plan.',
+    value: 'Free to use, with no paid plan. Website assistants can run on included free models, or you bring your own provider key.',
     source: { label: 'Pricing', href: '/pricing' },
   },
   rbac: {

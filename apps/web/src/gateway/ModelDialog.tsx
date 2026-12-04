@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CreateModelInput, GatewayModel, GatewayModelKind, ListedProviderModel, UpdateModelInput } from '@/api';
 import { useConnectionModels, useConnections, useCreateModel, useModels, useUpdateModel, ApiError } from '@/api';
 import { Button, Combobox, Dialog, DialogFooter, Field, Input, Select, useToast } from '@/ui';
@@ -47,7 +47,9 @@ function savedPrices(m: GatewayModel): PriceTexts {
 export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
   const editing = !!model;
   const toast = useToast();
-  const { data: credentials } = useConnections();
+  const { data: allCredentials } = useConnections();
+  // The free models' connection holds our key: a team cannot register models on it.
+  const credentials = useMemo(() => allCredentials?.filter((c) => !c.managed), [allCredentials]);
   const { data: allModels } = useModels();
   const create = useCreateModel();
   const update = useUpdateModel();
@@ -213,7 +215,8 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
   }
   // Candidate fallbacks: every other registered model of the kind picked (can't fall back to
   // itself; the API refuses a fallback of another kind, since a chat call would reach it).
-  const fallbackChoices = (allModels ?? []).filter((m) => m.id !== model?.id && m.kind === kind);
+  // A free model is never a fallback: a failing call on the team's own key must not reach ours.
+  const fallbackChoices = (allModels ?? []).filter((m) => m.id !== model?.id && m.kind === kind && !m.managed);
   // The ticked fallbacks the kind picked still shows, in call order. A tick on a model of
   // another kind is kept while the kind changes back and forth, but never sent.
   const chosenFallbacks = fallbackIds.filter((id) => fallbackChoices.some((m) => m.id === id));

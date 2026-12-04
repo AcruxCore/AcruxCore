@@ -6,6 +6,9 @@ import prisma from '../../shared/db/client';
 import { EmbeddingService } from '../../gateway/embeddings/embedding.service';
 import { KnowledgeRepository } from '../knowledge.repository';
 import { assertDocumentsBase } from '../knowledge-kind';
+import { assertWithinAllowance, freePdfPageCap } from '../../free-plan/content-allowance';
+import { holdsAllowance } from '../../free-plan/holds-allowance';
+import { assertMayIndex, type IndexingCaller } from '../../free-plan/indexing-caller';
 import { TablesService } from '../tables/tables.service';
 import { enqueueManyOrFail, enqueueOrFail, KB_INGEST_STALE_MINUTES } from '../ingest/enqueue-or-fail';
 import { extensionOf, extractText, SUPPORTED_TYPES } from '../ingest/extract-text';
@@ -41,19 +44,27 @@ export class DocumentsService {
    * @param userId - Uploader, or null for an API-key caller.
    * @param kbId - Target base.
    * @param files - Uploaded files or pasted text, at least one.
+   * @param caller - Who asked: a documents base on a managed (free) model needs an allowed caller.
    * @returns The stored documents, in input order.
    * @throws {NotFoundError} The base is not this team's.
    * @throws {ValidationError} An unsupported file type (`.csv` and `.xlsx` belong in a tables base) or unreadable PDF.
+   * @throws {AppError} 403 `FREE_PLAN_LIMIT` when a free-plan team would pass its document limit, or a PDF is
+   *   longer than its page cap; nothing is stored.
    * @throws {AppError} 400 `NO_TEXT_EXTRACTED` when a file has no text (an empty file,
    *   or a scanned PDF with no text layer).
+   * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` when the base is on a managed (free) model and the
+   *   caller may not index on it (an API key); nothing is stored or queued.
    */
-  async add(teamId: string, userId: string | null, kbId: string, files: IncomingDocument[]): Promise<KnowledgeDocumentDto[]> {
+  async add(teamId: string, userId: string | null, kbId: string, files: IncomingDocument[], caller: IndexingCaller): Promise<KnowledgeDocumentDto[]> {
     const kb = await this.loadBase(teamId, kbId);
     if (kb.kind === 'tables') return this.tables.addTableFiles(teamId, userId, kb, files);
+    assertMayIndex(caller, kb.embeddingModel);
+    await assertWithinAllowance(teamId, 'documents', files.length);
+    const pdfCap = await freePdfPageCap(teamId);
     const prepared = [];
     for (const f of files) {
       const ext = extensionOf(f.filename);
-      const text = stripNul(f.text !== undefined ? f.text : await extractText(teamId, f.filename, f.buffer!));
+      const text = stripNul(f.text !== undefined ? f.text : await extractText(teamId, f.filename, f.buffer!, pdfCap));
       if (text.trim() === '') {
         throw new AppError(
           `No text found in "${f.filename}". A scanned PDF has no text layer; export it with text, or paste the text instead.`,
@@ -87,23 +98,30 @@ export class DocumentsService {
    * @param userId - The editor, or null for an API-key caller.
    * @param page - The URL, the text, and a name; an existing document keeps its name when none
    *   is sent, a new one is named after the URL.
+   * @param caller - Who asked: a base on a managed (free) model needs an allowed caller.
    * @returns The document and whether it was created.
    * @throws {NotFoundError} The base is not this team's.
    * @throws {AppError} 400 `KB_KIND_MISMATCH` for a tables base; 400 `NO_TEXT_EXTRACTED` for empty text.
+   * @throws {AppError} 403 `FREE_PLAN_LIMIT` when a new page, or new text for a page that failed with no
+   *   chunks, would take a free-plan team past its page limit.
    * @throws {ConflictError} 409 `DOCUMENT_BUSY` while that document is `pending` or `processing`.
+   * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` when the base is on a managed (free) model and the
+   *   caller may not index on it (an API key); nothing is stored or queued.
    */
   async push(
     teamId: string,
     userId: string | null,
     kbId: string,
     page: { sourceUrl: string; text: string; filename?: string },
+    caller: IndexingCaller,
   ): Promise<{ document: KnowledgeDocumentDto; created: boolean }> {
-    assertDocumentsBase(await this.loadBase(teamId, kbId), 'Sending a page');
+    assertMayIndex(caller, assertDocumentsBase(await this.loadBase(teamId, kbId), 'Sending a page').embeddingModel);
     page = { ...page, text: stripNul(page.text) };
     if (page.text.trim() === '') throw new AppError('The text is empty. Send the page text to index.', 400, 'NO_TEXT_EXTRACTED');
     const contentHash = createHash('sha256').update(page.text).digest('hex');
     const existing = await this.repo.findDocumentBySourceUrl(kbId, page.sourceUrl);
     if (!existing) {
+      await assertWithinAllowance(teamId, 'websitePages', 1);
       const created = await this.repo.createPushedDocument({
         teamId,
         knowledgeBaseId: kbId,
@@ -116,11 +134,13 @@ export class DocumentsService {
         contentHash,
         createdBy: userId,
       });
-      if (!created) return this.push(teamId, userId, kbId, page); // another request created it first
+      if (!created) return this.push(teamId, userId, kbId, page, caller); // another request created it first
       return { document: toDocumentDto((await enqueueOrFail(this.repo, teamId, created.id)) ?? created), created: true };
     }
     this.assertIdle(existing.status);
     const changed = existing.contentHash !== contentHash || existing.status !== 'ready';
+    // A page that failed with no chunks holds no allowance, so indexing it now takes one.
+    if (changed && !holdsAllowance(existing)) await assertWithinAllowance(teamId, 'websitePages', 1);
     const data: Prisma.KnowledgeDocumentUncheckedUpdateInput = { source: 'push' };
     if (page.filename !== undefined) data.filename = page.filename;
     if (changed) Object.assign(data, { text: page.text, contentHash, sizeBytes: Buffer.byteLength(page.text), mimeType: 'text/markdown', status: 'pending', error: null });
@@ -162,10 +182,16 @@ export class DocumentsService {
    *   message says to send its text), or a `pending`/`processing` one updated within the last
    *   {@link KB_INGEST_STALE_MINUTES} minutes (the message says when to retry).
    * @throws {AppError} 400 `KB_KIND_MISMATCH` for a tables base.
+   * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` when the base is on a managed (free) model and the
+   *   caller may not index on it (an API key); nothing is stored or queued.
+   * @throws {FreePlanLimitError} 403 `FREE_PLAN_LIMIT` for a document that failed with no chunks
+   *   when a free-plan team has no page (or document) allowance left; such a document held none.
    */
-  async reprocess(teamId: string, kbId: string, docId: string): Promise<KnowledgeDocumentDto> {
-    await this.loadDocument(teamId, kbId, docId);
-    assertDocumentsBase(await this.loadBase(teamId, kbId), 'Reprocessing');
+  async reprocess(teamId: string, kbId: string, docId: string, caller: IndexingCaller): Promise<KnowledgeDocumentDto> {
+    const doc = await this.loadDocument(teamId, kbId, docId);
+    assertMayIndex(caller, assertDocumentsBase(await this.loadBase(teamId, kbId), 'Reprocessing').embeddingModel);
+    // A document that failed with no chunks holds no free-plan allowance, so reading it again takes one.
+    if (!holdsAllowance(doc)) await assertWithinAllowance(teamId, doc.source === 'upload' ? 'documents' : 'websitePages', 1);
     const row = await this.repo.markPendingForReprocess(docId, KB_INGEST_STALE_MINUTES);
     if (!row) throw this.notReprocessable(await this.loadDocument(teamId, kbId, docId));
     return toDocumentDto((await enqueueOrFail(this.repo, teamId, docId)) ?? row);
@@ -213,14 +239,27 @@ export class DocumentsService {
    *
    * @param userId - Editor, or null for an API-key caller (no audit row then).
    * @param dto - At least one of `filename`, `text`.
+   * @param caller - Who asked: changed text on a base on a managed (free) model needs an allowed
+   *   caller; a rename never does.
    * @returns The document, without its text.
    * @throws {NotFoundError} As for {@link remove}.
    * @throws {ConflictError} 409 `DOCUMENT_BUSY` while the document is `pending` or `processing`.
    * @throws {AppError} 400 `NO_TEXT_EXTRACTED` for empty or whitespace-only `text`; 400 `KB_KIND_MISMATCH` for `text` on a tables base.
+   * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` when the base is on a managed (free) model and the
+   *   caller may not index on it (an API key); nothing is stored or queued.
+   * @throws {FreePlanLimitError} 403 `FREE_PLAN_LIMIT` for new text on a document that failed with no
+   *   chunks when a free-plan team has no allowance left for it; nothing is changed.
    */
-  async update(teamId: string, userId: string | null, kbId: string, docId: string, dto: UpdateDocumentDto): Promise<KnowledgeDocumentDto> {
+  async update(
+    teamId: string,
+    userId: string | null,
+    kbId: string,
+    docId: string,
+    dto: UpdateDocumentDto,
+    caller: IndexingCaller,
+  ): Promise<KnowledgeDocumentDto> {
     const doc = await this.loadDocument(teamId, kbId, docId);
-    if (dto.text !== undefined) assertDocumentsBase(await this.loadBase(teamId, kbId), 'Replacing document text');
+    const kb = dto.text !== undefined ? assertDocumentsBase(await this.loadBase(teamId, kbId), 'Replacing document text') : null;
     this.assertIdle(doc.status);
     const data: Prisma.KnowledgeDocumentUncheckedUpdateInput = {};
     let reingest = false;
@@ -232,6 +271,9 @@ export class DocumentsService {
       }
       const contentHash = createHash('sha256').update(text).digest('hex');
       if (contentHash !== doc.contentHash) {
+        assertMayIndex(caller, kb!.embeddingModel);
+        // A document that failed with no chunks holds no allowance, so indexing new text takes one.
+        if (!holdsAllowance(doc)) await assertWithinAllowance(teamId, doc.source === 'upload' ? 'documents' : 'websitePages', 1);
         Object.assign(data, { text, contentHash, sizeBytes: Buffer.byteLength(text), status: 'pending', error: null });
         reingest = true;
       }
@@ -270,18 +312,30 @@ export class DocumentsService {
    * nothing. The chunk is flagged `edited`.
    *
    * @param content - New text, 1 to 20 000 characters.
+   * @param caller - Who asked: a base on a managed (free) model needs an allowed caller.
    * @returns The updated chunk.
    * @throws {NotFoundError} The base, document or chunk is not this team's.
    * @throws Any {@link EmbeddingService.embed} error, mapped to its gateway status.
    * @throws {AppError} 502 `EMBEDDING_DIMENSION_MISMATCH` when the model's vector size differs from the base's stored size.
    * @throws {ConflictError} 409 `DOCUMENT_BUSY` while the document is `pending` or `processing`.
+   * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` when the base is on a managed (free) model and the
+   *   caller may not index on it (an API key); nothing is stored or queued.
    */
-  async updateChunk(teamId: string, userId: string | null, kbId: string, docId: string, chunkId: string, content: string): Promise<ChunkRow> {
+  async updateChunk(
+    teamId: string,
+    userId: string | null,
+    kbId: string,
+    docId: string,
+    chunkId: string,
+    content: string,
+    caller: IndexingCaller,
+  ): Promise<ChunkRow> {
     const doc = await this.loadDocument(teamId, kbId, docId);
     const kb = assertDocumentsBase(await this.loadBase(teamId, kbId), 'Chunks');
+    assertMayIndex(caller, kb.embeddingModel);
     this.assertIdle(doc.status);
     const chunk = await this.loadChunk(teamId, docId, chunkId);
-    const { vectors } = await this.embeddings.embed({ teamId }, kb.embeddingModelId, [content]);
+    const { vectors } = await this.embeddings.embed({ teamId, ...caller }, kb.embeddingModelId, [content]);
     const vector = vectors[0]!;
     if (vector.length !== kb.dimensions) {
       throw new AppError(

@@ -271,7 +271,7 @@ export class OpenAiAdapter implements ProviderAdapter {
     const { baseUrl, custom: usesCustomBaseUrl } = this.resolveBaseUrl(creds);
     const url = `${baseUrl}/chat/completions`;
 
-    const payload: Record<string, unknown> = { ...this.buildPayload(req, baseUrl), stream: false };
+    const payload: Record<string, unknown> = { ...this.buildPayload(req, baseUrl), stream: false, ...creds.bodyFields };
 
     let res: Response;
     let dispatcher: Agent | undefined;
@@ -368,6 +368,7 @@ export class OpenAiAdapter implements ProviderAdapter {
       ...this.buildPayload(req, baseUrl),
       stream: true,
       stream_options: { include_usage: true },
+      ...creds.bodyFields,
     };
 
     let res: Response;
@@ -475,7 +476,7 @@ export class OpenAiAdapter implements ProviderAdapter {
     const data = (await postProviderJson(
       `${baseUrl}/embeddings`,
       { ...creds.headers, Authorization: `Bearer ${creds.apiKey}` },
-      { model: req.model, input: req.input },
+      { model: req.model, input: req.input, ...creds.bodyFields },
       custom,
       this.label,
       deadline,

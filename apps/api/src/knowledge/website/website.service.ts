@@ -1,8 +1,11 @@
 import { audit } from '../../shared/audit';
 import prisma from '../../shared/db/client';
-import { NotFoundError } from '../../shared/errors';
+import { FreePlanLockedError, NotFoundError } from '../../shared/errors';
 import { assertDocumentsBase } from '../knowledge-kind';
+import { assertMayIndex, type IndexingCaller } from '../../free-plan/indexing-caller';
 import { KnowledgeRepository } from '../knowledge.repository';
+import { FreePlanRepository } from '../../free-plan/free-plan.repository';
+import { FreePlanService } from '../../free-plan/free-plan.service';
 import { enqueueCrawl } from './crawl.queue';
 import { WebsiteRepository } from './website.repository';
 import { DEFAULT_SITEMAP_PAGES, toSitemapDto, type PutSitemapDto, type SitemapDto } from './website.types';
@@ -12,6 +15,7 @@ export class WebsiteService {
   constructor(
     private readonly repo = new WebsiteRepository(),
     private readonly knowledge = new KnowledgeRepository(),
+    private readonly freePlan = new FreePlanService(new FreePlanRepository()),
   ) {}
 
   /**
@@ -29,13 +33,23 @@ export class WebsiteService {
    * a changed refresh interval alone does not.
    *
    * @param userId - The editor, or null for an API-key caller (no audit row then).
+   * @param caller - Who asked: a base on a managed (free) model needs an allowed caller, since
+   *   every sitemap crawls and embeds on our key.
    * @returns The sitemap after the change.
    * @throws {NotFoundError} The base is not this team's.
    * @throws {AppError} 400 `KB_KIND_MISMATCH` for a tables base.
+   * @throws {AppError} 403 `FREE_PLAN_LOCKED` for `refreshHours: 24` on a free-plan team.
+   * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` for a base on a managed model and a
+   *   caller that may not index on it (an API key); nothing is saved.
    */
-  async put(teamId: string, userId: string | null, kbId: string, dto: PutSitemapDto): Promise<SitemapDto> {
-    assertDocumentsBase(await this.loadBase(teamId, kbId), 'A website sitemap');
+  async put(teamId: string, userId: string | null, kbId: string, dto: PutSitemapDto, caller: IndexingCaller): Promise<SitemapDto> {
+    const kb = assertDocumentsBase(await this.loadBase(teamId, kbId), 'A website sitemap');
+    assertMayIndex(caller, kb.embeddingModel);
     const current = await this.repo.findForBase(teamId, kbId);
+    // Only a change to daily is refused: a sitemap already saved as daily keeps running.
+    if (dto.refreshHours === 24 && current?.refreshHours !== 24 && (await this.freePlan.isFree(teamId))) {
+      throw new FreePlanLockedError();
+    }
     const data = {
       url: dto.url,
       maxPages: dto.maxPages ?? current?.maxPages ?? DEFAULT_SITEMAP_PAGES,
@@ -54,12 +68,16 @@ export class WebsiteService {
    *
    * @param full - True re-fetches every listed page; false fetches only new pages and pages
    *   whose `<lastmod>` is newer.
+   * @param caller - Who asked. The crawls a saved sitemap schedules itself are not asked for here
+   *   and stay allowed.
    * @returns The sitemap: `queued`, or still `running` when a crawl is under way (the next one
    *   starts when it ends).
    * @throws {NotFoundError} The base is not this team's, or has no sitemap.
+   * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` for a base on a managed model and a
+   *   caller that may not index on it (an API key).
    */
-  async crawl(teamId: string, kbId: string, full: boolean): Promise<SitemapDto> {
-    await this.loadBase(teamId, kbId);
+  async crawl(teamId: string, kbId: string, full: boolean, caller: IndexingCaller): Promise<SitemapDto> {
+    assertMayIndex(caller, (await this.loadBase(teamId, kbId)).embeddingModel);
     const current = await this.repo.findForBase(teamId, kbId);
     if (!current) throw new NotFoundError('This knowledge base has no sitemap. Save one first.');
     return toSitemapDto(await this.request(current.id, full));

@@ -112,6 +112,18 @@ services:
       SQL_MEMORY_LIMIT: ${SQL_MEMORY_LIMIT:-}
       # Optional. File uploads held in memory at once, until each is processed; past it 503 UPLOAD_BUSY.
       UPLOAD_MAX_IN_FLIGHT: ${UPLOAD_MAX_IN_FLIGHT:-}
+      # Optional free plan (models on our OpenRouter key). Blank key: no free plan; a blank
+      # limit or model means its default. See .env.docker.example.
+      PLATFORM_OPENROUTER_API_KEY: ${PLATFORM_OPENROUTER_API_KEY:-}
+      FREE_PLAN_CHAT_MODEL: ${FREE_PLAN_CHAT_MODEL:-}
+      FREE_PLAN_EMBEDDING_MODEL: ${FREE_PLAN_EMBEDDING_MODEL:-}
+      FREE_PLAN_BASE_URL: ${FREE_PLAN_BASE_URL:-}
+      FREE_PLAN_ANSWERS_PER_MONTH: ${FREE_PLAN_ANSWERS_PER_MONTH:-}
+      FREE_PLAN_WEBSITE_PAGES: ${FREE_PLAN_WEBSITE_PAGES:-}
+      FREE_PLAN_DOCUMENTS: ${FREE_PLAN_DOCUMENTS:-}
+      FREE_PLAN_PDF_PAGES: ${FREE_PLAN_PDF_PAGES:-}
+      FREE_PLAN_SPREADSHEET_FILES: ${FREE_PLAN_SPREADSHEET_FILES:-}
+      FREE_PLAN_SPREADSHEET_MB: ${FREE_PLAN_SPREADSHEET_MB:-}
       # Signs session cookies. Required in production: the API refuses to boot
       # without it, so a deploy that forgets it crash-loops rather than issuing
       # sessions nobody can revoke.
@@ -223,6 +235,18 @@ services:
       # Sentry error monitoring. Unset, the worker boots exactly as before —
       # Sentry.init() never runs and nothing is reported.
       SENTRY_WORKERS_DSN: ${SENTRY_WORKERS_DSN:-}
+      # The free plan's key and settings: knowledge ingestion runs here and embeds with the
+      # managed model, so the worker needs the same values as the API. Blank means unset.
+      PLATFORM_OPENROUTER_API_KEY: ${PLATFORM_OPENROUTER_API_KEY:-}
+      FREE_PLAN_CHAT_MODEL: ${FREE_PLAN_CHAT_MODEL:-}
+      FREE_PLAN_EMBEDDING_MODEL: ${FREE_PLAN_EMBEDDING_MODEL:-}
+      FREE_PLAN_BASE_URL: ${FREE_PLAN_BASE_URL:-}
+      FREE_PLAN_ANSWERS_PER_MONTH: ${FREE_PLAN_ANSWERS_PER_MONTH:-}
+      FREE_PLAN_WEBSITE_PAGES: ${FREE_PLAN_WEBSITE_PAGES:-}
+      FREE_PLAN_DOCUMENTS: ${FREE_PLAN_DOCUMENTS:-}
+      FREE_PLAN_PDF_PAGES: ${FREE_PLAN_PDF_PAGES:-}
+      FREE_PLAN_SPREADSHEET_FILES: ${FREE_PLAN_SPREADSHEET_FILES:-}
+      FREE_PLAN_SPREADSHEET_MB: ${FREE_PLAN_SPREADSHEET_MB:-}
     depends_on:
       acruxcore-redis:
         condition: service_healthy

@@ -154,7 +154,7 @@ describe('GET /api/v1/gateway/requests', () => {
     const { agent, teamId } = await authedAgent(app);
 
     // Real prompt-ref call with a mocked provider, so a lineage row is written.
-    jest.spyOn(global, 'fetch').mockResolvedValue(
+    jest.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response(
         JSON.stringify({
           id: 'x', object: 'chat.completion', created: 1, model: 'gpt-4o-mini',

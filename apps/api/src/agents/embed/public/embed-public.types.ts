@@ -22,7 +22,11 @@ export const WidgetMessageSchema = z.object({
 
 /** What the widget shows for a failed reply, by error code; never the internal message. */
 export function visitorMessageFor(code: string): string {
-  return code === 'BUDGET_EXCEEDED' ? 'This assistant has reached its limit for today.' : 'Something went wrong. Please try again.';
+  if (code === 'BUDGET_EXCEEDED') return 'This assistant has reached its limit for today.';
+  if (code === 'FREE_PLAN_ANSWER_LIMIT' || code === 'FREE_MODELS_UNAVAILABLE' || code === 'FREE_MODELS_PAUSED') {
+    return 'This assistant is unavailable right now.';
+  }
+  return 'Something went wrong. Please try again.';
 }
 
 /**

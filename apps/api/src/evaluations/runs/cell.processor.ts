@@ -13,6 +13,7 @@ import type { GatewayCallContext } from '../../gateway/completions/completions.t
 import type { ChatMessage, ImageContentPart } from '../../gateway/providers/types';
 import { UnrecoverableError } from 'bullmq';
 import { imagePartsOf } from '../../gateway/completions/rendered-images';
+import { freeModelRefusal } from './free-model-refusal';
 import { AppError, NotFoundError, ProviderPermanentError, ProviderTimeoutError, ValidationError } from '../../shared/errors';
 import { AgentRunner } from '../../agents/runs/agent-runner';
 
@@ -145,7 +146,8 @@ export async function resolveCellMessages(
  *   exists but belongs to a different team than `data.teamId` (treated
  *   identically to "doesn't exist" to prevent cross-tenant reads).
  * @throws {UnrecoverableError} When the gateway refuses the request as invalid
- *   (`ValidationError`) or the provider failure is permanent (`ProviderPermanentError`),
+ *   (`ValidationError`), refuses a free-plan model (`FREE_MODEL_NOT_ALLOWED: …`, see
+ *   {@link freeModelRefusal}), or the provider failure is permanent (`ProviderPermanentError`),
  *   which no retry can change; see {@link isTerminalCellFailure}. Also when the call
  *   times out on the gateway's own clock (`ProviderTimeoutError` without `upstreamReplied`: the gateway's deadline, or `evalCallDeadlineMs()`
  *   when an operator set one): a retry would hold a shared worker slot for another
@@ -212,6 +214,8 @@ export async function processCell(data: CellJobData): Promise<void> {
     if (err instanceof ValidationError || err instanceof ProviderPermanentError) {
       throw new UnrecoverableError(err.message);
     }
+    const refused = freeModelRefusal(err);
+    if (refused) throw refused;
     // A timeout on the gateway's own clock has already held a shared worker slot for the
     // whole deadline, and the upstream that set its pace may be the team's own server.
     // Retrying would hand that upstream the slot again, so the cell fails now. A 504 the
@@ -319,6 +323,8 @@ async function runAgentCell(data: CellJobData, example: SnapshotExample): Promis
       { source: 'eval', gateway: { teamId: data.teamId, chainDeadlineMs: evalCallDeadlineMs() } },
     );
   } catch (err) {
+    const refused = freeModelRefusal(err);
+    if (refused) throw refused;
     if (err instanceof AppError && err.statusCode < 500) throw new UnrecoverableError(err.message);
     throw err;
   }

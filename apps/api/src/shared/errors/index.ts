@@ -24,3 +24,4 @@ export { RunNotReadyError } from './run-not-ready-error';
 export { UploadAbortedError } from './upload-aborted-error';
 export { UploadBusyError } from './upload-busy-error';
 export { formatIssuePath, firstIssueMessage } from './zod-issue';
+export { FreeModelsUnavailableError, FreeModelsPausedError, ManagedReadOnlyError, FreePlanAnswerLimitError, FreePlanLimitError, FreePlanLockedError } from './free-plan-errors';

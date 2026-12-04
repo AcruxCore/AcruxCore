@@ -4,9 +4,11 @@ import { ApiKeysPanel } from '@/account/ApiKeysPanel';
 import { MembersPanel } from './MembersPanel';
 import { InvitesPanel } from './InvitesPanel';
 import { RecentActivityPanel } from './audit';
+import { PlanLimitsSection } from '@/plan/PlanLimitsSection';
+import { usePlan } from '@/plan/usePlan';
 
-/** Team screen: members, invites, team-scoped API keys, and a preview of the
- *  team's audit trail for the current team. */
+/** Team screen: members, the team's plan and limits, invites, team-scoped API keys, and a
+ *  preview of the team's audit trail for the current team. */
 export function TeamPage() {
   const { me, canManageTeam } = useAuth();
   const teamId = me?.team.id ?? '';
@@ -14,6 +16,7 @@ export function TeamPage() {
   const teamKeys = useTeamKeys(teamId);
   const createKey = useCreateTeamKey(teamId);
   const revokeKey = useRevokeTeamKey(teamId);
+  const { plan } = usePlan();
 
   return (
     <div className="flex flex-col gap-6">
@@ -26,6 +29,7 @@ export function TeamPage() {
       </header>
 
       <MembersPanel teamId={teamId} />
+      {plan && <PlanLimitsSection plan={plan} canManageTeam={canManageTeam} />}
       {canManageTeam && <InvitesPanel teamId={teamId} />}
       {canManageTeam && (
         <ApiKeysPanel

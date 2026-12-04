@@ -452,6 +452,26 @@ export interface GatewayCallContext {
    * deadline. Absent: the gateway's deadline applies. Never set by an external API caller.
    */
   chainDeadlineMs?: number;
+  /**
+   * Who started this call, when it may use the free plan's managed models: a signed-in,
+   * verified dashboard user (`dashboard`), the website widget (`widget`) or knowledge-base
+   * indexing (`indexing`). Absent: a managed primary is refused with 403
+   * `FREE_MODEL_NOT_ALLOWED` and managed fallbacks are skipped (spec section 2).
+   *
+   * `agent-run` is narrower: the knowledge search of any agent run, whoever started it (an API
+   * key, the SDK, an evaluation). It admits the managed **embedding** model only, so an agent
+   * moved to the team's own chat model keeps its base; a managed chat model is still refused
+   * (phase-6 FAQ Q22).
+   *
+   * Set only by in-process callers; never from a request body or header.
+   */
+  freeModelOrigin?: 'dashboard' | 'widget' | 'indexing' | 'agent-run';
+  /**
+   * True when a signed-in dashboard user whose email is not verified started this call. It grants
+   * nothing: it only changes the `FREE_MODEL_NOT_ALLOWED` message to ask for the verification
+   * that would let the call through. Set only by in-process callers, like `freeModelOrigin`.
+   */
+  unverifiedEmail?: true;
 }
 
 /** Result of a completed gateway call: the OpenAI body plus metadata for headers/logging. */

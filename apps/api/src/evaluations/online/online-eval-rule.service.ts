@@ -68,7 +68,8 @@ export class OnlineEvalRuleService {
    * @param input - Validated rule fields (name, criteria, filter, sampling, limits).
    * @returns The created rule, shaped for the API response.
    * @throws {ValidationError} If `judgeModel` doesn't resolve to a model registered
-   *   for this team, or `judgePromptId` doesn't resolve to a prompt in this team.
+   *   for this team or is a free-plan managed model, or `judgePromptId` doesn't resolve to a
+   *   prompt in this team.
    */
   async createRule(teamId: string, userId: string, input: CreateEvalRuleDto): Promise<EvalRuleResponse> {
     await assertModelRegistered(teamId, input.judgeModel);

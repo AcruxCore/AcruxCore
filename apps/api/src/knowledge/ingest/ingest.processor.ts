@@ -1,5 +1,6 @@
 import { EmbeddingService } from '../../gateway/embeddings/embedding.service';
 import { KnowledgeRepository } from '../knowledge.repository';
+import { ALLOWED_INDEXING_CALLER } from '../../free-plan/indexing-caller';
 import { chunkDocument } from './chunkers';
 import type { KbIngestJobData } from './ingest.queue';
 
@@ -42,8 +43,10 @@ export async function processKbIngest(data: KbIngestJobData): Promise<void> {
   const modelId = kb.embeddingModelId;
   await repo.setDocumentStatus(doc.id, 'processing', { error: null });
 
+  // Every route that queues this job refuses a caller that may not index on a managed model, so
+  // the job itself is allowed: it was queued by an allowed caller or by a scheduled crawl.
   const embedTexts = async (texts: string[]): Promise<number[][]> =>
-    (await embeddings.embed({ teamId: data.teamId }, modelId, texts)).vectors;
+    (await embeddings.embed({ teamId: data.teamId, ...ALLOWED_INDEXING_CALLER }, modelId, texts)).vectors;
   const settingsOf = (b: { chunkStrategy: string; chunkSize: number; chunkOverlap: number }): string =>
     `${b.chunkStrategy}/${b.chunkSize}/${b.chunkOverlap}`;
 

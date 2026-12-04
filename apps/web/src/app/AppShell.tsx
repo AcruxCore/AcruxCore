@@ -1,9 +1,16 @@
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
+import { AnswerLimitBanner } from '@/plan/AnswerLimitBanner';
+import { FreeModelsPausedBanner } from '@/plan/FreeModelsPausedBanner';
+import { usePlan } from '@/plan/usePlan';
 
-/** Authenticated app frame: fixed sidebar + top bar, scrollable content. */
+/**
+ * Authenticated app frame: fixed sidebar + top bar, scrollable content. The free plan's two
+ * account-wide notices (answers used up, free models paused) sit above every page.
+ */
 export function AppShell() {
+  const { plan } = usePlan();
   return (
     <div className="flex h-screen w-full overflow-hidden">
       <Sidebar />
@@ -11,6 +18,8 @@ export function AppShell() {
         <TopBar />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1120px] px-7 py-6">
+            <FreeModelsPausedBanner />
+            {plan && <AnswerLimitBanner plan={plan} />}
             <Outlet />
           </div>
         </main>

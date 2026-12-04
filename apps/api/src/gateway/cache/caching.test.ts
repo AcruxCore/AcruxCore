@@ -53,6 +53,9 @@ async function setupCallerWithCache(email: string, cacheTtlSeconds: number | nul
     .send({ name: 'prod-app', allowedModels: null, allowedProviders: null, cacheTtlSeconds })
     .expect(201);
 
+  // Saving the connection tested its key through the same spied fetch; that call is not under test.
+  if (jest.isMockFunction(global.fetch)) (global.fetch as jest.Mock).mockClear();
+
   return { agent, teamId, virtualKey: keyRes.body.key as string };
 }
 

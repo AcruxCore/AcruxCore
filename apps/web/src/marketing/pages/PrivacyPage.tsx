@@ -90,13 +90,21 @@ export function PrivacyPage(): ReactNode {
           response. That processing is governed by the provider's own terms and privacy policy. We do
           not use your prompts or completions to train models.
         </p>
+        <p>
+          On the free plan, calls go through our own OpenRouter key instead of yours. They include
+          the questions that visitors ask in an assistant on your website, and the pages and
+          documents the assistant reads to answer. OpenRouter then passes each call to a model
+          provider. We ask OpenRouter to use only providers that do not train on the data. OpenRouter
+          and those providers handle the data under their own terms. Connect your own provider key
+          and calls go to the provider you selected, as described above.
+        </p>
 
         <h2>6. Sharing</h2>
         <p>
           We do not sell your personal information. We share it only with service providers who help
           us run the platform (for example, hosting and infrastructure), under confidentiality
           obligations; when required by law; or as part of a business transfer, in which case we will
-          notify you. Model providers receive only the calls you choose to route to them.
+          notify you. Model providers receive only the calls you choose to route to them, and on the free plan the calls described in section 5.
         </p>
 
         <h2>7. Retention</h2>

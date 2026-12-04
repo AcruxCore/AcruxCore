@@ -3,6 +3,7 @@ import { ProviderPermanentError, ProviderTimeoutError } from '../../shared/error
 import { evalCallDeadlineMs } from '../queue/eval-call-deadline';
 import type { JudgeJobData } from '../queue';
 import { JudgeService } from '../judge/judge.service';
+import { freeModelRefusal } from './free-model-refusal';
 
 const judgeService = new JudgeService(evalCallDeadlineMs);
 
@@ -32,7 +33,7 @@ const judgeService = new JudgeService(evalCallDeadlineMs);
  *   so `finalize.processor`'s readiness check is never left waiting forever.
  * @throws {UnrecoverableError} If the job names no judge model (queued before
  *   judges were chosen per run), or the gateway answered a `ProviderPermanentError`
- *   (409) or a `ProviderTimeoutError` from the gateway's own clock (no answer within the gateway's deadline, or `evalCallDeadlineMs()` when set).
+ *   (409), refused a free-plan judge model (`FREE_MODEL_NOT_ALLOWED: …`), or a `ProviderTimeoutError` from the gateway's own clock (no answer within the gateway's deadline, or `evalCallDeadlineMs()` when set).
  *   BullMQ does not retry it.
  */
 export async function processJudge(data: JudgeJobData): Promise<void> {
@@ -66,6 +67,9 @@ export async function processJudge(data: JudgeJobData): Promise<void> {
     // A judge model whose key is refused fails the same way on every retry, and each retry
     // was one more gateway row and red trace (issue #737). Terminal on the first attempt.
     if (err instanceof ProviderPermanentError) throw new UnrecoverableError(err.message);
+    // A free-plan model as judge is refused the same way every time (spec section 2).
+    const refused = freeModelRefusal(err);
+    if (refused) throw refused;
     // A timeout already held a shared worker slot for the whole eval-call deadline, at
     // a pace the team's own upstream may set; a retry would hand it the slot again.
     // Only the gateway's own clock running out: a provider's quick 504 is retried (see cell.processor).

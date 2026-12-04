@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
+import { copyText } from '@/lib/copy-text';
 
 export interface CopyButtonProps {
   value: string;
@@ -11,22 +12,22 @@ export interface CopyButtonProps {
 /**
  * Button that copies `value` to the clipboard and briefly confirms.
  *
+ * Works on a plain-HTTP page too (see `copyText`). When the browser refuses
+ * every way of copying, the button says so instead of doing nothing, so the
+ * user knows to select the text by hand.
+ *
  * @param value - Text to copy.
- * @param label - Idle label (default "Copy"); switches to "Copied" for 1.5s.
+ * @param label - Idle label (default "Copy"); switches to "Copied" or
+ *   "Copy failed" for 1.5s.
  */
 export function CopyButton({ value, className, label = 'Copy' }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<'copied' | 'failed' | null>(null);
   return (
     <button
       type="button"
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1500);
-        } catch {
-          // Clipboard may be blocked; no-op — the value is still visible to select.
-        }
+        setResult((await copyText(value)) ? 'copied' : 'failed');
+        window.setTimeout(() => setResult(null), 1500);
       }}
       className={cn(
         'rounded-md border border-line px-2.5 py-1.5 text-[12px] font-medium text-muted',
@@ -34,7 +35,7 @@ export function CopyButton({ value, className, label = 'Copy' }: CopyButtonProps
         className,
       )}
     >
-      {copied ? 'Copied' : label}
+      {result === 'copied' ? 'Copied' : result === 'failed' ? 'Copy failed' : label}
     </button>
   );
 }

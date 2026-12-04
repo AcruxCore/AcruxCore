@@ -11,10 +11,12 @@ import prisma from '../shared/db/client';
 export class OnboardingRepository {
   /**
    * @param teamId - The team to check.
-   * @returns True when the team has saved a provider credential.
+   * @returns True when the team has saved a provider credential of its own. The free plan's
+   *   managed connection does not count, and neither does a key that failed its check: the
+   *   step means "you added a key", and whether it unlocks the plan is `/plan`'s question.
    */
   async hasCredential(teamId: string): Promise<boolean> {
-    return (await prisma.providerConnection.findFirst({ where: { teamId }, select: { id: true } })) !== null;
+    return (await prisma.providerConnection.findFirst({ where: { teamId, managed: false }, select: { id: true } })) !== null;
   }
 
   /**

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../shared/db/client';
+import { holdsAllowance } from '../free-plan/holds-allowance';
 import type { GatewayModelKind, KnowledgeBase, KnowledgeDocument, knowledge_document_status } from '@prisma/client';
 import type { ChunkInsert, ChunkRow, KnowledgeBaseWithStats, KbSearchHit } from './knowledge.types';
 
@@ -18,7 +19,7 @@ export type TablesLockScope = {
 /** A table of a tables base without its CSV text (see {@link KnowledgeRepository.listTableMeta}). */
 export type TableMeta = Pick<KnowledgeDocument, 'id' | 'knowledgeBaseId' | 'tableName' | 'rowCount' | 'columns' | 'sampleRows'>;
 
-const withModel = { embeddingModel: { select: { publicName: true } } } as const;
+const withModel = { embeddingModel: { select: { publicName: true, managed: true } } } as const;
 
 type RowWithModel = Prisma.KnowledgeBaseGetPayload<{ include: typeof withModel }>;
 
@@ -113,10 +114,11 @@ export class KnowledgeRepository {
   /**
    * @param teamId - Isolation boundary.
    * @param modelId - A gateway model id taken from a request body.
-   * @returns The model's public name and kind, or null when it is not one of this team's.
+   * @returns The model's public name, kind and whether it is a free-plan managed model, or null
+   *   when it is not one of this team's.
    */
-  async findGatewayModel(teamId: string, modelId: string): Promise<{ publicName: string; kind: GatewayModelKind } | null> {
-    return prisma.gatewayModel.findFirst({ where: { id: modelId, teamId }, select: { publicName: true, kind: true } });
+  async findGatewayModel(teamId: string, modelId: string): Promise<{ publicName: string; kind: GatewayModelKind; managed: boolean } | null> {
+    return prisma.gatewayModel.findFirst({ where: { id: modelId, teamId }, select: { publicName: true, kind: true, managed: true } });
   }
 
   /**
@@ -158,14 +160,36 @@ export class KnowledgeRepository {
    * Documents already `pending` or `processing` are left alone: a `pending` one reads the
    * base's settings when it starts, and a `processing` one re-reads them before it stores its chunks.
    *
+   * A `failed` document with no chunks holds no free-plan allowance, so it is moved only while
+   * `allowance` has room for its kind (oldest first); the rest stay `failed`.
+   *
    * @param knowledgeBaseId - Base id (already checked to be the caller's).
+   * @param allowance - Pages and documents the team may still add; null for no limit (the default).
    * @returns The ids that were changed, in no particular order.
    */
-  async markSettledDocumentsPending(knowledgeBaseId: string): Promise<string[]> {
+  async markSettledDocumentsPending(
+    knowledgeBaseId: string,
+    allowance: { websitePages: number | null; documents: number | null } = { websitePages: null, documents: null },
+  ): Promise<string[]> {
     return prisma.$transaction(async (tx) => {
       const where = { knowledgeBaseId, status: { in: ['ready', 'failed'] as knowledge_document_status[] } };
-      const rows = await tx.knowledgeDocument.findMany({ where, select: { id: true } });
-      const ids = rows.map((r) => r.id);
+      const rows = await tx.knowledgeDocument.findMany({
+        where,
+        select: { id: true, status: true, chunkCount: true, source: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const left = { ...allowance };
+      const ids = rows
+        .filter((r) => {
+          if (holdsAllowance(r)) return true;
+          const kind = r.source === 'upload' ? 'documents' : 'websitePages';
+          const room = left[kind];
+          if (room === null) return true;
+          if (room <= 0) return false;
+          left[kind] = room - 1;
+          return true;
+        })
+        .map((r) => r.id);
       await tx.knowledgeDocument.updateMany({ where: { id: { in: ids }, ...where }, data: { status: 'pending', error: null } });
       return ids;
     });

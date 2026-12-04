@@ -296,7 +296,8 @@ describe('GET /api/v1/traces/analytics', () => {
     const { agent } = await authedAgent(app);
 
     // 1) A real gateway completion (mocked provider) → T1 hook writes a gateway llm span.
-    jest.spyOn(global, 'fetch').mockResolvedValue(
+    // A fresh Response per call: saving the connection tests its key through this fetch too.
+    jest.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify(OPENAI_RESPONSE), {
         status: 200,
         headers: { 'content-type': 'application/json' },

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, responseError } from './client';
+import { api, ApiError, responseError } from './client';
 import { keys } from './queryClient';
 
 /** What a base holds: text searched by meaning, or tables queried with SQL. */
@@ -91,6 +91,8 @@ export interface KnowledgeSitemap {
   finishedAt: string | null;
   lastError: string | null;
   lastSummary: CrawlSummary | null;
+  /** `free_plan` when the last crawl left new pages out because of the free plan's page limit. */
+  limitedBy: 'free_plan' | null;
 }
 
 /** One document with its full text (the single-document route sends it). */
@@ -282,7 +284,8 @@ async function uploadFiles(kbId: string, files: File[]): Promise<KnowledgeDocume
 /** What a multi-file upload added, and each file that was refused with the reason. */
 export interface UploadOutcome {
   added: KnowledgeDocument[];
-  failed: Array<{ name: string; message: string }>;
+  /** `code` is the API's error code, when the server refused the file (e.g. `FREE_PLAN_LIMIT`). */
+  failed: Array<{ name: string; message: string; code?: string }>;
 }
 
 /**
@@ -303,7 +306,7 @@ export async function uploadOneByOne(
     try {
       outcome.added.push(...(await send([file])));
     } catch (err) {
-      outcome.failed.push({ name: file.name, message: (err as Error).message });
+      outcome.failed.push({ name: file.name, message: (err as Error).message, ...(err instanceof ApiError ? { code: err.code } : {}) });
     }
   }
   return outcome;

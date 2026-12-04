@@ -89,6 +89,29 @@ describe('judge model + judge prompt validation', () => {
       .expect(400);
   });
 
+  it('refuses the free chat model as the judge, on create and on update', async () => {
+    const saved = process.env.PLATFORM_OPENROUTER_API_KEY;
+    process.env.PLATFORM_OPENROUTER_API_KEY = 'sk-or-platform-test';
+    try {
+      // Signing up with the free plan on gives the team the managed `free-chat` model.
+      const { agent } = await authedAgent(app);
+      const refused = { code: 'VALIDATION_ERROR', message: "'free-chat' is a free model, and free models cannot grade or run evaluations. Pick a model on your own provider key." };
+
+      const created = await agent.post('/api/v1/eval-rules').send({ name: 'q', criteria: 'ok', sampleRate: 0.5, judgeModel: 'free-chat' }).expect(400);
+      expect(created.body.error).toEqual(refused);
+      expect(await prisma.evalRule.count()).toBe(0);
+
+      const judgeModel = await registerTestModel(agent);
+      const rule = await agent.post('/api/v1/eval-rules').send({ name: 'q', criteria: 'ok', sampleRate: 0.5, judgeModel }).expect(201);
+      const patched = await agent.patch(`/api/v1/eval-rules/${rule.body.id}`).send({ judgeModel: 'free-chat' }).expect(400);
+      expect(patched.body.error).toEqual(refused);
+      expect((await prisma.evalRule.findUniqueOrThrow({ where: { id: rule.body.id } })).judgeModel).toBe(judgeModel);
+    } finally {
+      if (saved === undefined) delete process.env.PLATFORM_OPENROUTER_API_KEY;
+      else process.env.PLATFORM_OPENROUTER_API_KEY = saved;
+    }
+  });
+
   it('rejects a rule with no judgeModel at all', async () => {
     const { agent } = await authedAgent(app);
     await agent.post('/api/v1/eval-rules').send({ name: 'x', criteria: 'ok' }).expect(400);

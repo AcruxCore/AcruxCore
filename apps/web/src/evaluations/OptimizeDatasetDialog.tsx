@@ -59,7 +59,7 @@ export function OptimizeDatasetDialog({ open, onOpenChange, datasetId }: Optimiz
   );
   const aliases = useAliases(promptId);
   const dataset = useDataset(datasetId);
-  const gatewayModels = useModels('chat');
+  const gatewayModels = useModels('chat', { hideFree: true });
   const optimize = useOptimize(promptId || 'unset');
   const createPrompt = useCreatePrompt();
   const toast = useToast();

@@ -71,10 +71,10 @@ describe('POST /api/v1/gateway/connections', () => {
     const row = await prisma.providerConnection.findUnique({ where: { id: res.body.id } });
     expect(row).not.toBeNull();
     // The ciphertext must not contain the plaintext key.
-    expect(Buffer.from(row!.secretCiphertext).toString('utf8')).not.toContain(OPENAI_KEY);
-    expect(Buffer.from(row!.secretCiphertext).toString('utf8')).not.toContain('sk-abcdef');
+    expect(Buffer.from(row!.secretCiphertext!).toString('utf8')).not.toContain(OPENAI_KEY);
+    expect(Buffer.from(row!.secretCiphertext!).toString('utf8')).not.toContain('sk-abcdef');
     // But it decrypts back to the exact original.
-    expect(decryptSecret(row!.secretCiphertext)).toBe(OPENAI_KEY);
+    expect(decryptSecret(row!.secretCiphertext!)).toBe(OPENAI_KEY);
   });
 
   it('emits a provider_connection_created audit event', async () => {
@@ -219,7 +219,7 @@ describe('PATCH /api/v1/gateway/connections/:id', () => {
     expect(res.body.keyLastFour).toBe('9999');
 
     const row = await prisma.providerConnection.findUnique({ where: { id: created.body.id } });
-    expect(decryptSecret(row!.secretCiphertext)).toBe(newKey);
+    expect(decryptSecret(row!.secretCiphertext!)).toBe(newKey);
   });
 
   it('emits a provider_connection_updated audit event with rotatedKey: true when the key is rotated', async () => {
@@ -435,6 +435,12 @@ describe('openai_compatible connections send config.headers to the provider (iss
       let raw = '';
       req.on('data', (c) => (raw += c));
       req.on('end', () => {
+        // Saving a connection tests its key with GET /models; that is not a call under test.
+        if (req.method === 'GET') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ data: [{ id: 'probe' }], models: [] }));
+          return;
+        }
         seen.push(req.headers);
         if (!req.headers['x-opencode-session']) {
           res.writeHead(400, { 'Content-Type': 'application/json' });

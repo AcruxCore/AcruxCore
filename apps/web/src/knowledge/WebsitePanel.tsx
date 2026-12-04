@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useCrawlSitemap, useDeleteSitemap, useSaveSitemap, useSitemap } from '@/api';
-import type { KnowledgeDocument, KnowledgeSitemap } from '@/api';
+import type { KnowledgeDocument, KnowledgeSitemap, PlanStatus } from '@/api';
+import { LockNotice } from '@/plan/LockNotice';
+import { formatCount } from '@/plan/plan-format';
+import { usePlan } from '@/plan/usePlan';
 import { ConfirmDialog } from '@/evaluations/ConfirmDialog';
 import { timeAgo } from '@/lib/format';
 import { shellSingleQuote } from '@/lib/shell-quote';
@@ -9,6 +12,21 @@ import { crawlSummaryLine, lastmodNote } from './knowledge-format';
 
 const DEFAULT_PAGES = 200;
 
+/** Why the daily refresh is off on the free plan, with the lock line. */
+export const DAILY_REFRESH_LOCK_REASON = 'Daily refresh is not on the free plan. Connect your own provider key to use this.';
+
+/**
+ * The line under a crawl that the free plan's page limit cut short.
+ *
+ * @param plan - From `GET /plan`; the numbers are the team's live usage and limit.
+ * @returns e.g. "200 of 200 pages indexed. Connect your own provider key to index more."
+ */
+export function crawlLimitLine(plan: PlanStatus): string {
+  const limit = plan.limits?.websitePages;
+  const used = formatCount(plan.usage.websitePages);
+  return `${used} of ${limit === null || limit === undefined ? 'your' : formatCount(limit)} pages indexed. Connect your own provider key to index more.`;
+}
+
 /**
  * A documents base's website: the sitemap to read, how many pages and how often, and what the
  * last crawl did. The scheduled refresh trusts the sitemap's `<lastmod>` only, which the copy
@@ -16,6 +34,7 @@ const DEFAULT_PAGES = 200;
  */
 export function WebsitePanel({ kbId, canWrite }: { kbId: string; canWrite: boolean }) {
   const sitemap = useSitemap(kbId);
+  const { plan } = usePlan();
   if (sitemap.isLoading) return null;
   return (
     <section aria-labelledby="website-heading" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
@@ -28,13 +47,27 @@ export function WebsitePanel({ kbId, canWrite }: { kbId: string; canWrite: boole
         (<span className="font-mono">&lt;lastmod&gt;</span>). Pages with no date are updated only when you click{' '}
         <strong>Re-crawl whole site</strong>.
       </p>
-      <SitemapForm kbId={kbId} saved={sitemap.data ?? null} canWrite={canWrite} />
-      {sitemap.data && <CrawlStatus kbId={kbId} sitemap={sitemap.data} canWrite={canWrite} />}
+      <SitemapForm kbId={kbId} saved={sitemap.data ?? null} canWrite={canWrite} plan={plan} />
+      {sitemap.data && <CrawlStatus kbId={kbId} sitemap={sitemap.data} canWrite={canWrite} plan={plan} />}
     </section>
   );
 }
 
-function SitemapForm({ kbId, saved, canWrite }: { kbId: string; saved: KnowledgeSitemap | null; canWrite: boolean }) {
+function SitemapForm({
+  kbId,
+  saved,
+  canWrite,
+  plan,
+}: {
+  kbId: string;
+  saved: KnowledgeSitemap | null;
+  canWrite: boolean;
+  plan: PlanStatus | null;
+}) {
+  const free = plan?.plan === 'free';
+  const maxPages = plan?.baseLimits.sitemapPages ?? 1000;
+  const pageLimit = plan?.limits?.websitePages;
+  const pagesLeft = free && pageLimit !== null && pageLimit !== undefined ? Math.max(0, pageLimit - plan!.usage.websitePages) : null;
   const toast = useToast();
   const save = useSaveSitemap(kbId);
   const [url, setUrl] = useState(saved?.url ?? '');
@@ -73,17 +106,28 @@ function SitemapForm({ kbId, saved, canWrite }: { kbId: string; saved: Knowledge
             onChange={(e) => setUrl(e.target.value)}
           />
         </Field>
-        <Field label="Page limit" htmlFor="kb-sitemap-pages" hint="The first pages listed, up to 1000.">
-          <Input id="kb-sitemap-pages" type="number" min={1} max={1000} required value={pages} onChange={(e) => setPages(e.target.value)} />
+        <Field
+          label="Page limit"
+          htmlFor="kb-sitemap-pages"
+          hint={
+            pagesLeft === null
+              ? `The first pages listed, up to ${formatCount(maxPages)}.`
+              : `The first pages listed, up to ${formatCount(maxPages)}. Free plan: ${formatCount(pagesLeft)} of ${formatCount(pageLimit!)} website pages left.`
+          }
+        >
+          <Input id="kb-sitemap-pages" type="number" min={1} max={maxPages} required value={pages} onChange={(e) => setPages(e.target.value)} />
         </Field>
         <Field label="Refresh" htmlFor="kb-sitemap-refresh" hint="Checks the sitemap for changed pages.">
           <Select id="kb-sitemap-refresh" value={refresh} onChange={(e) => setRefresh(e.target.value)}>
             <option value="">Only when I click</option>
-            <option value="24">Daily</option>
+            <option value="24" disabled={free}>
+              Daily
+            </option>
             <option value="168">Weekly</option>
           </Select>
         </Field>
       </fieldset>
+      {free && <LockNotice reason={DAILY_REFRESH_LOCK_REASON} />}
       {error && (
         <p className="text-[13px] text-danger" role="alert">
           {error}
@@ -100,7 +144,17 @@ function SitemapForm({ kbId, saved, canWrite }: { kbId: string; saved: Knowledge
   );
 }
 
-function CrawlStatus({ kbId, sitemap, canWrite }: { kbId: string; sitemap: KnowledgeSitemap; canWrite: boolean }) {
+function CrawlStatus({
+  kbId,
+  sitemap,
+  canWrite,
+  plan,
+}: {
+  kbId: string;
+  sitemap: KnowledgeSitemap;
+  canWrite: boolean;
+  plan: PlanStatus | null;
+}) {
   const toast = useToast();
   const crawl = useCrawlSitemap(kbId);
   const remove = useDeleteSitemap(kbId);
@@ -139,6 +193,7 @@ function CrawlStatus({ kbId, sitemap, canWrite }: { kbId: string; sitemap: Knowl
         )}
       </div>
       {sitemap.lastSummary && <p className="text-ink">{crawlSummaryLine(sitemap.lastSummary)}</p>}
+      {sitemap.limitedBy === 'free_plan' && plan?.plan === 'free' && <LockNotice reason={crawlLimitLine(plan)} />}
       {sitemap.lastError && (
         <p className="text-danger" role="alert">
           {sitemap.lastError}

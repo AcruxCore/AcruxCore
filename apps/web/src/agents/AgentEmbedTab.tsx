@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAgentEmbed, useSaveAgentEmbed } from '@/api';
 import type { Agent, AgentEmbed } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
 import { Button, CopyButton, Field, Input, MonoBlock, PageSpinner, Textarea, useToast } from '@/ui';
 import { parseDomainLines, snippetFor } from './embed-format';
+import { WidgetPreview } from './WidgetPreview';
 
 /**
  * The agent page's "Embed on website" tab: turn the widget on, list the sites it may run on,
@@ -194,20 +195,4 @@ function EmbedSidePanel({ saved }: { saved: AgentEmbed }) {
       {preview && <WidgetPreview publicId={saved.publicId} />}
     </aside>
   );
-}
-
-/** Loads `/widget.js` on this page for one embed, and removes it again on unmount. */
-function WidgetPreview({ publicId }: { publicId: string }) {
-  useEffect(() => {
-    const script = document.createElement('script');
-    script.src = `/widget.js?preview=${Date.now()}`;
-    script.dataset.agent = publicId;
-    script.async = true;
-    document.body.appendChild(script);
-    return () => {
-      script.remove();
-      document.querySelectorAll(`[data-acruxcore-widget="${CSS.escape(publicId)}"]`).forEach((el) => el.remove());
-    };
-  }, [publicId]);
-  return null;
 }

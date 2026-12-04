@@ -28,6 +28,8 @@ export interface KnowledgeCardProps {
   onDetach: () => void;
   /** Editors and above change settings, run the Test box and detach. */
   canWrite: boolean;
+  /** On the free plan the reranker and decision model are locked. */
+  locked?: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ export function KnowledgeCard({
   onChange,
   onDetach,
   canWrite,
+  locked = false,
 }: KnowledgeCardProps) {
   const name = base?.name ?? fallbackName;
   // Without the base, its kind is unknown: show no kind-specific settings rather than guess.
@@ -109,6 +112,7 @@ export function KnowledgeCard({
             models={models}
             rerankModels={rerankModels}
             errors={errors}
+            locked={locked}
           />
           {canWrite && <TestBox kbId={choice.knowledgeBaseId} settings={settings} />}
         </>

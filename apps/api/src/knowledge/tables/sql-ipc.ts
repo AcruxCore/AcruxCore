@@ -57,7 +57,7 @@ export type XlsxJob = { kind: 'xlsx'; dir: string; file: string; /** Stop after 
 export type XlsxResult = Array<{ sheet: string; file: string }>;
 
 /** Read the text of a PDF or Word file (`file`, in `dir`) and write it to a file in `dir`. */
-export type DocumentJob = { kind: 'document'; dir: string; file: string; format: 'pdf' | 'docx' };
+export type DocumentJob = { kind: 'document'; dir: string; file: string; format: 'pdf' | 'docx'; /** Stricter PDF page cap (the free plan's); absent means the global one. */ maxPages?: number };
 
 /** The name of the text file a document job wrote in its folder. */
 export type DocumentResult = string;

@@ -3,6 +3,10 @@ import type { GatewayModel, QuerySettings } from '@/api';
 import { Field, Input, Select } from '@/ui';
 import { noModelsOfKindHint } from '@/gateway/model-kind';
 import type { CardErrors } from '../agent-format';
+import { LockNotice } from '@/plan/LockNotice';
+
+/** Why the reranker and the decision model are off on the free plan, with the lock line. */
+export const RERANK_LOCK_REASON = 'Rerank and decision models are not on the free plan. Connect your own provider key to use this.';
 
 export interface QuerySettingsFieldsProps {
   /** Prefix for the inputs' ids, unique per card. */
@@ -15,6 +19,8 @@ export interface QuerySettingsFieldsProps {
   rerankModels: GatewayModel[];
   /** A save error to show under the field it is about. */
   errors?: CardErrors;
+  /** On the free plan: the reranker and the decision model show, turned off, with the reason. */
+  locked?: boolean;
 }
 
 /**
@@ -22,7 +28,7 @@ export interface QuerySettingsFieldsProps {
  * closest chunks, reorder them with a reranker, then let a decision model drop the ones it
  * rates as not relevant. The threshold shows only once a decision model is chosen.
  */
-export function QuerySettingsFields({ idPrefix, value, onChange, models, rerankModels, errors }: QuerySettingsFieldsProps) {
+export function QuerySettingsFields({ idPrefix, value, onChange, models, rerankModels, errors, locked = false }: QuerySettingsFieldsProps) {
   const set = (patch: Partial<QuerySettings>) => onChange({ ...value, ...patch });
 
   return (
@@ -49,7 +55,7 @@ export function QuerySettingsFields({ idPrefix, value, onChange, models, rerankM
             : 'Reorders the closest chunks by relevance, billed to your Jina key.'
         }
       >
-        <Select id={`${idPrefix}-rerank`} value={value.rerankModelId ?? ''} onChange={(e) => set({ rerankModelId: e.target.value || null })}>
+        <Select id={`${idPrefix}-rerank`} disabled={locked} value={value.rerankModelId ?? ''} onChange={(e) => set({ rerankModelId: e.target.value || null })}>
           <option value="">Off</option>
           {rerankModels.map((m) => (
             <option key={m.id} value={m.id}>
@@ -64,7 +70,7 @@ export function QuerySettingsFields({ idPrefix, value, onChange, models, rerankM
         error={errors?.decider}
         hint={models.length === 0 && value.deciderModelId === null ? noModelsOfKindHint('decision') : 'Drops chunks it rates as not relevant.'}
       >
-        <Select id={`${idPrefix}-decider`} value={value.deciderModelId ?? ''} onChange={(e) => set({ deciderModelId: e.target.value || null })}>
+        <Select id={`${idPrefix}-decider`} disabled={locked} value={value.deciderModelId ?? ''} onChange={(e) => set({ deciderModelId: e.target.value || null })}>
           <option value="">Off</option>
           {models.map((m) => (
             <option key={m.id} value={m.id}>
@@ -87,6 +93,11 @@ export function QuerySettingsFields({ idPrefix, value, onChange, models, rerankM
           isValid={(n) => n >= 0 && n <= 1}
           onValid={(n) => set({ deciderThreshold: n })}
         />
+      )}
+      {locked && (
+        <div className="sm:col-span-3">
+          <LockNotice reason={RERANK_LOCK_REASON} />
+        </div>
       )}
     </div>
   );

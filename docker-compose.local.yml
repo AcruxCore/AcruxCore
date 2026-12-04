@@ -123,6 +123,18 @@ services:
       SQL_MEMORY_LIMIT: ${SQL_MEMORY_LIMIT:-}
       # Optional. File uploads held in memory at once, until each is processed; past it 503 UPLOAD_BUSY.
       UPLOAD_MAX_IN_FLIGHT: ${UPLOAD_MAX_IN_FLIGHT:-}
+      # Optional free plan (models on our OpenRouter key). Blank key: no free plan; a blank
+      # limit or model means its default. See .env.docker.example.
+      PLATFORM_OPENROUTER_API_KEY: ${PLATFORM_OPENROUTER_API_KEY:-}
+      FREE_PLAN_CHAT_MODEL: ${FREE_PLAN_CHAT_MODEL:-}
+      FREE_PLAN_EMBEDDING_MODEL: ${FREE_PLAN_EMBEDDING_MODEL:-}
+      FREE_PLAN_BASE_URL: ${FREE_PLAN_BASE_URL:-}
+      FREE_PLAN_ANSWERS_PER_MONTH: ${FREE_PLAN_ANSWERS_PER_MONTH:-}
+      FREE_PLAN_WEBSITE_PAGES: ${FREE_PLAN_WEBSITE_PAGES:-}
+      FREE_PLAN_DOCUMENTS: ${FREE_PLAN_DOCUMENTS:-}
+      FREE_PLAN_PDF_PAGES: ${FREE_PLAN_PDF_PAGES:-}
+      FREE_PLAN_SPREADSHEET_FILES: ${FREE_PLAN_SPREADSHEET_FILES:-}
+      FREE_PLAN_SPREADSHEET_MB: ${FREE_PLAN_SPREADSHEET_MB:-}
       # Blank means "generate one on first boot" (see the header), never a
       # fixed value: Better Auth signs tokens that sign their holder in with it.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
@@ -167,6 +179,18 @@ services:
       EMAIL_TRANSPORT: none
       APP_URL: ${APP_URL:-http://localhost:${WEB_PORT:-8080}}
       DIGEST_ENABLED: 'false'
+      # The free plan's key and settings: knowledge ingestion runs here and embeds with the
+      # managed model, so the worker needs the same values as the API. Blank means unset.
+      PLATFORM_OPENROUTER_API_KEY: ${PLATFORM_OPENROUTER_API_KEY:-}
+      FREE_PLAN_CHAT_MODEL: ${FREE_PLAN_CHAT_MODEL:-}
+      FREE_PLAN_EMBEDDING_MODEL: ${FREE_PLAN_EMBEDDING_MODEL:-}
+      FREE_PLAN_BASE_URL: ${FREE_PLAN_BASE_URL:-}
+      FREE_PLAN_ANSWERS_PER_MONTH: ${FREE_PLAN_ANSWERS_PER_MONTH:-}
+      FREE_PLAN_WEBSITE_PAGES: ${FREE_PLAN_WEBSITE_PAGES:-}
+      FREE_PLAN_DOCUMENTS: ${FREE_PLAN_DOCUMENTS:-}
+      FREE_PLAN_PDF_PAGES: ${FREE_PLAN_PDF_PAGES:-}
+      FREE_PLAN_SPREADSHEET_FILES: ${FREE_PLAN_SPREADSHEET_FILES:-}
+      FREE_PLAN_SPREADSHEET_MB: ${FREE_PLAN_SPREADSHEET_MB:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -1,5 +1,6 @@
 import type { ProviderConnection, GatewayModel } from '@prisma/client';
 import { ModelsRepository } from '../models/models.repository';
+import { withCurrentManagedSettings } from '../../free-plan/current-managed-settings';
 import { ProviderError, gatewayChainDeadlineMs } from '../providers/adapter';
 import { withoutRefusedReasoningEffort } from '../providers/refused-params';
 import type { NormalizedRequest, NormalizedResponse } from '../providers/types';
@@ -22,7 +23,9 @@ export interface ResolvedDeployment {
  * @param teamId - The team whose registry to look up.
  * @param publicName - The `model` string from the request.
  * @returns Ordered deployments; empty when the public name is not registered
- *   (caller maps empty → 400 MODEL_NOT_REGISTERED).
+ *   (caller maps empty → 400 MODEL_NOT_REGISTERED). A managed (free-plan) deployment carries the
+ *   server's current upstream model and base URL, not the stored ones (see
+ *   {@link withCurrentManagedSettings}), for both the complete and the stream path.
  */
 export async function resolveDeployments(
   teamId: string,
@@ -39,7 +42,7 @@ export async function resolveDeployments(
     seen.add(fb.fallbackModel.id);
     chain.push({ model: fb.fallbackModel, credential: fb.fallbackModel.credential });
   }
-  return chain;
+  return chain.map((d) => withCurrentManagedSettings(d));
 }
 
 // ── Retry/backoff tuning (process-local; single instance in v1) ───────────────

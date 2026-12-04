@@ -4,6 +4,7 @@ import { createApp } from './app';
 import { assertMasterKey } from './src/gateway/connections/crypto';
 import { assertEmailConfig, assertUnsubscribeSecret } from './src/email';
 import { assertAuthConfig } from './src/shared/auth';
+import { assertFreePlanConfig } from './src/free-plan';
 import { AuthRepository, FirstRunService } from './src/auth';
 import { setSelfBaseUrl } from './src/mcp';
 
@@ -19,6 +20,9 @@ assertUnsubscribeSecret();
 // Sessions and claim tokens are signed with BETTER_AUTH_SECRET. Missing it in
 // production would mean nobody can sign in, so refuse to start instead.
 assertAuthConfig();
+// A free-plan limit that is not a whole number or `unlimited` must stop the start, never
+// fall back to a default silently (it could give away everything, or nothing).
+assertFreePlanConfig();
 
 // `API_PORT` is the repo-wide name for this port (root `.env`): Compose maps it
 // to the host, and `apps/web/vite.config.ts` points its dev proxy at it. `PORT`

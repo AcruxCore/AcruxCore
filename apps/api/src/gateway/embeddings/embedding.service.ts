@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { getAdapter, ProviderError } from '../providers/adapter';
-import { decryptStoredSecret } from '../connections/crypto';
+import { resolveConnectionSecret } from '../connections/connection-secret';
 import { connectionHeaders } from '../connections/connection-headers';
+import { assertFreeEmbeddingAllowed } from '../../free-plan/free-model-guard';
+import { managedRequestFields } from '../../free-plan/managed-request-fields';
+import { withCurrentManagedSettings } from '../../free-plan/current-managed-settings';
+import { ConnectionsRepository } from '../connections/connections.repository';
+import { markServedConnectionVerified } from '../connections/mark-served-connection-verified';
 import { GatewayRepository } from '../completions/gateway.repository';
+import { pausedErrorForManaged402 } from '../../free-plan/platform-key-alert';
 import { mapProviderError } from '../completions/gateway.service';
 import type { GatewayCallContext } from '../completions/completions.types';
 import { checkAndRecord, recordTokens } from '../budgets/rate-limiter';
@@ -29,6 +35,7 @@ export class EmbeddingService {
     private readonly gatewayRepo = new GatewayRepository(),
     private readonly spans = new SpansRepository(),
     private readonly budgets = new BudgetsRepository(),
+    private readonly connections = new ConnectionsRepository(),
   ) {}
 
   /**
@@ -40,7 +47,8 @@ export class EmbeddingService {
    * @param trace - When given, an `embedding` span is appended under this parent.
    * @returns The vectors in input order, plus usage and cost.
    * @throws {NotFoundError} The model is not one of this team's.
-   * @throws {ForbiddenError} The key's model or provider allow-list excludes it.
+   * @throws {ForbiddenError} The key's model or provider allow-list excludes it, or 403
+   *   `FREE_MODEL_NOT_ALLOWED` for a managed model when `ctx.freeModelOrigin` is unset.
    * @throws {RateLimitedError} The key's RPM/TPM window is exhausted, before any batch or
    *   between two (each batch counts as one request); the batches already sent are recorded.
    * @throws {AppError} 422 `EMBEDDINGS_UNSUPPORTED` for a provider with no embeddings API;
@@ -54,6 +62,9 @@ export class EmbeddingService {
   ): Promise<EmbeddingResult> {
     const model = await this.repo.findModel(ctx.teamId, modelId);
     if (!model) throw new NotFoundError('Embedding model not found.');
+    // The free plan's origin rule (spec section 2): free-embedding for dashboard search, the
+    // widget, indexing and the knowledge search of any agent run.
+    assertFreeEmbeddingAllowed(ctx, model);
     this.assertAllowed(ctx, model);
 
     const adapter = getAdapter(model.credential.provider);
@@ -75,11 +86,13 @@ export class EmbeddingService {
     // The first batch is admitted before the try: refused there, nothing was sent or billed.
     admitBatch();
 
-    const config = (model.credential.config ?? {}) as Record<string, unknown>;
+    // A managed connection's base URL is the server's current setting, not the stored one.
+    const config = (withCurrentManagedSettings({ model, credential: model.credential }).credential.config ?? {}) as Record<string, unknown>;
     const creds = {
-      apiKey: decryptStoredSecret(model.credential.secretCiphertext, 'provider_credential', model.credential.label),
+      apiKey: resolveConnectionSecret(model.credential),
       baseUrl: typeof config['base_url'] === 'string' ? (config['base_url'] as string) : undefined,
       headers: connectionHeaders(model.credential.config, model.credential.id),
+      bodyFields: managedRequestFields(model.credential),
     };
 
     const requestId = randomUUID();
@@ -108,12 +121,15 @@ export class EmbeddingService {
       // them, or a retried ingest pays for them again while usage and budgets show $0. A
       // batch refused by the rate limit lands here too, after the batches already billed.
       await this.record(ctx, model, requestId, startedAt, inputs.length, promptTokens, costOf(promptTokens), 'error', err, usageEstimated, trace);
-      if (err instanceof ProviderError) throw mapProviderError(err, err.retriable);
+      if (err instanceof ProviderError)
+        throw pausedErrorForManaged402(model.credential, err.status, ctx.teamId) ?? mapProviderError(err, err.retriable);
       throw err;
     }
 
     const costUsd = costOf(promptTokens);
     await this.record(ctx, model, requestId, startedAt, inputs.length, promptTokens, costUsd, 'success', null, usageEstimated, trace);
+    // The provider accepted the key, so an untested own connection is now verified.
+    await markServedConnectionVerified(this.connections, model.credential);
     return {
       vectors,
       dimensions: vectors[0]?.length ?? 0,

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ProviderError } from '../providers/adapter';
 import type { ProviderCredentials } from '../providers/types';
-import { decryptStoredSecret } from '../connections/crypto';
+import { resolveConnectionSecret } from '../connections/connection-secret';
 import { GatewayRepository } from '../completions/gateway.repository';
 import type { GatewayCallContext } from '../completions/completions.types';
 import { checkAndRecord, recordTokens } from '../budgets/rate-limiter';
@@ -14,6 +14,8 @@ import { getRerankAdapter } from './rerank-adapters';
 import { rerankCost } from './rerank-cost';
 import { BudgetsRepository } from '../budgets/budgets.repository';
 import { notifyBudgetCrossings } from '../budgets/notify-budget-crossings';
+import { ConnectionsRepository } from '../connections/connections.repository';
+import { markServedConnectionVerified } from '../connections/mark-served-connection-verified';
 
 /** A {@link RerankService.rerank} answer: the ranking, its cost and the usage row it was logged under. */
 export interface LoggedRerankResult extends Omit<RerankResponse, 'model'> {
@@ -46,6 +48,7 @@ export class RerankService {
     private readonly repo = new EmbeddingRepository(),
     private readonly gatewayRepo = new GatewayRepository(),
     private readonly budgets = new BudgetsRepository(),
+    private readonly connections = new ConnectionsRepository(),
   ) {}
 
   /**
@@ -100,6 +103,8 @@ export class RerankService {
 
     const costUsd = rerankCost(model, out);
     await this.record(ctx, model, requestId, startedAt, documents.length, out.tokens, costUsd, null, out.model, out.searchUnits);
+    // The provider accepted the key, so an untested own connection is now verified.
+    await markServedConnectionVerified(this.connections, model.credential);
     return {
       results: out.results,
       tokens: out.tokens,
@@ -152,7 +157,7 @@ export class RerankService {
   private credentials(model: ModelWithCredential): ProviderCredentials {
     const config = (model.credential.config ?? {}) as Record<string, unknown>;
     return {
-      apiKey: decryptStoredSecret(model.credential.secretCiphertext, 'provider_credential', model.credential.label),
+      apiKey: resolveConnectionSecret(model.credential),
       baseUrl: typeof config['base_url'] === 'string' ? (config['base_url'] as string) : undefined,
       headers: connectionHeaders(model.credential.config, model.credential.id),
     };

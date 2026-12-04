@@ -4,6 +4,8 @@ import { KnowledgeService } from './knowledge.service';
 import { TablesService } from './tables/tables.service';
 import { QueryTablesSchema } from './tables/tables.types';
 import { CreateKnowledgeBaseSchema, SearchKnowledgeBaseSchema, UpdateKnowledgeBaseSchema } from './knowledge.types';
+import { freeModelCallerOf } from '../free-plan/dashboard-origin';
+import { indexingCallerOf } from '../free-plan/indexing-caller';
 
 /** HTTP handlers for knowledge-base management: validate → service → respond. */
 export class KnowledgeController {
@@ -16,7 +18,7 @@ export class KnowledgeController {
     try {
       const parsed = CreateKnowledgeBaseSchema.safeParse(req.body);
       if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
-      res.status(201).json(await this.service.create(req.teamId!, req.user?.id ?? null, parsed.data));
+      res.status(201).json(await this.service.create(req.teamId!, req.user?.id ?? null, parsed.data, await indexingCallerOf(req)));
     } catch (err) {
       next(err);
     }
@@ -42,7 +44,7 @@ export class KnowledgeController {
     try {
       const parsed = UpdateKnowledgeBaseSchema.safeParse(req.body);
       if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
-      res.json(await this.service.update(req.teamId!, req.user?.id ?? null, req.params.id, parsed.data));
+      res.json(await this.service.update(req.teamId!, req.user?.id ?? null, req.params.id, parsed.data, await indexingCallerOf(req)));
     } catch (err) {
       next(err);
     }
@@ -59,14 +61,17 @@ export class KnowledgeController {
 
   /**
    * Runs behind `gatewayAuth`, so `req.gateway` carries the caller's key scope: its allow-lists
-   * and RPM limit apply to the embedding, rerank and decision calls.
+   * and RPM limit apply to the embedding, rerank and decision calls. Only a verified dashboard
+   * session may search a base on the free plan's managed embedding model.
    */
   search = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const parsed = SearchKnowledgeBaseSchema.safeParse(req.body);
       if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
       const { query, ...settings } = parsed.data;
-      const { hits, dropped, stages } = await this.service.search(req.gateway!, req.params.id, query, settings);
+      // Dashboard search may embed with free-embedding; an API-key or virtual-key search may not.
+      const ctx = { ...req.gateway!, ...freeModelCallerOf(req) };
+      const { hits, dropped, stages } = await this.service.search(ctx, req.params.id, query, settings);
       res.json({ data: hits, dropped, stages });
     } catch (err) {
       next(err);

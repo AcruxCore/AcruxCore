@@ -409,7 +409,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
             'Self-hosted AcruxCore has no license fee, so you pay only for your own servers and for the model providers you use. The full platform is Apache 2.0, with no folder under a separate paid license.',
           ],
           [
-            'Hosted AcruxCore is free to use, with no credit card required at sign-up.',
+            'Hosted AcruxCore is free to use, with no credit card required at sign-up. You can start on models we provide, with limits, or connect your own provider key to remove them.',
           ],
           [
             'AcruxCore does not mark up model tokens. Connect your own provider credentials and pay the provider’s rates. The gateway records the cost of each call and adds nothing to it.',

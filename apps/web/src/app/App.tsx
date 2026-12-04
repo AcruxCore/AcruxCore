@@ -31,6 +31,8 @@ import { AgentListPage } from '@/agents/AgentListPage';
 import { AgentEditorPage } from '@/agents/AgentEditorPage';
 import { AgentChatPage } from '@/agents/AgentChatPage';
 import { SecretsPage } from '@/secrets/SecretsPage';
+import { UnlockPage } from '@/plan/UnlockPage';
+import { WebsiteSetupPage } from '@/onboarding/website/WebsiteSetupPage';
 import {
   TraceDetailPage,
   TraceListPage,
@@ -118,6 +120,8 @@ export function App() {
         <Route path="/getting-started" element={<GettingStartedPage />} />
         <Route path="/prompts" element={<PromptListPage />} />
         <Route path="/prompts/:id" element={<PromptDetailPage />} />
+        <Route path="/setup/website" element={<WebsiteSetupPage />} />
+        <Route path="/unlock" element={<UnlockPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/team/audit" element={<TeamAuditPage />} />
         <Route path="/account" element={<AccountPage />} />

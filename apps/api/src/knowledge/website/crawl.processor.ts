@@ -5,6 +5,8 @@ import { KnowledgeRepository } from '../knowledge.repository';
 import { positiveIntFromEnv } from '../../shared/env';
 import { enqueueManyOrFail, KB_INGEST_STALE_MINUTES } from '../ingest/enqueue-or-fail';
 import { extractText } from '../ingest/extract-text';
+import { freePdfPageCap, remainingAllowance } from '../../free-plan/content-allowance';
+import { holdsAllowance } from '../../free-plan/holds-allowance';
 import { MAX_DOCUMENT_BYTES } from '../documents/documents.types';
 import { extractPage, MIN_PAGE_WORDS } from './extract-page';
 import { fetchPage, PageFetchError } from './page-fetch';
@@ -152,6 +154,15 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
 
   const robots = new RobotsRules();
   const existing = await sites.pages(kb.id);
+  // The free plan's page limit is team-wide. Pages already in this base that hold allowance are
+  // refreshed freely, so a crawl never removes anything because of it. A new page, or one that
+  // failed with no chunks (see `holdsAllowance`), takes a slot just before it is fetched, and gives
+  // it back when the fetch fails (an error page, a PDF over the page cap), since a failed page
+  // counts for nothing. A page that finds no slot left is not read, and the crawl is `limitedBy`.
+  let slots = await remainingAllowance(sitemap.teamId, 'websitePages');
+  const pdfCap = await freePdfPageCap(sitemap.teamId);
+  const overLimit = new Set<string>();
+  const fullList = listed;
   const summary: CrawlSummary = {
     listed: listed.length,
     withoutLastmod: listed.filter((u) => u.lastmod === null).length,
@@ -168,6 +179,12 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
   let gone = false;
   const stuckBefore = new Date(Date.now() - KB_INGEST_STALE_MINUTES * 60_000);
 
+  // A page needs an allowance slot when a limit applies and it holds none yet (new, or failed with no chunks).
+  const needsSlot = (u: SitemapUrl): boolean => {
+    const doc = existing.get(u.loc);
+    return slots !== null && !(doc && holdsAllowance(doc));
+  };
+
   const visit = async (u: SitemapUrl): Promise<void> => {
     const doc = existing.get(u.loc);
     const indexing = doc !== undefined && (doc.status === 'pending' || doc.status === 'processing');
@@ -180,10 +197,19 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
       summary.skipped++;
       return;
     }
-    const outcome = await readPage(sitemap.teamId, u.loc, robots);
+    const takesSlot = needsSlot(u);
+    if (takesSlot) {
+      if (slots! <= 0) {
+        overLimit.add(u.loc);
+        return;
+      }
+      slots!--;
+    }
+    const outcome = await readPage(sitemap.teamId, u.loc, robots, pdfCap);
     const now = new Date();
     const common = { sitemapLastmod: u.lastmod, fetchedAt: now };
     if (outcome.kind === 'failed') {
+      if (takesSlot) slots!++;
       summary.failed++;
       const saved = await save(sitemap, kb.id, doc, u.loc, { ...common, status: 'failed', error: outcome.error }, { title: '', text: '', mimeType: 'text/markdown' }, stuckBefore);
       if (saved === 'gone') gone = true;
@@ -220,7 +246,12 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
   let notReached = 0;
   for (let i = 0; i < listed.length && !gone; i += PAGE_CONCURRENCY) {
     if (Date.now() >= deadline) {
-      notReached = listed.length - i;
+      // A page that needed a slot when none is left could not have been read on the free plan,
+      // so it is left out for the limit, not counted as not reached.
+      for (const u of listed.slice(i)) {
+        if (needsSlot(u) && slots! <= 0) overLimit.add(u.loc);
+        else notReached++;
+      }
       break;
     }
     if (!(await sites.isLive(sitemap.id, sitemap.url))) {
@@ -236,11 +267,19 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
     await finishCrawl(sitemap.id, startedAt, { summary: null, error: null });
     return;
   }
-  summary.removed = await sites.deleteUnlisted(kb.id, listed.map((u) => u.loc));
+  if (overLimit.size > 0) {
+    // Pages left out for the free plan's limit are not counted as listed, and the crawl says why
+    // (left out otherwise, so a team off the free plan sees today's summary).
+    const kept = listed.filter((u) => !overLimit.has(u.loc));
+    summary.listed = kept.length;
+    summary.withoutLastmod = kept.filter((u) => u.lastmod === null).length;
+    summary.limitedBy = 'free_plan';
+  }
+  summary.removed = await sites.deleteUnlisted(kb.id, fullList.map((u) => u.loc));
   if (toIngest.length > 0) await enqueueManyOrFail(knowledge, sitemap.teamId, toIngest);
   const error =
     notReached > 0
-      ? `The crawl stopped at its time limit of ${formatDuration(budgetSeconds)} before reading ${notReached} of the ${listed.length} listed pages. The next crawl adds the new ones among them.`
+      ? `The crawl stopped at its time limit of ${formatDuration(budgetSeconds)} before reading ${notReached} of the ${summary.listed} listed pages. The next crawl adds the new ones among them.`
       : null;
   await finishCrawl(sitemap.id, startedAt, { summary, error });
 }
@@ -261,7 +300,7 @@ type PageOutcome =
   | { kind: 'failed'; error: string };
 
 // Fetches and reads one page; never throws, so one bad page cannot stop the crawl.
-async function readPage(teamId: string, url: string, robots: RobotsRules): Promise<PageOutcome> {
+async function readPage(teamId: string, url: string, robots: RobotsRules, pdfCap: number | undefined): Promise<PageOutcome> {
   const verdict = await robots.check(url);
   if (!verdict.allowed) return { kind: 'failed', error: verdict.reason };
   try {
@@ -276,7 +315,7 @@ async function readPage(teamId: string, url: string, robots: RobotsRules): Promi
       ({ title, words } = page);
       text = page.markdown;
     } else if (res.contentType === 'application/pdf') {
-      text = await extractText(teamId, 'page.pdf', res.body);
+      text = await extractText(teamId, 'page.pdf', res.body, pdfCap);
       mimeType = 'application/pdf';
       words = text.split(/\s+/).filter(Boolean).length;
     } else {

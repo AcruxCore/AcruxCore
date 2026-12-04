@@ -163,14 +163,6 @@ export function LandingPage(): ReactNode {
                   'height:7px;width:7px;border-radius:2px;background:var(--accent);box-shadow:0 0 8px var(--accent-dim);animation:acx-pulse 2.6s ease-in-out infinite;',
                 )}
               />
-              <span
-                style={cssToStyle(
-                  'font-weight:700;letter-spacing:.04em;color:var(--accent);text-transform:uppercase;font-size:11px;',
-                )}
-              >
-                Beta
-              </span>
-              <span style={cssToStyle('color:var(--line);')}>·</span>
               <span>Open source</span>
               <span style={cssToStyle('color:var(--line);')}>·</span>
               <span>LLMOps platform for engineering teams</span>

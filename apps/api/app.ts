@@ -43,6 +43,8 @@ import { notificationsRouter } from './src/notifications';
 import { mcpRouter } from './src/mcp';
 import { unsubscribeRouter } from './src/email/unsubscribe';
 import { onboardingRouter } from './src/onboarding';
+import { freePlanRouter } from './src/free-plan';
+import { websiteSetupRouter } from './src/website-setup';
 import { knowledgeRouter, documentsRouter, websiteRouter } from './src/knowledge';
 import { agentsRouter, agentRunsRouter, agentConversationsRouter, agentEmbedRouter, agentLeadsRouter, embedPublicRouter } from './src/agents';
 import { errorMiddleware } from './src/shared/middleware';
@@ -192,6 +194,8 @@ export function createApp(): express.Application {
   app.use('/api/v1', apiKeysRouter);
   // Getting-started status: GET /api/v1/onboarding
   app.use('/api/v1', onboardingRouter);
+  // The team's plan, free-plan limits and usage: GET /api/v1/plan
+  app.use('/api/v1', freePlanRouter);
   // Import must be mounted BEFORE prompts/:id routes so "import" isn't matched as an ID
   app.use('/api/v1', importRouter);
   app.use('/api/v1', promptsRouter);
@@ -205,6 +209,8 @@ export function createApp(): express.Application {
   app.use('/api/v1', agentConversationsRouter);
   app.use('/api/v1', agentLeadsRouter);
   app.use('/api/v1', agentEmbedRouter);
+  // "Add an assistant to your website": POST /api/v1/website-setup(/discover)
+  app.use('/api/v1', websiteSetupRouter);
   // Tool analytics (TC7): GET /api/v1/tools/analytics — MUST be mounted BEFORE
   // toolsRouter, which registers GET /tools/:id, or "analytics" gets matched as :id.
   app.use('/api/v1', toolAnalyticsRouter);

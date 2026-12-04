@@ -264,6 +264,22 @@ export interface ProviderConnectionDto {
   provider: ProviderKind;
   label: string;
   keyLastFour: string;
+  /** True on the free plan's connection: read-only to the team, its key never stored. */
+  managed: boolean;
+  /** When the key last passed a check; null until then. Only a verified own key leaves the free plan. */
+  verifiedAt: Date | null;
+  /**
+   * Why the check failed. Set only on the response of the create or key-change call that ran it;
+   * every later read returns null, and `verifiedAt: null` is what says "not verified".
+   */
+  verifyError: string | null;
+  /**
+   * Set instead of `verifyError` when the check could not run yet (the connection has no model to
+   * call) or could not finish (the model's call answered neither a pass nor 401/403): a neutral
+   * next step, not a failure. Like `verifyError`, only on the create or key-change
+   * response; null on every later read.
+   */
+  verifyNote: string | null;
   config: Record<string, unknown>;
   createdBy: string;
   createdAt: Date;
@@ -285,4 +301,23 @@ export interface ConnectionModelsResult {
   models?: ListedModel[];
   /** Why the list could not be read. Present when not `ok`. */
   error?: string;
+}
+
+/**
+ * Result of testing a connection's key. Three outcomes:
+ * - passed: `{ verified: true, error: null, note: null }`;
+ * - failed: `{ verified: false, error: <the provider's reason>, note: null }`;
+ * - could not test yet: `{ verified: false, error: null, note }`. The key was not tried, because
+ *   the connection has no model to call and its host's model list proves nothing. Not a failure:
+ *   a client shows `note` neutrally, and the key is tested again by `POST /verify` once a model
+ *   exists, or verified by that model's first successful call. The same shape, with a different
+ *   `note`, when the call on a model answered a status other than 401 or 403, timed out or could
+ *   not connect: the test could not finish, and the key counts after its first successful call.
+ */
+export interface ConnectionVerifyResult {
+  verified: boolean;
+  /** Why the key did not pass; null when it passed or was not tried. */
+  error: string | null;
+  /** Why the key could not be tested, or the test not finished, and what follows; null otherwise. */
+  note: string | null;
 }

@@ -703,9 +703,16 @@ model ProviderConnection {
   teamId           String        @map("team_id") @db.Uuid
   provider         provider_kind
   label            String
-  secretCiphertext Bytes         @map("secret_ciphertext")
+  /// Null only on a managed row: its key is read from the server's env at call time.
+  secretCiphertext Bytes?        @map("secret_ciphertext")
   keyLastFour      String        @map("key_last_four")
   config           Json          @default("{}")
+  /// True on the connection the free plan provides (phase-6 free plan). A team cannot edit
+  /// or delete it, and its key is `PLATFORM_OPENROUTER_API_KEY`, never stored.
+  managed          Boolean       @default(false)
+  /// When a real call through this connection last succeeded. Only a team's own connection
+  /// with this set lifts the free plan's limits.
+  verifiedAt       DateTime?     @map("verified_at") @db.Timestamptz(6)
   createdBy        String        @map("created_by") @db.Uuid
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -782,6 +789,9 @@ model GatewayModel {
   searchPricePerK      Decimal?         @map("search_price_per_k") @db.Decimal(12, 4)
   /// What the model is for; each picker and each save check accepts only its own kind.
   kind                 GatewayModelKind @default(chat)
+  /// True on the free plan's provided models (on the team's managed connection). Read-only to
+  /// the team, and never a fallback target.
+  managed              Boolean          @default(false)
   createdBy            String           @map("created_by") @db.Uuid
   createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -1780,6 +1790,8 @@ model AgentRun {
   totalTokens     Int?             @map("total_tokens")
   costUsd         Decimal?         @map("cost_usd") @db.Decimal(18, 9)
   error           Json?
+  /// True when the run's model is the free plan's managed chat model: one free answer.
+  freeModel       Boolean          @default(false) @map("free_model")
   createdBy       String?          @map("created_by") @db.Uuid
   startedAt       DateTime         @default(now()) @map("started_at") @db.Timestamptz(6)
   endedAt         DateTime?        @map("ended_at") @db.Timestamptz(6)
@@ -1791,6 +1803,8 @@ model AgentRun {
 
   @@index([agentId, startedAt], map: "idx_agent_runs_agent")
   @@index([conversationId, startedAt], map: "idx_agent_runs_conversation")
+  /// Counts a team's free answers this month.
+  @@index([teamId, freeModel, startedAt], map: "idx_agent_runs_team_free_model")
   /// Plus the partial index `idx_agent_runs_running` on (started_at) WHERE status = 'running',
   /// for the abandoned-run sweep (raw SQL, migration
   /// `20261204110000_agent_name_unique_and_running_index`), which Prisma cannot express.

@@ -285,9 +285,35 @@ export interface ProviderConnection {
   label: string;
   keyLastFour: string;
   config: ConnectionConfig;
+  /**
+   * True on the free plan's connection ("Free models"), which the server owns: the team cannot
+   * edit, delete or list models on it.
+   */
+  managed: boolean;
+  /** When a real call through this key last succeeded; null until one has. Only a verified key unlocks the free plan. */
+  verifiedAt: string | null;
+  /** Why the key check failed; sent only on the create and update responses, null otherwise. */
+  verifyError?: string | null;
+  /**
+   * Why the key could not be tested yet (no model on it), as a neutral next step; sent only on
+   * the create and update responses, null otherwise.
+   */
+  verifyNote?: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * Response of `POST /gateway/connections/:id/verify`: one real call through the key. Passed,
+ * failed (`error`), or not tested yet (`note`, when the key has no model to call).
+ */
+export interface ConnectionVerifyResult {
+  verified: boolean;
+  /** The provider's reason when the key was tried and failed; null otherwise. */
+  error: string | null;
+  /** Why the key could not be tested yet, as a neutral next step; null otherwise. */
+  note: string | null;
 }
 
 export interface CreateConnectionInput {
@@ -336,6 +362,8 @@ export interface GatewayModel {
   /** USD per 1,000 searches, for a rerank model billed per search; null when unset. */
   searchPricePerK: number | null;
   kind: GatewayModelKind;
+  /** True on the free plan's provided models: read-only to the team, shown with a "Free" label. */
+  managed: boolean;
   fallbacks: { id: string; publicName: string }[];
   createdAt: string;
   updatedAt: string;
@@ -1798,4 +1826,81 @@ export interface ToDatasetInput {
 export interface ToDatasetResult {
   id: string;
   exampleCount: number;
+}
+
+// ── Plan (free plan, own key, or none) ──────────────────────────────────────
+/** One free-plan limit: a whole number, or null when the server set it to `unlimited`. */
+export type PlanLimit = number | null;
+
+/**
+ * Which plan the team is on.
+ * - `none`: this server provides no free models.
+ * - `free`: free models, with limits, until the team connects a working key of its own.
+ * - `own_key`: the team has a working key of its own; the content limits and locks are off.
+ */
+export type PlanKind = 'none' | 'free' | 'own_key';
+
+/** The free plan's limits as this server sets them. */
+export interface FreePlanLimits {
+  answersPerMonth: PlanLimit;
+  websitePages: PlanLimit;
+  documents: PlanLimit;
+  pdfPages: PlanLimit;
+  spreadsheetFiles: PlanLimit;
+  /** In bytes. */
+  spreadsheetBytes: PlanLimit;
+}
+
+/** What the team uses now. */
+export interface PlanUsage {
+  /** Answers on the free chat model since the start of this UTC month. */
+  answersThisMonth: number;
+  websitePages: number;
+  documents: number;
+  spreadsheetFiles: number;
+  /** In bytes. */
+  spreadsheetBytes: number;
+}
+
+/** The limits every team has, on every plan. */
+export interface BaseLimits {
+  /** Pages one website reads at most. */
+  sitemapPages: number;
+  filesPerUpload: number;
+  /** Bytes per uploaded file. */
+  fileBytes: number;
+  pdfPages: number;
+  /** Tables per spreadsheet base. */
+  tableFiles: number;
+  /** Bytes per spreadsheet base. */
+  tablesBytes: number;
+}
+
+/** `GET /plan`: the team's plan, this server's limits and the team's usage. */
+export interface PlanStatus {
+  plan: PlanKind;
+  /** Null when `plan` is `none`. */
+  limits: FreePlanLimits | null;
+  usage: PlanUsage;
+  /** The team's own working key, the one that lifts the limits; null when there is none. */
+  ownConnection: { id: string; provider: ProviderKind; label: string } | null;
+  /** Agents still answering on the free chat model; their answers count on every plan. */
+  agentsOnFreeModel: number;
+  baseLimits: BaseLimits;
+}
+
+/** Body of `POST /plan/move-assistants`. */
+export interface MoveAssistantsInput {
+  /** The team's own, verified connection. */
+  connectionId: string;
+  /** The provider's model id, e.g. `deepseek/deepseek-v4-flash`. */
+  upstreamModel: string;
+}
+
+/** Response of `POST /plan/move-assistants`. */
+export interface MoveAssistantsResult {
+  /** The chat model created on the team's own key. */
+  model: { id: string; publicName: string; upstreamModel: string };
+  /** The agents now on that model. */
+  movedAgentIds: string[];
 }

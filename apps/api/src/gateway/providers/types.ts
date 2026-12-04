@@ -188,6 +188,14 @@ export interface ProviderCredentials {
    * the adapter sets itself were refused when the connection was saved.
    */
   headers?: Record<string, string>;
+  /**
+   * Top-level fields added to every request body: chat, streamed chat and embeddings. Only the
+   * OpenAI-wire adapter sends them. They are written last, so they win over any field of the same
+   * name the request carries: every call on the platform key must send
+   * `provider: { data_collection: 'deny' }`. Set for the free plan's managed connection only,
+   * never from a request.
+   */
+  bodyFields?: Readonly<Record<string, unknown>>;
 }
 
 /** A single streamed delta. Declared here; consumed by the G7 streaming step. */

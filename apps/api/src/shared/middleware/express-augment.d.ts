@@ -23,6 +23,12 @@ declare module 'express' {
      * unset and `requireRole` reads the row itself.
      */
     teamRole?: string;
+    /**
+     * Whether the signed-in user's email is verified. Set only on a session request (by
+     * `requireAuth`); an API-key request leaves it unset. The free plan's managed models
+     * work only for a verified user (spec section 5).
+     */
+    emailVerified?: boolean;
     gateway?: GatewayCallContext;
   }
 }

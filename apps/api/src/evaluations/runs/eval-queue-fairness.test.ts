@@ -40,6 +40,12 @@ beforeAll(async () => {
     const route = (req.url ?? '').split('/')[1] ?? '';
     req.resume();
     req.on('end', () => {
+      // Saving a connection tests its key with GET /models; that is not a call under test.
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: [{ id: 'probe' }] }));
+        return;
+      }
       arrivals.push({ route, at: Date.now() });
       inFlight[route] = (inFlight[route] ?? 0) + 1;
       peakInFlight[route] = Math.max(peakInFlight[route] ?? 0, inFlight[route]!);

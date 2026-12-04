@@ -2,5 +2,6 @@ export { compileEvaluatePrompt, compileCustomJudgePrompt, renderJudgeTemplate, J
 export { parseVerdict } from './judge.parse';
 export { VerdictSchema, type Verdict } from './judge.types';
 export { JudgeService, type JudgeVerdict } from './judge.service';
-export { assertModelRegistered } from './judge-model';
+export { assertModelRegistered, assertNoFreeModels } from './judge-model';
+export { freeModelInEvalsError } from './free-model-in-evals';
 export { resolveJudgePromptVersion } from './judge-prompt-version';

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ConnectionModelsResult,
+  ConnectionVerifyResult,
   Budget,
   ChatCompletion,
   ChatMessage,
@@ -67,6 +68,22 @@ export function useUpdateConnection() {
   });
 }
 
+/**
+ * Tests a saved key again with one real, minimal call to its provider (owner/admin). Only a
+ * key that passes counts as the team's own and lifts the free plan's limits.
+ */
+export function useVerifyConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<ConnectionVerifyResult>(`/gateway/connections/${id}/verify`, { method: 'POST' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.connections });
+      void qc.invalidateQueries({ queryKey: keys.plan });
+    },
+  });
+}
+
 /** Delete a connection (owner/admin). */
 export function useDeleteConnection() {
   const qc = useQueryClient();
@@ -105,18 +122,37 @@ const SELECT_KIND: Record<GatewayModelKind, (rows: GatewayModel[]) => GatewayMod
   rerank: (rows) => rows.filter((m) => m.kind === 'rerank'),
 };
 
+// The same filters without the free plan's models, for pickers where a free model always fails.
+const SELECT_KIND_OWN: Record<GatewayModelKind, (rows: GatewayModel[]) => GatewayModel[]> = {
+  chat: (rows) => rows.filter((m) => m.kind === 'chat' && !m.managed),
+  embedding: (rows) => rows.filter((m) => m.kind === 'embedding' && !m.managed),
+  decision: (rows) => rows.filter((m) => m.kind === 'decision' && !m.managed),
+  rerank: (rows) => rows.filter((m) => m.kind === 'rerank' && !m.managed),
+};
+
+/** Options for {@link useModels}. */
+export interface UseModelsOptions {
+  /**
+   * Leave out the free plan's models. Set by every picker whose call the server refuses on
+   * them (the playground, experiments, optimize and every judge), so a team never picks a model
+   * that cannot work there. The agent and prompt-default pickers keep them.
+   */
+  hideFree?: boolean;
+}
+
 /**
  * List the team's registered models (with credential label + fallbacks). Any role.
  *
  * @param kind - When given, only models of this kind: a picker passes the kind it needs. The
  *   filter runs on the one cached list, so every picker shares a request and an invalidation.
+ * @param opts - See {@link UseModelsOptions}; `hideFree` applies only together with `kind`.
  * @returns The query; `data` holds only the asked-for kind.
  */
-export function useModels(kind?: GatewayModelKind) {
+export function useModels(kind?: GatewayModelKind, opts: UseModelsOptions = {}) {
   return useQuery({
     queryKey: keys.models,
     queryFn: () => api<GatewayModel[]>('/gateway/models'),
-    select: kind ? SELECT_KIND[kind] : undefined,
+    select: kind ? (opts.hideFree ? SELECT_KIND_OWN : SELECT_KIND)[kind] : undefined,
   });
 }
 

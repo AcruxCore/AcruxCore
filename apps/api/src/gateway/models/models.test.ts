@@ -181,6 +181,44 @@ describe('PATCH /api/v1/gateway/models/:id', () => {
   });
 });
 
+describe('reserved model names', () => {
+  const RESERVED = { code: 'VALIDATION_ERROR', message: 'This name is reserved for the free models.' };
+  let savedKey: string | undefined;
+  beforeEach(() => {
+    savedKey = process.env.PLATFORM_OPENROUTER_API_KEY;
+  });
+  afterEach(() => {
+    if (savedKey === undefined) delete process.env.PLATFORM_OPENROUTER_API_KEY;
+    else process.env.PLATFORM_OPENROUTER_API_KEY = savedKey;
+  });
+
+  it.each([
+    ['unset', undefined],
+    ['set', 'sk-or-platform-test-KEY9'],
+  ])('free-chat and free-embedding cannot be created or renamed to, with the platform key %s', async (_label, key) => {
+    if (key === undefined) delete process.env.PLATFORM_OPENROUTER_API_KEY;
+    else process.env.PLATFORM_OPENROUTER_API_KEY = key;
+    const ctx = await signupTestUser(app);
+    const credentialId = await createCredential(ctx);
+    const own = await request(app)
+      .post('/api/v1/gateway/models')
+      .set(authHeaders(ctx))
+      .send({ kind: 'chat', publicName: 'fast', upstreamModel: 'gpt-4o-mini', credentialId })
+      .expect(201);
+
+    const refused = [
+      await request(app).post('/api/v1/gateway/models').set(authHeaders(ctx)).send({ kind: 'chat', publicName: 'free-chat', upstreamModel: 'gpt-4o-mini', credentialId }),
+      await request(app).post('/api/v1/gateway/models').set(authHeaders(ctx)).send({ kind: 'embedding', publicName: 'free-embedding', upstreamModel: 'text-embedding-3-small', credentialId }),
+      await request(app).patch(`/api/v1/gateway/models/${own.body.id}`).set(authHeaders(ctx)).send({ publicName: 'free-chat' }),
+      await request(app).patch(`/api/v1/gateway/models/${own.body.id}`).set(authHeaders(ctx)).send({ publicName: 'free-embedding' }),
+    ];
+
+    expect(refused.map((r) => [r.status, r.body.error])).toEqual(refused.map(() => [400, RESERVED]));
+    const names = (await prisma.gatewayModel.findMany({ where: { teamId: ctx.teamId, managed: false } })).map((m) => m.publicName);
+    expect(names).toEqual(['fast']);
+  });
+});
+
 describe('DELETE /api/v1/gateway/models/:id', () => {
   it('blocks deleting a model that is used as another model’s fallback (409)', async () => {
     const ctx = await signupTestUser(app);
@@ -224,7 +262,8 @@ describe('DELETE /api/v1/gateway/connections/:id (credential in use)', () => {
 
 describe('POST /api/v1/gateway/models/:id/test', () => {
   it('returns ok:true when the provider responds', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue(
+    // A fresh Response per call: saving the credential tests its key through this fetch too.
+    jest.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify(OK_BODY), { status: 200, headers: { 'Content-Type': 'application/json' } }),
     );
     const ctx = await signupTestUser(app);

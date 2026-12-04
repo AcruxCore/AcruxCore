@@ -67,6 +67,29 @@ describe('setup paths', () => {
     expect(resolvePath(none, null)).toBe('gateway');
     expect(resolvePath({ ...none, firstRequest: true }, 'gateway')).toBe('gateway');
   });
+
+  it('starts an owner or admin of a new team on the website path where free models exist', () => {
+    expect(resolvePath(none, null, { allowed: true, byDefault: true })).toBe('website');
+    expect(resolvePath(none, null, { allowed: true, byDefault: false })).toBe('gateway');
+    expect(resolvePath(none, null, { allowed: false, byDefault: true })).toBe('gateway');
+    expect(resolvePath({ ...none, credential: true }, null, { allowed: true, byDefault: true })).toBe('gateway');
+  });
+
+  it('keeps a website team on the website path although its own widget made traces', () => {
+    const site = { allowed: true, byDefault: true };
+    expect(resolvePath({ ...none, firstRequest: true }, null, site)).toBe('website');
+    expect(resolvePath({ ...none, credential: true, firstRequest: true }, null, site)).toBe('gateway');
+    // Where the website path is not offered, traces with no credential still mean "direct".
+    expect(resolvePath({ ...none, firstRequest: true }, null, { allowed: true, byDefault: false })).toBe('direct');
+    expect(resolvePath({ ...none, firstRequest: true }, null, { allowed: false, byDefault: true })).toBe('direct');
+  });
+
+  it('ignores a stored website choice for a viewer who cannot run the setup', () => {
+    expect(resolvePath(none, 'website', { allowed: true })).toBe('website');
+    expect(resolvePath(none, 'website', { allowed: false })).toBe('gateway');
+    expect(resolvePath({ ...none, firstRequest: true }, 'website')).toBe('direct');
+    expect(checklistSteps({ ...none, credential: true }, 'website')).toEqual([]);
+  });
 });
 
 describe('buildDirectSnippet', () => {

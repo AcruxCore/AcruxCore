@@ -13,6 +13,7 @@ import {
   GITHUB_URL,
   ExternalArrow,
 } from '../marketing-chrome';
+import { FREE_PLAN_PUBLIC_DEFAULTS as FREE } from '../free-plan-defaults';
 
 /** One pricing column. */
 interface Plan {
@@ -33,23 +34,39 @@ interface Plan {
  *
  * Deliberately carries no invented dollar figures: the hosted platform is free to
  * use and no paid plan exists, so quoting a number here would be a promise we
- * cannot keep. Each column states what is true today and what to do next.
+ * cannot keep. Each column states what is true today and what to do next. The free
+ * limits come from `FREE_PLAN_PUBLIC_DEFAULTS`, which a test keeps equal to the API.
  */
 const PLANS: Plan[] = [
   {
-    name: 'Hosted',
+    name: 'Free: start on our models',
     price: 'Free',
-    priceNote: 'hosted by us, no credit card',
-    blurb: 'The whole platform, unlocked. You connect your own provider keys, so the only model spend is the one you already have.',
+    priceNote: 'No API key needed, no credit card',
+    blurb: 'Add an assistant to your website and it answers on models we provide. Nothing to set up first.',
     features: [
-      'Prompts, gateway, tracing, tools, evaluation, and the audit trail',
-      'Bring your own provider keys — no token markup',
-      'Unlimited prompt and tool versions',
+      `${FREE.answersPerMonth} answers a month`,
+      `${FREE.websitePages} website pages`,
+      `${FREE.documents} documents, PDFs up to ${FREE.pdfPages} pages`,
+      `${FREE.spreadsheetFiles} spreadsheet tables, ${FREE.spreadsheetMb} MB in total`,
+      'The website widget, with the website refreshed weekly',
+    ],
+    cta: { label: 'Start free', to: '/signup' },
+    featured: true,
+  },
+  {
+    name: 'Free: with your own key',
+    price: 'Free',
+    priceNote: 'Connect your own provider key',
+    blurb: 'The whole platform with no free-plan limits. You pay your provider directly; we add nothing.',
+    features: [
+      'No page, document or spreadsheet limits',
+      "No answer limit from us, and any model. Your provider's own limits still apply.",
+      'Rerank and decision models',
+      'Prompts, gateway, tracing, tools, and evaluation',
       'Team members with roles and invites',
       'Email support',
     ],
     cta: { label: 'Start free', to: '/signup' },
-    featured: true,
   },
   {
     name: 'Self-hosted',
@@ -82,11 +99,26 @@ const PLANS: Plan[] = [
 /** Straight answers to the questions the plan grid does not settle. */
 const FAQ: { q: string; a: ReactNode }[] = [
   {
+    q: 'Do I need an API key?',
+    a: <>No, not to start. The free plan uses models we provide. You need a key only to remove the limits.</>,
+  },
+  {
+    q: 'What happens when I reach a free limit?',
+    a: (
+      <>
+        Nothing already indexed is removed. A crawl or upload stops at the limit and tells you so. When
+        the {FREE.answersPerMonth} answers for the month are used, the widget on your site says it is unavailable
+        and you get an email. Connecting your own key removes the free limits, and one click moves your
+        assistants to your own model.
+      </>
+    ),
+  },
+  {
     q: 'What does it cost right now?',
     a: (
       <>
-        Nothing. The hosted platform is free to use, with no credit card at sign-up. You still
-        pay your model providers directly for the tokens you spend.
+        Nothing. The hosted platform is free to use, with no credit card at sign-up. On our models you
+        pay nothing. With your own key, you pay your model provider directly for the tokens you spend.
       </>
     ),
   },
@@ -103,7 +135,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
     q: 'Do you mark up model tokens?',
     a: (
       <>
-        No. You connect your own OpenAI, Anthropic, Gemini, or OpenAI-compatible credentials and the provider bills you
+        No. With your own OpenAI, Anthropic, Gemini, or OpenAI-compatible credentials, the provider bills you
         directly at their rates. The gateway prices each call so you can <em>see</em> the cost — it does not add to it.
       </>
     ),
@@ -171,8 +203,8 @@ export function PricingPage(): ReactNode {
             'font-size:clamp(16px,1.6vw,18px);line-height:1.62;color:var(--muted);margin:20px auto 0;max-width:56ch;text-wrap:pretty;',
           )}
         >
-          Every part of the platform is open to every account today. You bring your own provider keys, so the model spend
-          stays yours and we never take a cut of your tokens.
+          Start on models we provide, with no API key. Connect your own provider key to remove the limits. We never take a
+          cut of your tokens.
         </p>
       </header>
 
@@ -265,6 +297,27 @@ export function PricingPage(): ReactNode {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* ===== HOW TO UNLOCK ===== */}
+      <section style={cssToStyle('padding:clamp(40px,6vw,68px) 0;border-top:1px solid var(--line-soft);')}>
+        <div style={cssToStyle('max-width:760px;')}>
+          <Eyebrow>Free plan limits</Eyebrow>
+          <h2
+            style={cssToStyle(
+              'font-size:clamp(22px,2.8vw,30px);line-height:1.14;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;text-wrap:balance;',
+            )}
+          >
+            How to unlock
+          </h2>
+          <p style={cssToStyle('font-size:15.5px;line-height:1.62;color:var(--muted);margin:0 0 12px;text-wrap:pretty;')}>
+            Connect your own provider key with the Unlock with your own key button in the dashboard. That removes the
+            page, document and spreadsheet limits, and lets you use any model.
+          </p>
+          <p style={cssToStyle('font-size:15.5px;line-height:1.62;color:var(--muted);margin:0;text-wrap:pretty;')}>
+            OpenRouter works. Its free models allow about 50 requests a day until $10 of credit is bought.
+          </p>
         </div>
       </section>
 

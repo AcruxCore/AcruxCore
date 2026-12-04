@@ -111,6 +111,10 @@ const UUID_FIELDS: Record<string, { verdict: Verdict; by: string }> = {
     verdict: 'ownership-checked',
     by: 'KnowledgeService.search → repo.findGatewayModel(teamId, id), 404.',
   },
+  'free-plan/free-plan.types.ts:MoveAssistantsSchema.connectionId': {
+    verdict: 'ownership-checked',
+    by: 'MoveAssistantsService.move → ConnectionsRepository.findByIdForTeam(id, teamId), 404 before any model is made or agent moved.',
+  },
   'knowledge/knowledge.types.ts:CreateKnowledgeBaseSchema.embeddingModelId': {
     verdict: 'ownership-checked',
     by: 'KnowledgeService.probe → EmbeddingService.embed resolves the model within the team, 404.',

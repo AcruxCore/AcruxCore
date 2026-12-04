@@ -2,13 +2,18 @@
 export type StepId = 'credential' | 'model' | 'apiKey' | 'firstRequest';
 
 /**
- * How a team sends its model calls, which decides the steps it needs.
+ * What the team is setting up, which decides the steps it needs.
  *
+ * - `website`: an AI assistant on the team's website, built on the setup screen
+ *   (`/setup/website`). It has no checklist steps: the setup screen is the whole path.
  * - `gateway`: calls go through the AcruxCore gateway with a stored provider key.
  * - `direct`: the SDK calls the provider with the team's own key (BYO). There is no
  *   credential or model to set up, so the path is only "API key, then first trace".
  */
-export type SetupPath = 'gateway' | 'direct';
+export type SetupPath = 'website' | 'gateway' | 'direct';
+
+/** Every path, in the order the getting-started page offers them: the website first. */
+export const SETUP_PATHS: readonly SetupPath[] = ['website', 'gateway', 'direct'];
 
 /**
  * Which steps the team has finished, as `GET /api/v1/onboarding` returns them.
@@ -33,6 +38,7 @@ export interface ChecklistStep {
 
 /** Each path's steps, in display order. */
 export const PATH_STEPS: Record<SetupPath, StepId[]> = {
+  website: [],
   gateway: ['credential', 'model', 'apiKey', 'firstRequest'],
   direct: ['apiKey', 'firstRequest'],
 };
@@ -67,20 +73,33 @@ export function stepNumber(id: StepId, path: SetupPath = 'gateway'): number {
   return PATH_STEPS[path].indexOf(id) + 1;
 }
 
+/** Who may see the website path, and whether a new team starts on it. */
+export interface WebsitePathOptions {
+  /** The viewer may run the website setup: an owner or admin. Others never get the website path. */
+  allowed?: boolean;
+  /** A team with nothing set up starts on the website path: true when the server provides free models. */
+  byDefault?: boolean;
+}
+
 /**
  * The path to show when the viewer has not chosen one on this device.
  *
- * A saved credential means the team uses the gateway. Traces with no credential
- * mean it already calls its provider directly. With neither, the gateway path is
- * shown, since it is the one most teams start with.
+ * A saved credential means the team uses the gateway. An owner or admin on a server with free
+ * models otherwise stays on the website path. Elsewhere, traces with no credential mean the team
+ * already calls its provider directly, and a team with neither starts on the gateway path.
  *
  * @param facts - The team's status from the API.
- * @param stored - The path saved on this device, if any.
+ * @param stored - The path saved on this device, if any. A stored `website` choice is ignored
+ *   for a viewer who may not run the website setup.
+ * @param website - Whether the website path is allowed for this viewer, and the default.
  */
-export function resolvePath(facts: ChecklistFacts, stored: SetupPath | null): SetupPath {
-  if (stored) return stored;
-  if (!facts.credential && facts.firstRequest) return 'direct';
-  return 'gateway';
+export function resolvePath(facts: ChecklistFacts, stored: SetupPath | null, website: WebsitePathOptions = {}): SetupPath {
+  if (stored && (stored !== 'website' || website.allowed)) return stored;
+  if (facts.credential) return 'gateway';
+  // On a server with free models the website widget's own answers make traces, so traces say
+  // nothing about the team calling its provider directly there.
+  if (website.allowed && website.byDefault) return 'website';
+  return facts.firstRequest ? 'direct' : 'gateway';
 }
 
 /**
@@ -124,7 +143,7 @@ export interface SnippetValues {
 /** Placeholder shown when the real key is not known (it is only ever shown once). */
 export const KEY_PLACEHOLDER = '<your API key>';
 /** Placeholder shown when the team has no model yet. */
-export const MODEL_PLACEHOLDER = '<your model name>';
+export const MODEL_PLACEHOLDER = 'your-model-name';
 
 /**
  * Builds a copy-paste first request through the gateway.

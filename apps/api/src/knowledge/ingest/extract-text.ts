@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { UploadBusyError, ValidationError } from '../../shared/errors';
+import { AppError, UploadBusyError, ValidationError } from '../../shared/errors';
 import { MAX_DOCUMENT_BYTES } from '../documents/documents.types';
 import { SqlError } from '../tables/sql-errors';
 import type { DocumentResult } from '../tables/sql-ipc';
@@ -42,11 +42,11 @@ export function extensionOf(filename: string): string {
  * The text it writes is refused over {@link MAX_DOCUMENT_BYTES}, the same limit as a text file
  * or pasted text, before this process reads any of it.
  */
-async function extractInRunner(teamId: string, filename: string, format: DocumentFormat, buf: Buffer): Promise<string> {
+async function extractInRunner(teamId: string, filename: string, format: DocumentFormat, buf: Buffer, maxPdfPages?: number): Promise<string> {
   const what = `"${filename}" as ${FORMAT_LABEL[format]}`;
   try {
     const { collected } = await runPooledJobCollecting(
-      (dir, paths) => ({ kind: 'document', dir, file: paths[0]!, format }),
+      (dir, paths) => ({ kind: 'document', dir, file: paths[0]!, format, maxPages: maxPdfPages }),
       { teamId, timeoutMs: DOCUMENT_TIMEOUT_MS, slotWaitMs: SLOT_WAIT_MS, files: [{ name: `upload.${format}`, content: buf }] },
       async (dir, result) => {
         const path = join(dir, basename(result as DocumentResult));
@@ -61,6 +61,8 @@ async function extractInRunner(teamId: string, filename: string, format: Documen
   } catch (err) {
     if (!(err instanceof SqlError)) throw err;
     switch (err.code) {
+      case 'DOCUMENT_TOO_LONG':
+        throw new AppError(`Could not read ${what}: ${err.message}. Connect your own provider key to add longer PDFs.`, 403, 'FREE_PLAN_LIMIT');
       case 'DOCUMENT_UNREADABLE':
         throw new ValidationError(`Could not read ${what}: ${err.message}`);
       case 'SQL_TIMEOUT':
@@ -85,16 +87,18 @@ async function extractInRunner(teamId: string, filename: string, format: Documen
  * @param teamId - The team the file belongs to; a PDF or Word read holds one of its runner slots.
  * @param filename - Uploaded name; its extension must be `.txt`, `.md`, `.pdf` or `.docx`.
  * @param buf - File bytes.
+ * @param maxPdfPages - A stricter PDF page cap, for a free-plan team; omit for the global one.
  * @returns The text; empty for a scanned PDF with no text layer. A Word document keeps its
  *   headings as Markdown (`#` to `######`), lists as `- `/`1. ` lines and tables as ` | ` rows.
  * @throws {ValidationError} Any other extension, or a PDF or Word document that cannot be parsed,
  *   needs more than the runner's time or memory, or whose text is over 10 MB as UTF-8.
+ * @throws {AppError} 403 `FREE_PLAN_LIMIT` for a PDF longer than `maxPdfPages`.
  * @throws {UploadBusyError} 503 when no runner slot frees up in time.
  */
-export async function extractText(teamId: string, filename: string, buf: Buffer): Promise<string> {
+export async function extractText(teamId: string, filename: string, buf: Buffer, maxPdfPages?: number): Promise<string> {
   const ext = extensionOf(filename);
   if (ext === '.txt' || ext === '.md') return buf.toString('utf8');
-  if (ext === '.pdf') return extractInRunner(teamId, filename, 'pdf', buf);
+  if (ext === '.pdf') return extractInRunner(teamId, filename, 'pdf', buf, maxPdfPages);
   if (ext === '.docx') return extractInRunner(teamId, filename, 'docx', buf);
   if (ext === '.csv' || ext === '.xlsx') {
     throw new ValidationError(

@@ -23,6 +23,12 @@ beforeAll(async () => {
   server = http.createServer((req, res) => {
     req.resume();
     req.on('end', () => {
+      // Saving a connection tests its key with GET /models; that is not a call under test.
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: [{ id: 'probe' }] }));
+        return;
+      }
       judgeCalls += 1;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(

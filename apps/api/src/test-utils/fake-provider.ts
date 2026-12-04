@@ -9,7 +9,22 @@ export interface FakeChatRequest {
   model: string;
   messages: Array<{ role: string; content: unknown; tool_calls?: unknown[]; tool_call_id?: string }>;
   tools?: Array<{ type: 'function'; function: { name: string } }>;
+  /** OpenRouter's provider routing preferences; the free plan's managed calls send `{ data_collection: 'deny' }`. */
+  provider?: unknown;
+  /** The output cap as sent; an `openai_compatible` connection sends `max_tokens`. */
+  max_tokens?: number;
 }
+
+/** One embeddings request body the fake received (OpenAI shape). */
+export interface FakeEmbedRequest {
+  model: string;
+  input: string[];
+  /** OpenRouter's provider routing preferences, as on {@link FakeChatRequest}. */
+  provider?: unknown;
+}
+
+/** What a scripted embeddings handler returns for one text: its vector, null (HTTP 500) or an HTTP failure. */
+export type FakeEmbedVector = number[] | null | { status: number; body: unknown };
 
 /** What a scripted chat handler returns: assistant text, tool calls, or an HTTP failure. */
 export type FakeChatReply =
@@ -41,11 +56,33 @@ export interface FakeProvider {
   /** Every chat request received, oldest first. */
   chatRequests: FakeChatRequest[];
   /** Every embeddings request received, oldest first. */
-  embedRequests: Array<{ model: string; input: string[] }>;
+  embedRequests: FakeEmbedRequest[];
+  /**
+   * The Authorization header of each chat request, index for index with `chatRequests`: which
+   * key a call was sent with (ours for a managed model, the team's for its own). Recorded before
+   * the chat script runs, so a script can echo it.
+   */
+  chatAuthorizations: string[];
+  /** The Authorization header of each embeddings request, index for index with `embedRequests`. */
+  embedAuthorizations: string[];
   /** Replace the chat script. Default answers `"ok"`. */
   onChat(fn: (req: FakeChatRequest) => FakeChatReply | Promise<FakeChatReply>): void;
-  /** Replace the embeddings script; return null to answer with an HTTP 500. May be async: the fake awaits it before answering. */
-  onEmbed(fn: ((text: string) => number[] | null | Promise<number[] | null>) | null): void;
+  /**
+   * Replace the answer to `GET /models`. Default lists `fake-chat`, `fake-embed` and `fake-decide`
+   * with 200; return `{ status, body }` to fail it, for example 401 for a key the provider rejects.
+   */
+  onModels(fn: (() => { status: number; body: unknown }) | null): void;
+  /**
+   * Replace the answer to `GET /key` (OpenRouter's "does this key exist" route). Default 200;
+   * return `{ status, body }` to fail it, for example 401 for a made-up key.
+   */
+  onKey(fn: (() => { status: number; body: unknown }) | null): void;
+  /**
+   * Replace the embeddings script; return null to answer with an HTTP 500, or `{ status, body }`
+   * to fail with that status (for example 402 for a key out of credit). May be async: the fake
+   * awaits it before answering.
+   */
+  onEmbed(fn: ((text: string) => FakeEmbedVector | Promise<FakeEmbedVector>) | null): void;
   /**
    * Every rerank request received, oldest first. `auth` is the Authorization header;
    * `headers` holds every request header, lower-cased, for a connection's own headers.
@@ -141,14 +178,18 @@ export async function startFakeProvider(): Promise<FakeProvider> {
   allowLoopbackForTests();
   const defaultChat = (): FakeChatReply => ({ content: 'ok' });
   let chat: (req: FakeChatRequest) => FakeChatReply | Promise<FakeChatReply> = defaultChat;
-  let embed: ((text: string) => number[] | null | Promise<number[] | null>) | null = wordVector;
+  let models: (() => { status: number; body: unknown }) | null = null;
+  let keyRoute: (() => { status: number; body: unknown }) | null = null;
+  let embed: ((text: string) => FakeEmbedVector | Promise<FakeEmbedVector>) | null = wordVector;
   let rerank: ((query: string, documents: string[]) => number[] | null) | null = defaultRerank;
   let rerankEnvelope: ((documents: string[]) => Record<string, unknown>) | null = null;
   let decide: ((state: string, questions: Record<string, string>) => Record<string, number> | null) | null = defaultDecide;
   const rerankRequests: FakeProvider['rerankRequests'] = [];
   const decisionRequests: FakeProvider['decisionRequests'] = [];
   const chatRequests: FakeChatRequest[] = [];
-  const embedRequests: Array<{ model: string; input: string[] }> = [];
+  const embedRequests: FakeEmbedRequest[] = [];
+  const chatAuthorizations: string[] = [];
+  const embedAuthorizations: string[] = [];
 
   const server = http.createServer((req, res) => {
     let raw = '';
@@ -161,6 +202,16 @@ export async function startFakeProvider(): Promise<FakeProvider> {
           res.end(JSON.stringify(payload));
         };
         const auth = String(req.headers.authorization ?? '');
+        if (req.method === 'GET' && req.url?.split('?')[0].endsWith('/models')) {
+          const reply = models
+            ? models()
+            : { status: 200, body: { object: 'list', data: ['fake-chat', 'fake-embed', 'fake-decide'].map((id) => ({ id })) } };
+          return send(reply.status, reply.body);
+        }
+        if (req.method === 'GET' && req.url?.split('?')[0].endsWith('/key')) {
+          const reply = keyRoute ? keyRoute() : { status: 200, body: { data: { label: 'fake' } } };
+          return send(reply.status, reply.body);
+        }
         if (req.url?.endsWith('/rerank')) {
           rerankRequests.push({ ...body, auth, headers: req.headers });
           const scores = rerank ? rerank(body.query, body.documents) : null;
@@ -191,7 +242,10 @@ export async function startFakeProvider(): Promise<FakeProvider> {
         }
         if (req.url?.endsWith('/embeddings')) {
           embedRequests.push(body);
+          embedAuthorizations.push(auth);
           const vectors = await Promise.all((body.input as string[]).map(async (t) => (embed ? embed(t) : null)));
+          const failure = vectors.find((v): v is { status: number; body: unknown } => v !== null && !Array.isArray(v));
+          if (failure) return send(failure.status, failure.body);
           if (vectors.some((v) => v === null)) return send(500, { error: { message: 'embedding backend down' } });
           return send(200, {
             object: 'list',
@@ -201,6 +255,7 @@ export async function startFakeProvider(): Promise<FakeProvider> {
           });
         }
         chatRequests.push(body);
+        chatAuthorizations.push(auth);
         const reply = await chat(body);
         if ('status' in reply) return send(reply.status, reply.body);
         const toolCalls = reply.toolCalls?.map((c) => ({
@@ -231,6 +286,8 @@ export async function startFakeProvider(): Promise<FakeProvider> {
     baseUrl,
     chatRequests,
     embedRequests,
+    chatAuthorizations,
+    embedAuthorizations,
     rerankRequests,
     decisionRequests,
     onRerank: (fn) => {
@@ -245,18 +302,28 @@ export async function startFakeProvider(): Promise<FakeProvider> {
     onChat: (fn) => {
       chat = fn;
     },
+    onKey: (fn) => {
+      keyRoute = fn;
+    },
+    onModels: (fn) => {
+      models = fn;
+    },
     onEmbed: (fn) => {
       embed = fn;
     },
     reset: () => {
       chatRequests.length = 0;
       embedRequests.length = 0;
+      chatAuthorizations.length = 0;
+      embedAuthorizations.length = 0;
       rerankRequests.length = 0;
       decisionRequests.length = 0;
       rerank = defaultRerank;
       rerankEnvelope = null;
       decide = defaultDecide;
       chat = defaultChat;
+      models = null;
+      keyRoute = null;
       embed = wordVector;
     },
     close: async () => {
@@ -269,7 +336,8 @@ export async function startFakeProvider(): Promise<FakeProvider> {
 
 /**
  * Registers an OpenAI-compatible connection to the fake plus a chat model, an
- * embedding model and a decision model on it, each with its matching `kind`.
+ * embedding model and a decision model on it, each with its matching `kind`. The connection
+ * is left unverified (see the comment in the body), so the team stays on the free plan.
  *
  * @param agent - An authenticated supertest agent.
  * @param fake - The running fake.
@@ -286,10 +354,14 @@ export async function registerFakeModels(
   decideModel: string;
   decideModelId: string;
 }> {
+  // The key is left untested: saving a connection tests it with GET /models, and a tested own key
+  // would end the team's free plan, which these helper callers do not mean to do.
+  fake.onModels(() => ({ status: 401, body: { error: { message: 'key not tested in this helper' } } }));
   const conn = await agent
     .post('/api/v1/gateway/connections')
     .send({ provider: 'openai_compatible', label: 'fake', apiKey: 'sk-fake-00000000000AB12', config: { base_url: fake.baseUrl } })
     .expect(201);
+  fake.onModels(null);
   const chat = await agent
     .post('/api/v1/gateway/models')
     .send({ kind: 'chat', publicName: `chat-${randomUUID().slice(0, 8)}`, upstreamModel: 'fake-chat', credentialId: conn.body.id, inputPricePerM: 1, outputPricePerM: 2 })

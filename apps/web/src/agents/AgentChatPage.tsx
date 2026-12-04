@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError, streamAgentRun, useAgent, useAgentConversation, useAgentConversations, useDeleteConversation } from '@/api';
+import { ApiError, notifyApiError, streamAgentRun, useAgent, useAgentConversation, useAgentConversations, useDeleteConversation } from '@/api';
+import { LockNotice } from '@/plan/LockNotice';
+import { isFreePlanError } from '@/plan/free-plan-errors';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/evaluations/ConfirmDialog';
 import { cn } from '@/lib/cn';
@@ -122,6 +124,9 @@ export function AgentChatPage() {
       turn = { ...turn, status: 'failed', error };
       setLive(turn);
     } finally {
+      // A run that failed inside the stream (its final event) is reported like a failed request,
+      // so the free models' pause banner hears about it too.
+      if (turn.error && turn.status === 'failed') notifyApiError(new ApiError(0, turn.error.code, turn.error.message));
       if (stream.current === mine) stream.current = null;
       void qc.invalidateQueries({ queryKey: ['agents'] });
     }
@@ -280,7 +285,8 @@ function Turn({ turn, searchTools }: { turn: ChatTurn; searchTools: Map<string, 
         <RunSteps steps={turn.steps} searchTools={searchTools} defaultOpen={running} running={running} />
         {turn.output && <ChatAnswer text={turn.output} />}
         {turn.status === 'max_steps' && <p className="text-[12.5px] text-warn">Stopped at the step limit before a final answer.</p>}
-        {turn.error && (
+        {turn.error && isFreePlanError(turn.error.code) && <LockNotice reason={turn.error.message} />}
+        {turn.error && !isFreePlanError(turn.error.code) && (
           <p className="rounded-md border border-danger/40 bg-danger-bg px-3 py-2 text-[12.5px] text-danger" data-testid="chat-error">
             {turn.error.message} <span className="font-mono text-[11.5px] opacity-80">({turn.error.code})</span>
           </p>

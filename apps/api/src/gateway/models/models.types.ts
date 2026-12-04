@@ -92,6 +92,8 @@ export interface GatewayModelDto {
   searchPricePerK: number | null;
   /** What the model is for: `chat`, `embedding`, `decision` or `rerank`. */
   kind: GatewayModelKind;
+  /** True on a free-plan model we provide: read-only to the team, never a fallback. */
+  managed: boolean;
   fallbacks: { id: string; publicName: string }[];
   createdAt: Date;
   updatedAt: Date;

@@ -6,6 +6,7 @@ import { MAX_AGENT_KNOWLEDGE_BASES, newKbChoice } from '../agent-format';
 import type { CardErrors, KbChoice } from '../agent-format';
 import { AttachKnowledgeDialog } from './AttachKnowledgeDialog';
 import { KnowledgeCard } from './KnowledgeCard';
+import { usePlan } from '@/plan/usePlan';
 
 export interface KnowledgeSectionProps {
   /** The attachments being edited, in order. */
@@ -23,6 +24,7 @@ export function KnowledgeSection({ value, onChange, saved, errors, canWrite }: K
   const bases = useKnowledgeBases();
   const models = useModels('decision');
   const rerankModels = useModels('rerank');
+  const { plan } = usePlan();
   const [attachOpen, setAttachOpen] = useState(false);
   // A base created from the builder is attached before the list refetches it.
   const [created, setCreated] = useState<KnowledgeBase[]>([]);
@@ -73,6 +75,7 @@ export function KnowledgeSection({ value, onChange, saved, errors, canWrite }: K
                 rerankModels={rerankModels.data ?? []}
                 errors={errors[choice.knowledgeBaseId]}
                 canWrite={canWrite}
+                locked={plan?.plan === 'free'}
                 onChange={(next) => onChange(value.map((c) => (c.knowledgeBaseId === next.knowledgeBaseId ? next : c)))}
                 onDetach={() => onChange(value.filter((c) => c.knowledgeBaseId !== choice.knowledgeBaseId))}
               />

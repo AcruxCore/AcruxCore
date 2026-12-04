@@ -86,8 +86,8 @@ export type SearchKnowledgeBaseDto = z.infer<typeof SearchKnowledgeBaseSchema>;
 
 /** A knowledge base row plus its model's public name and its document totals. */
 export type KnowledgeBaseWithStats = KnowledgeBase & {
-  /** Null for a tables base, which has no embedding model. */
-  embeddingModel: { publicName: string } | null;
+  /** Null for a tables base, which has no embedding model. `managed`: a free-plan provided model. */
+  embeddingModel: { publicName: string; managed: boolean } | null;
   documentCount: number;
   chunkCount: number;
 };
@@ -99,7 +99,7 @@ export type KnowledgeBaseWithStats = KnowledgeBase & {
 export type DocumentsBase = KnowledgeBaseWithStats & {
   embeddingModelId: string;
   dimensions: number;
-  embeddingModel: { publicName: string };
+  embeddingModel: { publicName: string; managed: boolean };
 };
 
 /** A knowledge base as the API returns it. */

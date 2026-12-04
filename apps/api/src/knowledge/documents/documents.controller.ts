@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { Request, Response, NextFunction } from 'express';
 import { firstIssueMessage, ValidationError } from '../../shared/errors';
 import { DocumentsService } from './documents.service';
+import { indexingCallerOf } from '../../free-plan/indexing-caller';
 import { TablesService } from '../tables/tables.service';
 import { DeleteRowQuerySchema, RowEditSchema, RowNumberSchema, RowsQuerySchema } from '../tables/tables.types';
 import { PasteDocumentSchema, TEXT_TOO_LARGE, UpdateChunkSchema, UpdateDocumentSchema, type IncomingDocument } from './documents.types';
@@ -31,13 +32,13 @@ export class DocumentsController {
         }
         const { filename, text, sourceUrl } = parsed.data;
         if (sourceUrl !== undefined) {
-          const { document, created } = await this.service.push(req.teamId!, req.user?.id ?? null, req.params.id, { sourceUrl, text, filename });
+          const { document, created } = await this.service.push(req.teamId!, req.user?.id ?? null, req.params.id, { sourceUrl, text, filename }, await indexingCallerOf(req));
           res.status(created ? 201 : 200).json({ data: [document] });
           return;
         }
         incoming = [{ filename: filename!, text, sizeBytes: Buffer.byteLength(text) }];
       }
-      const data = await this.service.add(req.teamId!, req.user?.id ?? null, req.params.id, incoming);
+      const data = await this.service.add(req.teamId!, req.user?.id ?? null, req.params.id, incoming, await indexingCallerOf(req));
       res.status(201).json({ data });
     } catch (err) {
       next(err);
@@ -63,7 +64,7 @@ export class DocumentsController {
 
   reprocess = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      res.json(await this.service.reprocess(req.teamId!, req.params.id, req.params.docId));
+      res.json(await this.service.reprocess(req.teamId!, req.params.id, req.params.docId, await indexingCallerOf(req)));
     } catch (err) {
       next(err);
     }
@@ -81,7 +82,7 @@ export class DocumentsController {
     try {
       const parsed = UpdateDocumentSchema.safeParse(req.body);
       if (!parsed.success) throw new ValidationError(firstIssueMessage(parsed.error.issues));
-      res.json(await this.service.update(req.teamId!, req.user?.id ?? null, req.params.id, req.params.docId, parsed.data));
+      res.json(await this.service.update(req.teamId!, req.user?.id ?? null, req.params.id, req.params.docId, parsed.data, await indexingCallerOf(req)));
     } catch (err) {
       next(err);
     }
@@ -100,7 +101,7 @@ export class DocumentsController {
       const parsed = UpdateChunkSchema.safeParse(req.body);
       if (!parsed.success) throw new ValidationError(firstIssueMessage(parsed.error.issues));
       const { id, docId, chunkId } = req.params;
-      res.json(await this.service.updateChunk(req.teamId!, req.user?.id ?? null, id, docId, chunkId, parsed.data.content));
+      res.json(await this.service.updateChunk(req.teamId!, req.user?.id ?? null, id, docId, chunkId, parsed.data.content, await indexingCallerOf(req)));
     } catch (err) {
       next(err);
     }

@@ -4,6 +4,8 @@ import type { KnowledgeBaseKind } from '@/api';
 import { cn } from '@/lib/cn';
 import { Button, Dialog, DialogFooter, Field, Input, Textarea, useToast } from '@/ui';
 import { acceptedFileTypes, partitionFiles } from './knowledge-format';
+import { LockNotice } from '@/plan/LockNotice';
+import { isFreePlanError } from '@/plan/free-plan-errors';
 
 const DROP_HINT: Record<KnowledgeBaseKind, string> = {
   documents: 'Drop .txt, .md, .pdf or .docx files here (up to 10 MB each)',
@@ -26,6 +28,8 @@ export function UploadArea({ kbId, kind }: UploadAreaProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
+  // The free plan's limit message from the last upload that hit it, shown with the unlock button.
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
 
   async function send(files: File[]) {
     const { ok, rejected } = partitionFiles(files, kind);
@@ -33,7 +37,9 @@ export function UploadArea({ kbId, kind }: UploadAreaProps) {
     if (ok.length === 0) return;
     try {
       const { added, failed } = await upload.mutateAsync(ok);
-      for (const f of failed) toast.error(`${f.name}: ${f.message}`);
+      const limited = failed.find((f) => isFreePlanError(f.code));
+      setLimitMessage(limited ? limited.message : null);
+      for (const f of failed) if (!isFreePlanError(f.code)) toast.error(`${f.name}: ${f.message}`);
       if (added.length > 0) toast.success(added.length === 1 ? `Added ${added[0]!.filename}` : `Added ${added.length} files`);
     } catch (err) {
       toast.error((err as Error).message);
@@ -84,6 +90,7 @@ export function UploadArea({ kbId, kind }: UploadAreaProps) {
           e.target.value = '';
         }}
       />
+      {limitMessage && <LockNotice reason={limitMessage} />}
       {kind === 'documents' && <PasteDialog kbId={kbId} open={pasteOpen} onOpenChange={setPasteOpen} />}
     </div>
   );

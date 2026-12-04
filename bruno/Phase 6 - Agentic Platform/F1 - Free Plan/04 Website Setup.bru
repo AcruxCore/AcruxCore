@@ -1,0 +1,30 @@
+meta {
+  name: Website Setup
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/website-setup
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{sessionCookie}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "siteUrl": "example.com",
+    "sitemapUrl": "https://example.com/sitemap.xml"
+  }
+}
+
+docs {
+  Builds the website assistant in one request: a website knowledge base with the sitemap, a
+  prompt, an agent on the chat model, and the widget for the site's domain. All or nothing.
+  Owner or admin, signed-in, email-verified session. Answers 201 with the agent, base and
+  prompt ids and the widget settings.
+}

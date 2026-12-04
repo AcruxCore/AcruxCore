@@ -1,0 +1,28 @@
+meta {
+  name: Move Assistants To Own Key
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/plan/move-assistants
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{sessionCookie}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "connectionId": "{{connectionId}}",
+    "upstreamModel": "gpt-4o-mini"
+  }
+}
+
+docs {
+  Creates a model on the team's own connection and moves every agent on a managed model to
+  it. Owner or admin, signed-in session. Answers with the new model and the agents moved.
+}

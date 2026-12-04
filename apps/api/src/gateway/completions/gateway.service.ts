@@ -1,7 +1,10 @@
 import type { ProviderConnection } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { ConnectionsRepository } from '../connections/connections.repository';
-import { decryptStoredSecret } from '../connections/crypto';
+import { resolveConnectionSecret } from '../connections/connection-secret';
+import { scopeDeploymentsToFreePlan } from '../../free-plan/free-model-guard';
+import { managedRequestFields } from '../../free-plan/managed-request-fields';
+import { pausedErrorForManaged402 } from '../../free-plan/platform-key-alert';
 import { connectionHeaders } from '../connections/connection-headers';
 import { GatewayRepository } from './gateway.repository';
 import { BudgetsRepository } from '../budgets/budgets.repository';
@@ -443,9 +446,10 @@ export class GatewayService {
     return (d, r, deadline) => {
       const adapter = getAdapter(d.credential.provider);
       const creds: ProviderCredentials = {
-        apiKey: decryptStoredSecret(d.credential.secretCiphertext, 'provider_credential', d.credential.label),
+        apiKey: resolveConnectionSecret(d.credential),
         baseUrl: connectionBaseUrl(d.credential.config),
         headers: connectionHeaders(d.credential.config, d.credential.id),
+        bodyFields: managedRequestFields(d.credential),
       };
       return adapter.chatCompletion({ ...r, model: d.model.upstreamModel }, creds, deadline);
     };
@@ -689,6 +693,19 @@ export class GatewayService {
   }
 
   /**
+   * A provider call succeeded on this connection, so its key works: mark an untested own
+   * connection verified. Fire and forget, so the answer never waits on it; a failure is logged
+   * and the next successful call tries again.
+   *
+   * @param connectionId - The connection that served the call.
+   */
+  private verifyServedConnection(connectionId: string): void {
+    this.connectionsRepo.markVerifiedIfUnset(connectionId).catch((err: unknown) => {
+      console.error('[connection verify] failed to record a verified key', { connectionId }, err);
+    });
+  }
+
+  /**
    * The connections in a fallback trail that the gateway refused to call,
    * deduplicated — one chain can try the same connection under two registered
    * models.
@@ -788,6 +805,8 @@ export class GatewayService {
    * @returns The normalized response plus metadata (provider, model, cost, requestId).
    * @throws {RateLimitedError} 429 RATE_LIMITED when the RPM/TPM window is exhausted (G4).
    * @throws {PaymentRequiredError} 402 BUDGET_EXCEEDED when an applicable spend cap is reached (G4).
+   * @throws {ForbiddenError} 403 FREE_MODEL_NOT_ALLOWED when the model is the free plan's managed
+   *   model and `ctx.freeModelOrigin` is unset, before any provider call.
    * @throws {AppError} 400 NO_CONNECTION when no connection can serve the model, or
    *   400 PROVIDER_BAD_REQUEST when the provider rejects the request.
    * @throws {AppError} 400 MODEL_KIND_MISMATCH when the model is registered with a kind other
@@ -910,6 +929,10 @@ export class GatewayService {
     // Only a chat model has a chat endpoint; an embedding, decision or rerank model would fail
     // at the provider with a message that names neither the model nor the fix.
     assertModelKind(deployments[0].model, 'chat', 'called through chat completions');
+    // The free plan's origin rule (spec section 2): a managed primary only for the dashboard,
+    // the widget or indexing; a managed fallback never. Before the cache, so a refused caller
+    // gets no cached answer either.
+    const freePlanDeployments = scopeDeploymentsToFreePlan(ctx, deployments);
 
     // ── Stage 5: cache lookup ────────────────────────────────────────────────
     // Opt-in per virtual key (cacheTtlSeconds > 0), deterministic (temperature 0),
@@ -970,7 +993,7 @@ export class GatewayService {
     }
 
     // Provider allow-list (G3): now that we know the primary deployment's provider.
-    const scopedDeployments = this.scopeDeploymentsToKey(ctx, deployments);
+    const scopedDeployments = this.scopeDeploymentsToKey(ctx, freePlanDeployments);
 
     // 4b. Budget reserve — durable spend caps in Postgres (G4/G5 fix). Lazy-reset
     // each applicable budget, then atomically reserve a conservative cost estimate
@@ -1045,7 +1068,10 @@ export class GatewayService {
         const blockedOnFailure = this.blockedConnectionsIn(err.meta.trail);
         if (blockedOnFailure.length > 0)
           await this.notifyBlockedConnections(ctx.teamId, blockedOnFailure, false);
-        throw mapProviderError(err.lastError, err.retriable).withTrace({ ...traced, requestId: errorRow.id });
+        // The platform key out of credit is the operator's problem, not the team's: say so, never
+        // the generic provider error. Only a managed deployment maps; a team's own 402 does not.
+        const paused = pausedErrorForManaged402(err.lastDeployment?.credential, err.lastError.status, ctx.teamId);
+        throw (paused ?? mapProviderError(err.lastError, err.retriable)).withTrace({ ...traced, requestId: errorRow.id });
       }
       throw err;
     }
@@ -1115,6 +1141,8 @@ export class GatewayService {
     if (allCrossings.length > 0)
       await this.notifyBudgetCrossings(allCrossings, ctx.teamId, ctx.contributingSource);
 
+    this.verifyServedConnection(servedDeployment.credential.id);
+
     // A deployment in this chain was refused for its address, yet the call
     // still returned 200 — so this is the only thing that will ever say so.
     const blockedOnSuccess = this.blockedConnectionsIn(served.meta.trail);
@@ -1167,7 +1195,8 @@ export class GatewayService {
    * @param req - Validated pipeline request with `stream === true`.
    * @returns A handle whose `chunks` generator yields normalized frames and whose
    *   `finalize` records the request row + budget increment on stream end.
-   * @throws {ForbiddenError} A scoped-out model/provider (no stream opened).
+   * @throws {ForbiddenError} A scoped-out model/provider, or 403 FREE_MODEL_NOT_ALLOWED for a
+   *   managed model without `ctx.freeModelOrigin` (no stream opened).
    * @throws {PaymentRequiredError} A budget is already exceeded (no stream opened).
    * @throws {RateLimitedError} RPM/TPM exceeded (no stream opened).
    * @throws {AppError} 400 NO_CONNECTION when no connection can serve the model, or
@@ -1285,7 +1314,8 @@ export class GatewayService {
     // Only a chat model has a chat endpoint; an embedding, decision or rerank model would fail
     // at the provider with a message that names neither the model nor the fix.
     assertModelKind(deployments[0].model, 'chat', 'called through chat completions');
-    const scopedDeployments = this.scopeDeploymentsToKey(ctx, deployments);
+    // The free plan's origin rule, as in complete().
+    const scopedDeployments = this.scopeDeploymentsToKey(ctx, scopeDeploymentsToFreePlan(ctx, deployments));
 
     // 4b. Budget reserve (G4/G5 fix, mirrors complete() — see its comment).
     // Reserving before the deployment-fallback loop below means a budget that
@@ -1310,6 +1340,8 @@ export class GatewayService {
     // streaming caller learnt less about a rate limit or a bad key than a
     // non-streaming one did — same request, same upstream, strictly worse answer.
     let lastProviderError: ProviderError | null = null;
+    // The deployment `lastProviderError` came from, to tell a managed 402 from a team's own.
+    let lastErrorCredential: { managed: boolean } | null = null;
     // Kept apart from `lastProviderError`, which every later deployment
     // overwrites — the same reason `callWithFallback` keeps its own copy. A
     // refused target address is a fault in the team's own connection, and it
@@ -1346,13 +1378,10 @@ export class GatewayService {
         );
         try {
           const creds: ProviderCredentials = {
-            apiKey: decryptStoredSecret(
-              deployment.credential.secretCiphertext,
-              'provider_credential',
-              deployment.credential.label,
-            ),
+            apiKey: resolveConnectionSecret(deployment.credential),
             baseUrl: connectionBaseUrl(deployment.credential.config),
             headers: connectionHeaders(deployment.credential.config, deployment.credential.id),
+            bodyFields: managedRequestFields(deployment.credential),
           };
           const adapter = getAdapter(deployment.credential.provider);
           const signal = AbortSignal.any([abortController.signal, attemptDeadline.signal]);
@@ -1396,6 +1425,7 @@ export class GatewayService {
           // Nothing sent yet → fall through to the next deployment, unless the
           // caller asked for this model or nothing (`gateway.fallback: false`).
           lastProviderError = err;
+          lastErrorCredential = deployment.credential;
           if (err.retriable) streamRetriable = true;
           if (err.providerCode === 'SSRF_BLOCKED') {
             if (!streamBlockedError) streamBlockedError = err;
@@ -1452,7 +1482,9 @@ export class GatewayService {
       // pre-minted id the row above was written under.
       const traced = await recordGatewayErrorSpan({ ctx, request: req, gatewayRequestId: requestId });
       const failure = terminalStreamError
-        ? mapProviderError(terminalStreamError, streamRetriable)
+        ? (terminalStreamError === lastProviderError
+            ? pausedErrorForManaged402(lastErrorCredential, terminalStreamError.status, ctx.teamId)
+            : null) ?? mapProviderError(terminalStreamError, streamRetriable)
         : new ProviderFailedError('All providers failed before streaming started.');
       throw failure.withTrace({ ...traced, requestId });
     }
@@ -1740,6 +1772,8 @@ export class GatewayService {
         );
       }
     });
+
+    if (p.status === 'success' && p.providerConnectionId) this.verifyServedConnection(p.providerConnectionId);
 
     // Streaming spend is settled here, once the stream has finished, so this is
     // the streaming path's equivalent of `complete()`'s post-commit alert.

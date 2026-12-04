@@ -6,7 +6,7 @@ import { useConnections } from '@/api';
 import { BrandMark } from '@/marketing/brand';
 
 /** Hover text on a locked item; the legend under the nav says the same in words. */
-const LOCK_HINT = 'Needs a stored provider key. Calls your app makes directly with its own key do not reach this page.';
+const LOCK_HINT = 'Needs a stored provider key of your own. Calls your app makes directly with its own key do not reach this page.';
 
 function Item({ to, icon, locked, children }: { to: string; icon: ReactNode; locked?: boolean; children: ReactNode }) {
   return (
@@ -38,7 +38,7 @@ const ic = (path: ReactNode) => (
 
 function LockIcon() {
   return (
-    <span className="ml-auto flex-none text-faint" aria-label="needs a stored provider key" role="img">
+    <span className="ml-auto flex-none text-faint" aria-label="needs a stored provider key of your own" role="img">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="5" y="11" width="14" height="10" rx="2" />
         <path d="M8 11V7a4 4 0 0 1 8 0v4" />
@@ -50,17 +50,23 @@ function LockIcon() {
 /**
  * Left navigation rail: brand + primary sections.
  *
- * A team with no stored provider key (one that calls its provider directly, BYO)
- * sees a lock on the items that do nothing for it: the Playground and judge
+ * A team with no provider key of its own (one that calls its provider directly, BYO, or one
+ * on the free plan's models only) sees a lock on the items that do nothing for it: the Playground and judge
  * rules call a model from AcruxCore's servers, and usage, virtual keys and
  * budgets only cover calls through the gateway. Datasets stay unlocked because
- * local experiments run without a stored key. The locks wait for the
- * credentials query, so a team that has a key never sees them flash.
+ * local experiments run without a stored key. The locks stay on while the
+ * credentials query loads or fails, so they never disappear and come back.
  */
 export function Sidebar() {
   const { canManageTeam } = useAuth();
   const connections = useConnections();
-  const locked = connections.isSuccess && connections.data.length === 0;
+  // Any key of the team's own counts, tested or not, the same rule as onboarding's credential
+  // step. The free plan's connection is ours and reaches none of these pages. Whether a key has
+  // passed its test decides only the plan (GET /plan), never these locks: keys saved before the
+  // key test existed are untested and must not lock a working team out.
+  // Still loading or failed counts as locked: the icons stay put, and an unlocked team sees them
+  // go only once its own key is on the list.
+  const locked = !connections.data?.some((c) => !c.managed);
 
   return (
     <aside className="flex w-[232px] flex-none flex-col border-r border-line bg-surface p-3">
@@ -72,9 +78,6 @@ export function Sidebar() {
       >
         <span className="text-accent"><BrandMark size={20} /></span>
         <span className="text-[15px] font-semibold tracking-tight">acruxcore</span>
-        <span className="ml-0.5 rounded-full border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-accent">
-          Beta
-        </span>
       </Link>
 
       <nav className="scroll-slim flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
@@ -176,7 +179,7 @@ export function Sidebar() {
           data-testid="sidebar-lock-legend"
         >
           <span className="mt-[2px]"><LockIcon /></span>
-          <span>Locked items need a stored provider key. Add one under Credentials.</span>
+          <span>Locked items need a stored provider key of your own. Add one under Credentials.</span>
         </Link>
       )}
     </aside>

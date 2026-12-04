@@ -9,7 +9,8 @@ const authService = new AuthService(new AuthRepository());
 
 /**
  * Authenticates a request from its Better Auth session cookie, then resolves the
- * team it acts in and attaches `req.user` + `req.teamId`.
+ * team it acts in and attaches `req.user` + `req.teamId`, and `req.emailVerified`
+ * (kept off `req.user`, which `/auth/me` returns as is).
  *
  * The cookie is httpOnly, so unlike the Bearer token it replaced it cannot be
  * read by any script on the page — an XSS can no longer walk off with a usable
@@ -40,6 +41,7 @@ export async function requireAuth(
     req.user = user;
     req.teamId = teamId;
     req.authMethod = 'session';
+    req.emailVerified = identity.emailVerified;
     next();
   } catch (err) {
     next(err);

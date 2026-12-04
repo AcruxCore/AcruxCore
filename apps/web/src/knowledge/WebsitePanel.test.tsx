@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/ui';
 import { AuthProvider } from '@/auth/AuthContext';
 import { KnowledgeDetailPage } from './KnowledgeDetailPage';
+import type { PlanStatus } from '@/api';
+import { makePlan } from '@/plan/test-plan';
 
 function res(body: unknown, status = 200): Response {
   return { status, ok: status < 400, text: async () => JSON.stringify(body) } as unknown as Response;
@@ -22,7 +24,7 @@ const page = (over: Record<string, unknown>) => ({
   chunkCount: 1, source: 'sitemap', sourceUrl: 'https://shop.example/size-guide', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', ...over,
 });
 
-function renderPage(sitemap: unknown, docs: unknown[] = []) {
+function renderPage(sitemap: unknown, docs: unknown[] = [], plan: PlanStatus = makePlan('none')) {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
   vi.stubGlobal(
     'fetch',
@@ -34,6 +36,7 @@ function renderPage(sitemap: unknown, docs: unknown[] = []) {
         return res({ id: 'kb1', kind: 'documents', name: 'Shop', description: '', embeddingModel: 'm', dimensions: 3, chunkSize: 100, chunkOverlap: 10, documentCount: 1, chunkCount: 1 });
       }
       if (url === '/api/v1/knowledge-bases/kb1/documents') return res({ data: docs });
+      if (url === '/api/v1/plan') return res(plan);
       if (url === '/api/v1/knowledge-bases/kb1/sitemap' && method === 'GET') return res(sitemap);
       if (url === '/api/v1/knowledge-bases/kb1/sitemap' && method === 'PUT') return res({ ...SITEMAP, status: 'queued' });
       if (url === '/api/v1/knowledge-bases/kb1/sitemap/crawl') return res({ ...SITEMAP, status: 'queued' });
@@ -116,5 +119,35 @@ describe('the Website section of a documents base', () => {
     const printed = execFileSync('sh', ['-c', `printf '%s' ${dataLine.trimStart().slice(3)}`], { encoding: 'utf8' });
     expect(printed).not.toContain('aINJECTED');
     expect(JSON.parse(printed)).toEqual({ sourceUrl: hostile, text: '# Page title\n\nThe page text' });
+  });
+});
+
+describe('the Website section on the free plan', () => {
+  it('turns the daily refresh off, with the lock line and the unlock button', async () => {
+    renderPage(null, [], makePlan('free'));
+    const section = await screen.findByRole('region', { name: 'Website' });
+    await waitFor(() => expect(within(section).getByRole('option', { name: 'Daily' }).hasAttribute('disabled')).toBe(true));
+    expect((within(section).getByRole('option', { name: 'Weekly' }) as HTMLOptionElement).disabled).toBe(false);
+    const notice = within(section).getByTestId('lock-notice');
+    expect(notice.textContent).toContain('Daily refresh is not on the free plan. Connect your own provider key to use this.');
+    expect(within(notice).getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/unlock');
+    expect(within(section).getByText(/Free plan: 163 of 200 website pages left\./)).toBeTruthy();
+  });
+
+  it('keeps the daily refresh for a team with its own key', async () => {
+    renderPage(null, [], makePlan('own_key'));
+    const section = await screen.findByRole('region', { name: 'Website' });
+    await screen.findByLabelText('Refresh');
+    await new Promise((r) => setTimeout(r, 20));
+    expect((within(section).getByRole('option', { name: 'Daily' }) as HTMLOptionElement).disabled).toBe(false);
+    expect(within(section).queryByTestId('lock-notice')).toBeNull();
+  });
+
+  it('says how many pages were indexed when the page limit cut a crawl short', async () => {
+    renderPage({ ...SITEMAP, refreshHours: 168, limitedBy: 'free_plan' }, [], makePlan('free', { usage: { ...makePlan('free').usage, websitePages: 200 } }));
+    const section = await screen.findByRole('region', { name: 'Website' });
+    await waitFor(() =>
+      expect(within(section).getByText('200 of 200 pages indexed. Connect your own provider key to index more.')).toBeTruthy(),
+    );
   });
 });

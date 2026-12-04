@@ -32,3 +32,5 @@ export { InfoTip } from './InfoTip';
 export type { InfoTipProps } from './InfoTip';
 export { Combobox } from './Combobox';
 export type { ComboboxOption, ComboboxProps } from './Combobox';
+export { NumberedCard } from './NumberedCard';
+export type { NumberedCardProps } from './NumberedCard';

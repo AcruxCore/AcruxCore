@@ -112,6 +112,12 @@ beforeAll(async () => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
+      // Saving a connection tests its key with GET /models; that is not a call under test.
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: [{ id: 'probe' }] }));
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(fakeProviderReply(JSON.parse(raw)));
     });

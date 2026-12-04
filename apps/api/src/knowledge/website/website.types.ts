@@ -52,6 +52,8 @@ export interface CrawlSummary {
   removed: number;
   needsContent: number;
   failed: number;
+  /** `free_plan` when the team's page allowance cut new pages from this crawl; absent otherwise. */
+  limitedBy?: 'free_plan' | null;
 }
 
 /** A base's sitemap as the API returns it. */
@@ -68,6 +70,8 @@ export interface SitemapDto {
   /** Why the last crawl stopped before reading pages (the sitemap could not be read). */
   lastError: string | null;
   lastSummary: CrawlSummary | null;
+  /** `free_plan` when the last crawl left new pages out because of the free plan's page limit. */
+  limitedBy: 'free_plan' | null;
 }
 
 /**
@@ -75,6 +79,7 @@ export interface SitemapDto {
  * @returns Its API shape.
  */
 export function toSitemapDto(row: KnowledgeSitemap): SitemapDto {
+  const summary = row.lastSummary as CrawlSummary | null; // written only by the crawl, as a CrawlSummary
   return {
     knowledgeBaseId: row.knowledgeBaseId,
     url: row.url,
@@ -85,6 +90,7 @@ export function toSitemapDto(row: KnowledgeSitemap): SitemapDto {
     startedAt: row.startedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
     lastError: row.lastError,
-    lastSummary: row.lastSummary as CrawlSummary | null, // written only by the crawl, as a CrawlSummary
+    lastSummary: summary,
+    limitedBy: summary?.limitedBy ?? null,
   };
 }

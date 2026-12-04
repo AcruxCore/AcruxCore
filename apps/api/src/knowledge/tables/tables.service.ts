@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../shared/errors';
+import { assertSpreadsheetBytesAllowed, assertWithinAllowance } from '../../free-plan/content-allowance';
 import { KnowledgeRepository } from '../knowledge.repository';
 import { assertTablesBase } from '../knowledge-kind';
 import type { KnowledgeBaseWithStats } from '../knowledge.types';
@@ -70,6 +71,7 @@ export class TablesService {
    * @throws {ValidationError} A file that is not `.csv` or `.xlsx`.
    * @throws {AppError} 400 `KB_TABLES_LIMIT` when the base would hold over 20 files or 50 MB,
    *   or one sheet is over 10 MB as CSV.
+   * @throws {AppError} 403 `FREE_PLAN_LIMIT` when a free-plan team would pass its table count or total size.
    * @throws {SqlError} 400 `CSV_UNREADABLE` for a file DuckDB or the Excel reader cannot read;
    *   503 `SQL_BUSY`.
    */
@@ -128,6 +130,8 @@ export class TablesService {
       if (existing.length + items.length > MAX_TABLE_FILES || bytes > MAX_TABLES_TOTAL_BYTES) {
         throw limitError(existing.length, items.length, bytes);
       }
+      await assertWithinAllowance(teamId, 'spreadsheetFiles', items.length);
+      await assertSpreadsheetBytesAllowed(teamId, items.reduce((n, i) => n + i.sizeBytes, 0));
       const taken = new Set(existing.map((d) => d.tableName).filter((n): n is string => n !== null));
       const startedAt = Date.now();
       const prepared: Prisma.KnowledgeDocumentUncheckedCreateInput[] = items.map((item, i) => {

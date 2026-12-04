@@ -8,6 +8,8 @@ import { teamInviteEmail } from './team-invite';
 import { budgetThresholdEmail } from './budget-threshold';
 import { budgetExhaustedEmail } from './budget-exhausted';
 import { connectionBlockedEmail } from './connection-blocked';
+import { freePlanLimitEmail } from './free-plan-limit';
+import { platformKeyOutOfCreditEmail } from './platform-key-out-of-credit';
 import { evalRunFinishedEmail } from './eval-run-finished';
 import { evalRuleAlertEmail } from './eval-rule-alert';
 import { agentLeadEmail } from './agent-lead';
@@ -26,6 +28,8 @@ export * from './team-invite';
 export * from './budget-threshold';
 export * from './budget-exhausted';
 export * from './connection-blocked';
+export * from './free-plan-limit';
+export * from './platform-key-out-of-credit';
 export * from './eval-run-finished';
 export * from './eval-rule-alert';
 export * from './agent-lead';
@@ -64,6 +68,10 @@ export function renderEmail(payload: EmailPayload): RenderedEmail {
       return budgetExhaustedEmail(payload.props);
     case 'connection_blocked':
       return connectionBlockedEmail(payload.props);
+    case 'free_plan_limit':
+      return freePlanLimitEmail(payload.props);
+    case 'platform_key_out_of_credit':
+      return platformKeyOutOfCreditEmail(payload.props);
     case 'eval_run_finished':
       return evalRunFinishedEmail(payload.props);
     case 'eval_rule_alert':

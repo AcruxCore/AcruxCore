@@ -191,7 +191,8 @@ describe('Runware provider', () => {
     await agent.get(`/api/v1/gateway/connections/${credentialId}/models`).expect(200);
     await agent.post('/api/v1/gateway/chat/completions').send({ model: 'm3', messages: [{ role: 'user', content: 'hi' }] }).expect(200);
 
-    expect(calls.map((c) => c.url)).toEqual([`${RUNWARE}/models`, `${RUNWARE}/chat/completions`]);
+    // The first /models is the key check saving the connection runs.
+    expect(calls.map((c) => c.url)).toEqual([`${RUNWARE}/models`, `${RUNWARE}/models`, `${RUNWARE}/chat/completions`]);
   });
 
   it('refuses extra headers on a Runware connection', async () => {

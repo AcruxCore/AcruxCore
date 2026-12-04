@@ -4,6 +4,8 @@ import type { OnboardingStatus } from '@/api/types';
 import { checklistSteps, currentStep, resolvePath } from './checklist';
 import type { ChecklistStep, SetupPath, StepId } from './checklist';
 import { useSetupPath } from './useSetupPath';
+import { useAuth } from '@/auth/AuthContext';
+import { usePlan } from '@/plan/usePlan';
 
 /** How often the checklist page re-checks while a step is still open. */
 const POLL_MS = 5_000;
@@ -18,6 +20,10 @@ export interface Checklist {
   retry: () => void;
   /** Which path's steps these are: the viewer's choice, else inferred from the team's data. */
   path: SetupPath;
+  /** Whether this viewer may pick the website path: an owner or admin, on a server with free models. */
+  websiteAllowed: boolean;
+  /** Whether this server offers the website path at all (it provides free models). Null while the plan loads. */
+  websiteOffered: boolean | null;
   /** Saves the viewer's path choice on this device. */
   setPath: (path: SetupPath) => void;
   /** The steps of {@link path}, in display order. */
@@ -45,12 +51,20 @@ export interface Checklist {
  */
 export function useChecklist(options: { poll?: boolean } = {}): Checklist {
   const [stored, setPath] = useSetupPath();
+  const { canManageTeam } = useAuth();
+  const { plan } = usePlan();
+  // The setup endpoints are owner/admin only, and the website path is offered only where the
+  // server provides free models (a self-hosted server with no platform key keeps today's
+  // checklist). A new team starts on it only on the free plan. While the plan loads, nothing
+  // about the website path shows, so it never flashes on a server without free models.
+  const websiteOffered = plan === null ? null : plan.plan !== 'none';
+  const website = { allowed: canManageTeam && websiteOffered === true, byDefault: plan?.plan === 'free' };
   const status = useQuery({
     queryKey: keys.onboarding,
     queryFn: () => api<OnboardingStatus>('/onboarding'),
     refetchInterval: (query) => {
       const s = query.state.data;
-      const allDone = s !== undefined && checklistSteps(s, resolvePath(s, stored)).every((step) => step.done);
+      const allDone = s !== undefined && checklistSteps(s, resolvePath(s, stored, website)).every((step) => step.done);
       // Keeps polling after an error too, so a page showing the error recovers on its own.
       return options.poll && !allDone ? POLL_MS : false;
     },
@@ -59,7 +73,7 @@ export function useChecklist(options: { poll?: boolean } = {}): Checklist {
   const models = useModels();
 
   const facts = status.data ?? { credential: false, model: false, apiKey: false, firstRequest: false };
-  const path = resolvePath(facts, stored);
+  const path = resolvePath(facts, stored, website);
   const steps = checklistSteps(facts, path);
 
   return {
@@ -69,6 +83,8 @@ export function useChecklist(options: { poll?: boolean } = {}): Checklist {
     failed: status.isError && status.data === undefined,
     retry: () => void status.refetch(),
     path,
+    websiteAllowed: website.allowed,
+    websiteOffered,
     setPath,
     steps,
     active: currentStep(steps),

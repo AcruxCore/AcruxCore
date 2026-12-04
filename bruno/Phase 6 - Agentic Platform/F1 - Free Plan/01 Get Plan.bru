@@ -1,0 +1,23 @@
+meta {
+  name: Get Plan
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/plan
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: {{sessionCookie}}
+}
+
+docs {
+  The team's plan: `free`, `own_key` or `none`, each limit with what is used this month,
+  and whether free models are paused. Signed-in session only; the numbers come from the
+  server's env vars, never from the dashboard.
+
+  Grab {{sessionCookie}} from a signed-in browser or the Set-Cookie of a sign-in call.
+}

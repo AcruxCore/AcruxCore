@@ -7,14 +7,18 @@ import { ApiError, type ApiQuery } from './client';
  * Auth/permission failures (401/403) and not-found (404) are not retried —
  * retrying them is pointless and slows the UI. Other failures retry once.
  *
- * Every successful mutation marks the getting-started status stale. Credentials,
+ * Every successful mutation marks the getting-started status and the plan stale. Credentials,
  * models, personal keys, team keys and virtual keys all feed it, and wiring each of
  * those mutations by hand is how one gets missed. Only a mounted checklist or banner
  * refetches; elsewhere the call costs nothing.
  */
 export const queryClient: QueryClient = new QueryClient({
   mutationCache: new MutationCache({
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.onboarding }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.onboarding });
+      // A key, a model, an upload or a deleted base can each change the plan or its usage.
+      void queryClient.invalidateQueries({ queryKey: keys.plan });
+    },
   }),
   defaultOptions: {
     queries: {
@@ -56,6 +60,7 @@ export const keys = {
   toolBindings: (promptId: string) => ['tool-bindings', promptId] as const,
   apiKeys: ['api-keys'] as const,
   onboarding: ['onboarding'] as const,
+  plan: ['plan'] as const,
   teamKeys: (teamId: string) => ['team-keys', teamId] as const,
   members: (teamId: string) => ['members', teamId] as const,
   invites: (teamId: string) => ['invites', teamId] as const,

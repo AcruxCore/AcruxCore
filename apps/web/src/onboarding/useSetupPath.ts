@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
+import { SETUP_PATHS } from './checklist';
 import type { SetupPath } from './checklist';
 
 /** Fired on `window` when the path changes, so every mounted reader updates together. */
@@ -14,7 +15,7 @@ function readStored(teamId: string | undefined): SetupPath | null {
   if (!teamId) return null;
   try {
     const v = localStorage.getItem(storageKey(teamId));
-    return v === 'gateway' || v === 'direct' ? v : null;
+    return (SETUP_PATHS as readonly string[]).includes(v ?? '') ? (v as SetupPath) : null;
   } catch {
     return null;
   }

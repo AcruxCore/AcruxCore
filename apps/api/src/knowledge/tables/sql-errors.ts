@@ -6,6 +6,8 @@ const SQL_ERROR_STATUS = {
   CSV_UNREADABLE: 400,
   /** A PDF or Word file could not be parsed in the runner; the message is the parser's reason. */
   DOCUMENT_UNREADABLE: 400,
+  /** A PDF is longer than the free plan's page cap; the message says how long. */
+  DOCUMENT_TOO_LONG: 403,
   /** The text is not exactly one `SELECT` / `WITH … SELECT` statement. */
   SQL_NOT_SELECT: 400,
   /** DuckDB refused or failed the query: syntax, unknown table, blocked file access. */

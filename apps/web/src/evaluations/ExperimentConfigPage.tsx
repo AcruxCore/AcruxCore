@@ -67,7 +67,7 @@ export function ExperimentConfigPage() {
   );
   const versions = useVersions(promptId);
   const aliases = useAliases(promptId);
-  const gatewayModels = useModels('chat');
+  const gatewayModels = useModels('chat', { hideFree: true });
 
   const createExperiment = useCreateExperiment();
   const startRun = useStartRun();
