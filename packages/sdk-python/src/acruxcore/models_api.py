@@ -29,11 +29,13 @@ class GatewayModel:
     public_name: str
     upstream_model: str
     #: The connection's provider: ``openai``, ``anthropic``, ``gemini``, ``openai_compatible``,
-    #: ``runware`` or ``jina``.
+    #: ``runware``, ``jina`` or ``cohere``.
     provider: str
     credential_label: str = ""
     input_price_per_m: Optional[float] = None
     output_price_per_m: Optional[float] = None
+    #: USD per 1,000 searches, for a rerank model billed per search; ``None`` when not set.
+    search_price_per_k: Optional[float] = None
     #: What the model is for (see :data:`GatewayModelKind`). Each agent and knowledge-base
     #: field accepts only its own kind; set it in Gateway → Models → Kind.
     kind: GatewayModelKind = "chat"
@@ -49,6 +51,7 @@ class GatewayModel:
             credential_label=d.get("credentialLabel", ""),
             input_price_per_m=d.get("inputPricePerM"),
             output_price_per_m=d.get("outputPricePerM"),
+            search_price_per_k=d.get("searchPricePerK"),
             kind=d.get("kind", "chat"),
         )
 

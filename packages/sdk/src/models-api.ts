@@ -16,7 +16,7 @@ export interface GatewayModel {
   publicName: string;
   /** The model id sent to the provider. */
   upstreamModel: string;
-  /** The connection's provider: `openai`, `anthropic`, `gemini`, `openai_compatible`, `runware` or `jina`. */
+  /** The connection's provider: `openai`, `anthropic`, `gemini`, `openai_compatible`, `runware`, `jina` or `cohere`. */
   provider: string;
   credentialId: string;
   credentialLabel: string;
@@ -24,6 +24,8 @@ export interface GatewayModel {
   inputPricePerM: number | null;
   outputPricePerM: number | null;
   cachedInputPricePerM: number | null;
+  /** USD per 1,000 searches, for a rerank model billed per search; `null` when not set. */
+  searchPricePerK: number | null;
   /** What the model is for; each agent and knowledge-base field accepts only its own kind. */
   kind: GatewayModelKind;
   fallbacks: unknown[];

@@ -67,3 +67,21 @@ def test_kind_is_a_literal_matching_the_typescript_union():
     assert get_type_hints(GatewayModel)["kind"] == GatewayModelKind
     reranker = GatewayModel.from_dict({**MODEL, "publicName": "jina-v3", "provider": "jina", "kind": "rerank"})
     assert (reranker.provider, reranker.kind) == ("jina", "rerank")
+
+async def test_a_rerank_model_billed_per_search_carries_its_search_price():
+    rerank = {**MODEL, "publicName": "cohere-rerank", "upstreamModel": "rerank-v3.5", "provider": "cohere",
+              "credentialLabel": "Cohere", "inputPricePerM": None, "outputPricePerM": None, "kind": "rerank",
+              "searchPricePerK": 2}
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=[rerank]))
+    async with AcruxCore(api_key="test-key", base_url="http://localhost:3000/api/v1", transport=transport, max_retries=0) as client:
+        model = (await client.models.list(kind="rerank"))[0]
+
+    assert (model.provider, model.kind, model.search_price_per_k) == ("cohere", "rerank", 2)
+
+
+async def test_a_model_without_a_search_price_reads_as_none():
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=[MODEL]))
+    async with AcruxCore(api_key="test-key", base_url="http://localhost:3000/api/v1", transport=transport, max_retries=0) as client:
+        model = (await client.models.list())[0]
+
+    assert model.search_price_per_k is None

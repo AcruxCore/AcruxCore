@@ -12,6 +12,13 @@ changelog: <https://docs.acruxcore.com/changelog>
 
 ## Unreleased
 
+## 0.26.0 — 2026-12-04
+
+### Added
+
+- `GatewayModel.searchPricePerK`: USD per 1,000 searches for a rerank model billed per search.
+- `GatewayModel.provider` can be `cohere`, a connection that serves rerank models only.
+
 ## 0.25.0 — 2026-12-03
 
 ### Added

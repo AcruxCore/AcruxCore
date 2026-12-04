@@ -9,7 +9,7 @@ import { acruxcore } from '../../src/client';
 const MODEL = {
   id: '07ef544a-7f17-435f-b2e7-a4c944646508', publicName: 'text-embedding-3-small', upstreamModel: 'text-embedding-3-small',
   credentialId: 'c-1', credentialLabel: 'OpenAI', provider: 'openai', inputPricePerM: 0.02, outputPricePerM: 0,
-  cachedInputPricePerM: null, kind: 'embedding', fallbacks: [], createdAt: '2026-11-24T14:14:43.178Z', updatedAt: '2026-11-24T14:14:43.178Z',
+  cachedInputPricePerM: null, searchPricePerK: null, kind: 'embedding', fallbacks: [], createdAt: '2026-11-24T14:14:43.178Z', updatedAt: '2026-11-24T14:14:43.178Z',
 };
 
 describe('models', () => {
