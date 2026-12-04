@@ -23,4 +23,12 @@ if [ -n "$ga4" ] && ! printf '%s' "$ga4" | grep -Eq '^G-[A-Z0-9]+$'; then
   ga4=""
 fi
 
-printf 'window.__ACRUXCORE_CONFIG__ = {"sentryWebDsn":"%s","ga4MeasurementId":"%s"};\n' "$dsn" "$ga4" > "$out"
+# The public id of an agent widget to show on the marketing pages (acruxcore.com
+# sets its own assistant here). Unset on a self-hosted install: no widget.
+assistant="${SITE_ASSISTANT_EMBED_ID:-}"
+if [ -n "$assistant" ] && ! printf '%s' "$assistant" | grep -Eq '^emb_[A-Za-z0-9]+$'; then
+  echo "runtime-config: SITE_ASSISTANT_EMBED_ID is not of the form emb_XXXX; the site assistant is off" >&2
+  assistant=""
+fi
+
+printf 'window.__ACRUXCORE_CONFIG__ = {"sentryWebDsn":"%s","ga4MeasurementId":"%s","siteAssistantEmbedId":"%s"};\n' "$dsn" "$ga4" "$assistant" > "$out"

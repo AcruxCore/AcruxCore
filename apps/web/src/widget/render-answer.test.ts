@@ -64,4 +64,30 @@ describe('renderAnswer', () => {
     const div = html('line one\nline two');
     expect(div.querySelectorAll('p br')).toHaveLength(1);
   });
+  it('shows a fenced code block as one pre block, keeping its blank lines and indentation', () => {
+    const code = 'def f():\n    return 1\n\nprint(f())';
+    const div = html('Example:\n\n```python\n' + code + '\n```\n\nDone.');
+    const pres = div.querySelectorAll('pre > code');
+    expect(pres).toHaveLength(1);
+    expect(pres[0]!.textContent).toBe(code);
+    expect(div.textContent).not.toContain('```');
+    expect(Array.from(div.querySelectorAll('p')).map((p) => p.textContent)).toEqual(['Example:', 'Done.']);
+  });
+
+  it('shows a fence that starts right after a line of text as code', () => {
+    const div = html('Example:\n```bash\npip install acruxcore\n```');
+    expect(div.querySelector('pre > code')!.textContent).toBe('pip install acruxcore');
+    expect(div.querySelector('p')!.textContent).toBe('Example:');
+  });
+
+  it('shows the rest of an answer as code while its closing fence has not streamed in yet', () => {
+    const div = html('Run:\n\n```bash\nnpm install @acruxcoreai/sdk');
+    expect(div.querySelector('pre > code')!.textContent).toBe('npm install @acruxcoreai/sdk');
+  });
+
+  it('keeps HTML inside a code block as text', () => {
+    const div = html('```html\n<script>alert(1)</script>\n```');
+    expect(div.querySelector('script')).toBeNull();
+    expect(div.querySelector('pre > code')!.textContent).toBe('<script>alert(1)</script>');
+  });
 });

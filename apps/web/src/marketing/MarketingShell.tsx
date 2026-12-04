@@ -7,14 +7,16 @@ import {
   Eyebrow,
   useDocumentTitle,
 } from './marketing-chrome';
+import { SiteAssistant } from './SiteAssistant';
 
 /**
  * Full-page shell for public marketing content pages (About, Security, legal).
  *
  * Wraps children in the scoped `.acx-landing` container so the marketing design
  * tokens apply and cannot leak into the app, injects {@link MARKETING_CSS} once,
- * and renders the shared {@link MarketingHeader} / {@link MarketingFooter}. The
- * landing page renders its own body but reuses the same header/footer directly.
+ * and renders the shared {@link MarketingHeader} / {@link MarketingFooter} and the
+ * {@link SiteAssistant} chat widget. The landing page renders its own body but reuses
+ * the same header, footer and widget directly.
  *
  * @param children - Page body, placed inside the centered `<main>`.
  * @param wide - Use the landing page's 1160px measure instead of the 820px
@@ -40,6 +42,7 @@ export function MarketingShell({ children, wide = false }: { children: ReactNode
         {children}
       </main>
       <MarketingFooter />
+      <SiteAssistant />
     </div>
   );
 }

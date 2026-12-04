@@ -5,6 +5,7 @@ import {BLOG_REDIRECTS, DOCS_REDIRECTS, OLD_BLOG_RULES, blogTargetFromDocsHost} 
 import {
   addLastmod,
   analyticsHeadTags,
+  siteAssistantHeadTags,
   classifySitemapRoute,
   ORGANIZATION_ID,
   organizationHeadTag,
@@ -41,6 +42,7 @@ const config: Config = {
   // cookie banner, or the shared consent cookie already says they did.
   headTags: [
     ...analyticsHeadTags(),
+    ...siteAssistantHeadTags(),
     // The same Organization entity as acruxcore.com (see site-shared.ts).
     organizationHeadTag(),
     {

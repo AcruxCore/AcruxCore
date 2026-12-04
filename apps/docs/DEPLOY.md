@@ -69,6 +69,12 @@ secrets) in GitHub.
 |--------|---------|
 | `GA4_MEASUREMENT_ID` | Same GA4 property as the marketing site (e.g. `G-XXXXXXXXXX`). Unset, the build skips the analytics tag entirely — see `docusaurus.config.ts`. |
 
+### Optional GitHub variable (site assistant)
+
+| Variable | Meaning |
+|----------|---------|
+| `SITE_ASSISTANT_EMBED_ID` | Public id (`emb_…`) of the agent chat widget shown on every docs and blog page; the same id as the marketing site's `SITE_ASSISTANT_EMBED_ID`. A repository **variable**, not a secret. Unset, the build adds no widget — see `siteAssistantHeadTags` in `site-shared.ts`. |
+
 ## The blog build (acruxcore.com/blog)
 
 The blog is a second build of this package, served on the main domain rather

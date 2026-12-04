@@ -23,6 +23,7 @@ import {
 } from './marketing-chrome';
 import { DEMO_VIDEO } from './demo-video';
 import { FEATURE_LIST } from './features';
+import { SiteAssistant } from './SiteAssistant';
 
 /** The code tab shown in the "Why teams switch" panel. */
 type CodeTab = 'ts' | 'py' | 'curl';
@@ -654,6 +655,7 @@ export function LandingPage(): ReactNode {
       </main>
 
       <MarketingFooter />
+      <SiteAssistant />
     </div>
   );
 }

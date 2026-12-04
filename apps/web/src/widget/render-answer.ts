@@ -5,6 +5,12 @@
  */
 const INLINE =
   /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\((?:https?:\/\/[^\s)]+|mailto:[^\s():@]+@[^\s():@]+)\)|https?:\/\/[^\s<>"']+)/g;
+/**
+ * A fenced code block: a line starting with three backticks (and an optional language), up
+ * to a line that is only three backticks, or to the end of the text while an answer is
+ * still streaming in. Group 1 is the code.
+ */
+const FENCE = /^```[^\n]*\n([\s\S]*?)(?:\n```[ \t]*$|(?![\s\S]))/gm;
 /** Punctuation that ends a sentence rather than a bare URL. */
 const TRAILING = /[.,;:!?)\]]+$/;
 
@@ -13,10 +19,13 @@ const TRAILING = /[.,;:!?)\]]+$/;
  *
  * The answer comes from a model that may have read untrusted documents, so it is never
  * parsed as HTML: every piece of text goes in as a text node, and the only elements made
- * are `p`, `br`, `ul`/`ol`/`li`, `strong`, `code` and `a`. A link's `href` is http(s), opened
+ * are `p`, `br`, `ul`/`ol`/`li`, `pre`, `strong`, `code` and `a`. A link's `href` is http(s), opened
  * in a new tab with `rel="noopener noreferrer"`, or a `mailto:` address.
  *
- * Blocks are separated by blank lines. A block whose lines all start with `- ` or `* ` is a
+ * A fenced code block (three backticks) becomes one `pre` block that keeps its blank lines and
+ * indentation; a fence still open at the end of the text runs to the end, so a streaming
+ * answer shows its code as code. Outside fences, blocks are separated by blank lines. A block
+ * whose lines all start with `- ` or `* ` is a
  * bulleted list; one whose lines all start with `1. ` style numbers is a numbered list;
  * anything else is a paragraph whose single line breaks are kept.
  *
@@ -26,7 +35,31 @@ const TRAILING = /[.,;:!?)\]]+$/;
  */
 export function renderAnswer(text: string, doc: Document): DocumentFragment {
   const frag = doc.createDocumentFragment();
-  const blocks = text.replace(/\r\n/g, '\n').split(/\n\s*\n/);
+  const source = text.replace(/\r\n/g, '\n');
+  let last = 0;
+  for (const m of source.matchAll(FENCE)) {
+    const at = m.index ?? 0;
+    appendBlocks(doc, frag, source.slice(last, at));
+    const pre = doc.createElement('pre');
+    const code = doc.createElement('code');
+    code.textContent = m[1] ?? '';
+    pre.appendChild(code);
+    frag.appendChild(pre);
+    last = at + m[0].length;
+  }
+  appendBlocks(doc, frag, source.slice(last));
+  return frag;
+}
+
+/**
+ * Appends the paragraphs and lists of text that holds no code fence.
+ *
+ * @param doc - The document to create nodes in.
+ * @param frag - Where the blocks go.
+ * @param text - Text with `\n` line ends and no fenced code.
+ */
+function appendBlocks(doc: Document, frag: DocumentFragment, text: string): void {
+  const blocks = text.split(/\n\s*\n/);
   for (const block of blocks) {
     const lines = block.split('\n').filter((l) => l.trim() !== '');
     if (lines.length === 0) continue;
@@ -43,7 +76,6 @@ export function renderAnswer(text: string, doc: Document): DocumentFragment {
       frag.appendChild(p);
     }
   }
-  return frag;
 }
 
 function list(doc: Document, tag: 'ul' | 'ol', items: string[]): HTMLElement {

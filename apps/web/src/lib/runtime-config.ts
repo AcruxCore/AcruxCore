@@ -12,6 +12,12 @@ export interface RuntimeConfig {
   sentryWebDsn: string;
   /** GA4 measurement ID (`G-…`), or `''` when analytics is off. */
   ga4MeasurementId: string;
+  /**
+   * Public id (`emb_…`) of the agent widget shown on the marketing pages, or `''` when
+   * the install shows none. It is not a secret: the widget's allowed domains, its
+   * per-visitor limit and its daily spend cap decide what it can be used for.
+   */
+  siteAssistantEmbedId: string;
 }
 
 declare global {
@@ -29,14 +35,15 @@ function asString(value: unknown): string {
  *
  * Never throws. A missing file, a missing key, or a non-string value all read
  * as `''`, which every caller treats as "feature off" — the same result as an
- * install that never configured Sentry or GA4.
+ * install that never configured Sentry, GA4 or the site assistant.
  *
- * @returns Both values, each a string and possibly empty.
+ * @returns Every value, each a string and possibly empty.
  */
 export function readRuntimeConfig(): RuntimeConfig {
   const source = typeof window === 'undefined' ? undefined : window.__ACRUXCORE_CONFIG__;
   return {
     sentryWebDsn: asString(source?.sentryWebDsn),
     ga4MeasurementId: asString(source?.ga4MeasurementId),
+    siteAssistantEmbedId: asString(source?.siteAssistantEmbedId),
   };
 }

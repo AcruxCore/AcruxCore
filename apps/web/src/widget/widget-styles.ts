@@ -22,6 +22,8 @@ export const WIDGET_CSS = `
 .msg p { margin: 0 0 8px; } .msg p:last-child { margin-bottom: 0; }
 .msg ul, .msg ol { margin: 0 0 8px; padding-left: 20px; }
 .msg code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: rgba(0,0,0,.06); padding: 1px 4px; border-radius: 4px; }
+.msg pre { margin: 6px 0; padding: 8px 10px; background: rgba(0,0,0,.06); border-radius: 6px; overflow-x: auto; white-space: pre; }
+.msg pre code { background: none; padding: 0; border-radius: 0; font-size: 12px; }
 .msg a { color: inherit; text-decoration: underline; }
 .bot { align-self: flex-start; background: #fff; border: 1px solid #e3e6ea; }
 .user { align-self: flex-end; background: var(--acx-accent); color: var(--acx-on-accent); white-space: pre-wrap; }
@@ -49,5 +51,8 @@ export const WIDGET_CSS = `
 .foot a { color: inherit; }
 @media (max-width: 480px) {
   .panel { inset: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; }
+  /* The open chat fills the screen, where the launcher would sit on the Send button and
+     catch its taps; the header's close button closes the chat instead. */
+  .launcher[aria-expanded="true"] { display: none; }
 }
 `;

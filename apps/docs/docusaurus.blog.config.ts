@@ -4,6 +4,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 import {
   addLastmod,
   analyticsHeadTags,
+  siteAssistantHeadTags,
   classifySitemapRoute,
   datedBlogIndex,
   ORGANIZATION_ID,
@@ -58,6 +59,7 @@ const config: Config = {
 
   headTags: [
     ...analyticsHeadTags(),
+    ...siteAssistantHeadTags(),
     // The same Organization entity as acruxcore.com; each post's BlogPosting
     // names it as publisher by @id (src/theme/BlogPostPage/StructuredData).
     organizationHeadTag(),

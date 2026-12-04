@@ -133,6 +133,34 @@ export function analyticsHeadTags(): HtmlTagObject[] {
   ] as HtmlTagObject[];
 }
 
+/** Where the site assistant's widget script is served: the marketing site's web container. */
+const WIDGET_SCRIPT_URL = 'https://acruxcore.com/widget.js';
+
+/**
+ * The script tag that shows the site assistant, the AcruxCore agent chat widget, or nothing.
+ *
+ * Reads `SITE_ASSISTANT_EMBED_ID` (an `emb_…` public id, set as a GitHub Actions variable in
+ * .github/workflows/docs.yml) when called. Empty unless this is a production build with that
+ * id set, so `docusaurus start` never runs the agent. The id is public: the widget's allowed
+ * domains, per-visitor limit and daily spend cap decide what it can be used for. A value that
+ * is not an `emb_` id is ignored rather than written into the page.
+ *
+ * The widget draws itself on `document.body`, outside the Docusaurus root, so it stays open
+ * across client-side navigation between pages.
+ *
+ * @returns Head tags to spread into a config's `headTags`.
+ */
+export function siteAssistantHeadTags(): HtmlTagObject[] {
+  const embedId = process.env.SITE_ASSISTANT_EMBED_ID ?? '';
+  if (process.env.NODE_ENV !== 'production' || !/^emb_[A-Za-z0-9]+$/.test(embedId)) return [];
+  return [
+    {
+      tagName: 'script',
+      attributes: {src: WIDGET_SCRIPT_URL, 'data-agent': embedId, async: true},
+    },
+  ];
+}
+
 /**
  * Relative crawl weighting for one sitemap URL, most specific prefix first.
  *

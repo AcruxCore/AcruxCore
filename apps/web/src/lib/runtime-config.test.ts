@@ -11,28 +11,30 @@ describe('readRuntimeConfig', () => {
       __ACRUXCORE_CONFIG__: {
         sentryWebDsn: 'https://abc@o1.ingest.sentry.io/2',
         ga4MeasurementId: 'G-TEST123',
+        siteAssistantEmbedId: 'emb_abc123',
       },
     } as unknown as Window);
 
     expect(readRuntimeConfig()).toEqual({
       sentryWebDsn: 'https://abc@o1.ingest.sentry.io/2',
       ga4MeasurementId: 'G-TEST123',
+      siteAssistantEmbedId: 'emb_abc123',
     });
   });
 
   it('returns empty strings when /runtime-config.js never ran', () => {
     vi.stubGlobal('window', {} as Window);
-    expect(readRuntimeConfig()).toEqual({ sentryWebDsn: '', ga4MeasurementId: '' });
+    expect(readRuntimeConfig()).toEqual({ sentryWebDsn: '', ga4MeasurementId: '', siteAssistantEmbedId: '' });
   });
 
   it('ignores a value that is not a string, so a bad config cannot reach Sentry or gtag', () => {
     vi.stubGlobal('window', {
-      __ACRUXCORE_CONFIG__: { sentryWebDsn: 42, ga4MeasurementId: { id: 'G-X' } },
+      __ACRUXCORE_CONFIG__: { sentryWebDsn: 42, ga4MeasurementId: { id: 'G-X' }, siteAssistantEmbedId: ['emb_x'] },
     } as unknown as Window);
-    expect(readRuntimeConfig()).toEqual({ sentryWebDsn: '', ga4MeasurementId: '' });
+    expect(readRuntimeConfig()).toEqual({ sentryWebDsn: '', ga4MeasurementId: '', siteAssistantEmbedId: '' });
   });
 
   it('returns empty strings outside a browser (the prerender runs in Node)', () => {
-    expect(readRuntimeConfig()).toEqual({ sentryWebDsn: '', ga4MeasurementId: '' });
+    expect(readRuntimeConfig()).toEqual({ sentryWebDsn: '', ga4MeasurementId: '', siteAssistantEmbedId: '' });
   });
 });
