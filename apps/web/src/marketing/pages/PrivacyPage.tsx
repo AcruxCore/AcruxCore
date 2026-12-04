@@ -19,7 +19,7 @@ export function PrivacyPage(): ReactNode {
         eyebrow="Legal"
         title="Privacy Policy"
         lead="This policy explains what information AcruxCore collects, how we use it, and the choices you have. It applies to the AcruxCore hosted platform and website."
-        updated="August 1, 2026"
+        updated="December 4, 2026"
       />
       <div className="acx-prose">
         <h2>1. Who we are</h2>
@@ -46,6 +46,12 @@ export function PrivacyPage(): ReactNode {
             <strong>Content you send to the platform</strong> — prompts, tool definitions, API keys
             you create, and provider credentials you connect. Provider credentials and secrets are
             encrypted at rest.
+          </li>
+          <li>
+            <strong>Data your website visitors send</strong> — when your team puts an agent on its
+            website, we store the messages visitors send it and, if your team turns on lead capture,
+            the contact details and answers a visitor chooses to give the agent. We process this
+            data on your team's behalf.
           </li>
           <li>
             <strong>Operational data</strong> — trace metadata such as model, token counts, latency,
@@ -104,7 +110,8 @@ export function PrivacyPage(): ReactNode {
           exists. We also keep audit log events while your account exists. If you turn on response
           caching for a gateway key, we store each cached model response for the cache time set on
           that key. We delete the response within 15 minutes after that time ends, or earlier if you
-          clear the cache. The Capture payloads setting does not change this. You can delete resources you created at
+          clear the cache. The Capture payloads setting does not change this. We keep the leads
+          an agent saves until your team deletes them or deletes the agent. You can delete resources you created at
           any time. Deleting your account removes associated data, subject to backups and legal
           requirements.
         </p>

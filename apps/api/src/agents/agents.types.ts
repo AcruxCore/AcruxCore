@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Agent, AgentKnowledgeBase, knowledge_base_kind } from '@prisma/client';
 import { QuerySettingsSchema, type QuerySettings } from '../knowledge/knowledge.types';
+import { LeadSettingsSchema, type LeadSettings } from './leads/leads.types';
 
 /** Most knowledge bases one agent may search. */
 export const MAX_AGENT_KNOWLEDGE_BASES = 5;
@@ -25,6 +26,9 @@ export const CreateAgentSchema = z.object({
   modelId: z.string().uuid().nullable().default(null),
   maxSteps: z.number().int().min(1).max(25).default(8),
   knowledgeBases: knowledgeBases.default([]),
+  /** Adds the built-in `capture_lead` tool to every run (phase-6 FAQ Q21). */
+  leadCapture: z.boolean().default(false),
+  leadSettings: LeadSettingsSchema.optional(),
 });
 export type CreateAgentDto = z.infer<typeof CreateAgentSchema>;
 
@@ -37,6 +41,9 @@ export const UpdateAgentSchema = z.object({
   modelId: z.string().uuid().nullable().optional(),
   maxSteps: z.number().int().min(1).max(25).optional(),
   knowledgeBases: knowledgeBases.optional(),
+  leadCapture: z.boolean().optional(),
+  /** Replaces the whole settings object; may be saved while `leadCapture` is off. */
+  leadSettings: LeadSettingsSchema.optional(),
 });
 export type UpdateAgentDto = z.infer<typeof UpdateAgentSchema>;
 
@@ -92,6 +99,10 @@ export interface AgentDto {
   maxSteps: number;
   knowledgeBases: AgentKnowledgeBaseDto[];
   tools: AgentToolDto[];
+  /** Whether runs offer the model the built-in `capture_lead` tool. */
+  leadCapture: boolean;
+  /** The contact method and custom fields that shape `capture_lead`. */
+  leadSettings: LeadSettings;
   /** Reasons the agent cannot run as configured (a `client` tool, a tool that no longer resolves). */
   warnings: string[];
   createdAt: string;

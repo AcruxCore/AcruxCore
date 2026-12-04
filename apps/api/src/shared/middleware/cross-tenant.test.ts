@@ -5,6 +5,7 @@ import { createApp } from '../../../app';
 import { authedAgent, type AuthedAgent } from '../../test-utils/auth';
 import { mountedRoutes, routeKey } from '../../test-utils/routes';
 import prisma from '../db/client';
+import { encodeLeadCursor } from '../../agents/leads/lead-cursor';
 import { allowLoopbackForTests, resetSsrfAllowlist } from '../../tools/execute/safe-fetch';
 
 /**
@@ -75,6 +76,7 @@ interface Fixture {
   agentPromptId: string;
   conversationId: string;
   agentRunId: string;
+  leadId: string;
   teamId: string;
   userId: string;
 }
@@ -252,6 +254,14 @@ async function buildFixture(a: AuthedAgent, tag: string, upstreamUrl: string): P
     .send({ message: 'hi', newConversation: true })
     .expect(200);
   expect(agentRun.body).toMatchObject({ status: 'succeeded', conversationId: expect.any(String) });
+  // A lead, saved by the built-in capture_lead tool (the upstream calls it for an @xt.test address).
+  await a.agent.patch(`/api/v1/agents/${agentRow.body.id}`).send({ leadCapture: true }).expect(200);
+  await a.agent
+    .post(`/api/v1/agents/${agentRow.body.id}/runs`)
+    .send({ message: `reach me at lead-${tag}@xt.test`, newConversation: true })
+    .expect(200);
+  const leads = await a.agent.get(`/api/v1/agents/${agentRow.body.id}/leads`).expect(200);
+  expect(leads.body.data).toHaveLength(1);
 
   return {
     promptId: prompt.body.id,
@@ -283,6 +293,7 @@ async function buildFixture(a: AuthedAgent, tag: string, upstreamUrl: string): P
     agentPromptId: agentPrompt.body.id,
     conversationId: agentRun.body.conversationId,
     agentRunId: agentRun.body.id,
+    leadId: leads.body.data[0].id,
     teamId: a.teamId,
     userId: a.userId,
   };
@@ -324,6 +335,9 @@ function probesFor(a: Fixture, b: Fixture): Record<string, Probe> {
     'DELETE /api/v1/agents/:id/conversations/:cid': { url: `/api/v1/agents/${a.agentId}/conversations/${a.conversationId}` },
     'GET /api/v1/agents/:id/embed': { url: `/api/v1/agents/${a.agentId}/embed` },
     'PUT /api/v1/agents/:id/embed': { url: `/api/v1/agents/${a.agentId}/embed`, body: { enabled: false } },
+    'GET /api/v1/agents/:id/leads': { url: `/api/v1/agents/${a.agentId}/leads` },
+    'PATCH /api/v1/agents/:id/leads/:leadId': { url: `/api/v1/agents/${a.agentId}/leads/${a.leadId}`, body: { status: 'closed' } },
+    'DELETE /api/v1/agents/:id/leads/:leadId': { url: `/api/v1/agents/${a.agentId}/leads/${a.leadId}` },
 
     'GET /api/v1/knowledge-bases/:id': { url: `/api/v1/knowledge-bases/${a.kbId}` },
     'PATCH /api/v1/knowledge-bases/:id': { url: `/api/v1/knowledge-bases/${a.kbId}`, body: { name: 'taken' } },
@@ -618,10 +632,40 @@ describe('cross-tenant object access', () => {
     // A stand-in for a model provider, so the two completions below are a local
     // round trip rather than a call to api.openai.com.
     upstream = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
       res.writeHead(200, { 'content-type': 'application/json' });
       // The knowledge base's embedding model is probed when the base is created.
       if (req.url?.endsWith('/embeddings')) {
         res.end(JSON.stringify({ object: 'list', data: [{ object: 'embedding', index: 0, embedding: [0.1, 0.2, 0.3] }], usage: { prompt_tokens: 1, total_tokens: 1 } }));
+        return;
+      }
+      // An @xt.test address in the last user turn gets a capture_lead call, so each fixture holds a lead.
+      const body = (raw ? JSON.parse(raw) : {}) as { messages?: Array<{ role: string; content: unknown }> };
+      const lastMsg = body.messages?.[body.messages.length - 1];
+      const email = lastMsg?.role === 'user' ? /lead-[ab]@xt\.test/.exec(String(lastMsg.content))?.[0] : undefined;
+      if (email) {
+        res.end(
+          JSON.stringify({
+            id: 'chatcmpl-xt-lead',
+            object: 'chat.completion',
+            created: Math.floor(Date.now() / 1000),
+            model: 'gpt-4o-mini',
+            choices: [
+              {
+                index: 0,
+                message: {
+                  role: 'assistant',
+                  content: null,
+                  tool_calls: [{ id: 'call_xt', type: 'function', function: { name: 'capture_lead', arguments: JSON.stringify({ email, topic: 'x', handoff: true }) } }],
+                },
+                finish_reason: 'tool_calls',
+              },
+            ],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          }),
+        );
         return;
       }
       res.end(
@@ -634,6 +678,7 @@ describe('cross-tenant object access', () => {
           usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
         }),
       );
+      });
     });
     const upstreamUrl = await new Promise<string>((resolve) => {
       upstream.listen(0, () => resolve(`http://localhost:${(upstream.address() as AddressInfo).port}/v1`));
@@ -908,5 +953,11 @@ describe('cross-tenant object access', () => {
     const answered: string[] = [];
     for (const [what, req] of attempts) answered.push(`${what} ${(await req()).status}`);
     expect(answered).toEqual(attempts.map(([what]) => `${what} 404`));
+
+    // A leads cursor is a position, not a lead: one naming team A's lead only filters
+    // team B's own rows, so B still gets its own lead and none of A's.
+    const cursor = encodeLeadCursor({ micros: '9999999999999999', id: A.leadId });
+    const page = await bAgent.agent.get(`/api/v1/agents/${B.agentId}/leads?cursor=${cursor}`).expect(200);
+    expect(page.body.data.map((l: { id: string }) => l.id)).toEqual([B.leadId]);
   });
 });

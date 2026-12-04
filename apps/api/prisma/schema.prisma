@@ -98,6 +98,7 @@ model Team {
   agentConversations  AgentConversation[]
   agentEmbeds         AgentEmbed[]
   agentRuns           AgentRun[]
+  agentLeads          AgentLead[]
 
   @@map("teams")
 }
@@ -1652,19 +1653,24 @@ model KnowledgeChunk {
 /// and attached knowledge bases the run loop may call. Agents have no tool table of their
 /// own; tools come from the prompt's `prompt_tool_bindings`.
 model Agent {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  teamId      String    @map("team_id") @db.Uuid
-  name        String
-  description String    @default("")
-  promptId    String    @map("prompt_id") @db.Uuid
-  promptAlias String    @default("production") @map("prompt_alias")
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId       String    @map("team_id") @db.Uuid
+  name         String
+  description  String    @default("")
+  promptId     String    @map("prompt_id") @db.Uuid
+  promptAlias  String    @default("production") @map("prompt_alias")
   /// Null runs the prompt version's own default model.
-  modelId     String?   @map("model_id") @db.Uuid
-  maxSteps    Int       @default(8) @map("max_steps")
-  createdBy   String?   @map("created_by") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  modelId      String?   @map("model_id") @db.Uuid
+  maxSteps     Int       @default(8) @map("max_steps")
+  /// Lead capture switch. When true the runner adds the built-in `capture_lead` tool.
+  leadCapture  Boolean   @default(false) @map("lead_capture")
+  /// `{ contact: 'email'|'phone'|'either', fields: [{ key, label, hint, required }] }`,
+  /// validated by `LeadSettingsSchema` on every write. Shapes the `capture_lead` tool.
+  leadSettings Json      @default("{\"contact\":\"email\",\"fields\":[]}") @map("lead_settings")
+  createdBy    String?   @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   team           Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
   prompt         Prompt               @relation(fields: [promptId], references: [id], onDelete: Restrict)
@@ -1673,6 +1679,7 @@ model Agent {
   conversations  AgentConversation[]
   runs           AgentRun[]
   embed          AgentEmbed?
+  leads          AgentLead[]
 
   /// Names are unique per team among active agents, through the partial unique index
   /// `uq_agents_team_name` (raw SQL, migration `20261204110000_agent_name_unique_and_running_index`),
@@ -1716,9 +1723,10 @@ model AgentConversation {
   /// sha256 of the website visitor's token; non-null only for a widget conversation.
   visitorHash String?   @map("visitor_hash")
 
-  team  Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  agent Agent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  team  Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
   runs  AgentRun[]
+  leads AgentLead[]
 
   @@index([agentId, updatedAt], map: "idx_agent_conversations_agent")
   @@index([agentId, visitorHash], map: "idx_agent_conversations_visitor")
@@ -1779,6 +1787,7 @@ model AgentRun {
   team         Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
   agent        Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
   conversation AgentConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  leads        AgentLead[]
 
   @@index([agentId, startedAt], map: "idx_agent_runs_agent")
   @@index([conversationId, startedAt], map: "idx_agent_runs_conversation")
@@ -1786,4 +1795,46 @@ model AgentRun {
   /// for the abandoned-run sweep (raw SQL, migration
   /// `20261204110000_agent_name_unique_and_running_index`), which Prisma cannot express.
   @@map("agent_runs")
+}
+
+/// Where a lead stands with the team. Set by hand on the Leads tab.
+enum agent_lead_status {
+  new
+  contacted
+  closed
+}
+
+/// A visitor's contact details, saved by an agent's built-in `capture_lead` tool
+/// (phase-6 FAQ Q21). Deleted for good, never soft-deleted, so a visitor can be forgotten.
+model AgentLead {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId         String            @map("team_id") @db.Uuid
+  agentId        String            @map("agent_id") @db.Uuid
+  /// Null for an API run with no conversation; duplicates are then checked per run.
+  conversationId String?           @map("conversation_id") @db.Uuid
+  /// The run that last saved this lead.
+  runId          String?           @map("run_id") @db.Uuid
+  traceId        String?           @map("trace_id") @db.Uuid
+  /// Lowercased. At least one of email and phone is set (check constraint in the migration).
+  email          String?
+  /// Normalised: an optional leading `+` and 7–15 digits.
+  phone          String?
+  name           String?
+  topic          String
+  handoff        Boolean           @default(false)
+  /// Custom field values keyed by field `key`, as they were when saved.
+  details        Json              @default("{}")
+  status         agent_lead_status @default(new)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team         Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent        Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversation AgentConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  run          AgentRun?          @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, createdAt(sort: Desc)], map: "idx_agent_leads_agent")
+  @@index([conversationId], map: "idx_agent_leads_conversation")
+  @@index([runId], map: "idx_agent_leads_run")
+  @@map("agent_leads")
 }

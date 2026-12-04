@@ -9,6 +9,7 @@ import { AgentsRepository } from './agents.repository';
 import { resolveAgentTools, type AgentBoundTool } from './agent-tools';
 import { baseToolName } from './kb-tool-name';
 import type { AgentDto, AgentWithRelations, CreateAgentDto, KnowledgeBaseRef, UpdateAgentDto } from './agents.types';
+import { LEAD_TOOL_NAME, parseLeadSettings } from './leads/leads.types';
 
 /**
  * Agent definitions: a prompt alias, an optional model override, a step limit and up to
@@ -42,7 +43,8 @@ export class AgentsService {
     }
     await this.assertRefs(teamId, dto, true);
     await this.assertQuerySettings(teamId, dto.knowledgeBases, new Map());
-    const { knowledgeBases, ...fields } = dto;
+    const { knowledgeBases, leadSettings, ...rest } = dto;
+    const fields = leadSettings ? { ...rest, leadSettings } : rest;
     const row = await this.repo.create({ ...fields, teamId, createdBy: userId }, knowledgeBases);
     if (!row) throw nameTaken(dto.name);
     if (userId) void audit(prisma, { teamId, actorId: userId, event: 'agent_created', metadata: { agentId: row.id, name: row.name } });
@@ -79,6 +81,7 @@ export class AgentsService {
       modelId: dto.modelId !== undefined ? dto.modelId : current.modelId,
       knowledgeBases:
         dto.knowledgeBases ?? current.knowledgeBases.map(toRef),
+      leadCapture: dto.leadCapture ?? current.leadCapture,
     };
     await this.assertRefs(teamId, merged, dto.modelId !== undefined);
     if (dto.knowledgeBases) {
@@ -117,7 +120,7 @@ export class AgentsService {
    */
   private async assertRefs(
     teamId: string,
-    ref: { promptId: string; promptAlias: string; modelId: string | null; knowledgeBases: KnowledgeBaseRef[] },
+    ref: { promptId: string; promptAlias: string; modelId: string | null; knowledgeBases: KnowledgeBaseRef[]; leadCapture: boolean },
     checkModelKind: boolean,
   ): Promise<void> {
     if (!(await this.repo.findPrompt(teamId, ref.promptId))) throw new NotFoundError('Prompt not found.');
@@ -144,6 +147,7 @@ export class AgentsService {
       ids.map((id) => kbs.find((k) => k.id === id)!),
       bound.map((t) => t.function.name),
     );
+    if (ref.leadCapture) assertNoLeadToolClash(bound.map((t) => t.function.name));
   }
 
   /**
@@ -206,6 +210,13 @@ export class AgentsService {
         );
       }
     }
+    // A binding added after lead capture was turned on passes the save check, then every run
+    // refuses with 409, so say so where the agent is edited.
+    if (row.leadCapture && tools.some((t) => t.function.name === LEAD_TOOL_NAME)) {
+      warnings.push(
+        `A tool bound to this prompt is named ${LEAD_TOOL_NAME}, the name of the lead capture tool, so every run of this agent fails. Rename that tool or turn Collect leads off.`,
+      );
+    }
     return {
       id: row.id,
       name: row.name,
@@ -227,6 +238,8 @@ export class AgentsService {
           deciderThreshold: k.deciderThreshold,
         })),
       tools: tools.map((t) => ({ name: t.function.name, executorType: t.executorType, versionNumber: t.versionNumber })),
+      leadCapture: row.leadCapture,
+      leadSettings: parseLeadSettings(row.leadSettings),
       warnings,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -271,6 +284,23 @@ export function assertNoToolNameClash(bases: Array<{ name: string; kind: 'docume
       );
     }
     seen.set(tool, name);
+  }
+}
+
+/**
+ * Refuses lead capture while the prompt binds its own tool named `capture_lead`: the model
+ * would be offered two tools with one name. Knowledge-base tool names (`search_`/`query_`)
+ * can never be that name.
+ *
+ * @param boundToolNames - Function names of the prompt's bound tools.
+ * @throws {ConflictError} 409 `AGENT_TOOL_NAME_CLASH`.
+ */
+export function assertNoLeadToolClash(boundToolNames: string[]): void {
+  if (boundToolNames.includes(LEAD_TOOL_NAME)) {
+    throw new ConflictError(
+      'AGENT_TOOL_NAME_CLASH',
+      `Lead capture adds a tool named ${LEAD_TOOL_NAME}, which is already the name of a tool bound to the prompt. Rename that tool or turn lead capture off.`,
+    );
   }
 }
 

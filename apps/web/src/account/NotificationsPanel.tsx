@@ -15,6 +15,12 @@ const CATEGORIES: {
       'When a spend cap reaches 80%, and again when it is exhausted. Owners and admins only.',
   },
   {
+    key: 'agent_leads',
+    label: 'Agent leads',
+    description:
+      'When an agent saves a visitor\'s contact details, for example after they ask to talk to a person. Owners, admins and editors only.',
+  },
+  {
     key: 'connection_health',
     label: 'Connection health',
     description:

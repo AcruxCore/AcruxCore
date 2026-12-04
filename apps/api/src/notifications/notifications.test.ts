@@ -43,6 +43,7 @@ describe('notification preferences API', () => {
     const res = await owner.agent.get('/api/v1/notifications/preferences').expect(200);
 
     expect(res.body.preferences).toEqual({
+      agent_leads: true,
       budget_alerts: true,
       connection_health: true,
       eval_runs: true,

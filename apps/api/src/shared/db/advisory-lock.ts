@@ -9,6 +9,8 @@ import type { Prisma } from '@prisma/client';
 export const LockNamespace = {
   ToolName: 4271,
   PromptName: 4272,
+  /** A conversation (or a conversation-less run) saving leads: the key is its id. */
+  LeadScope: 4273,
 } as const;
 
 /** One of the numbers in {@link LockNamespace}. */

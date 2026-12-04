@@ -118,9 +118,15 @@ export class AgentsRepository {
     }
   }
 
-  /** Soft-deletes the agent; its runs and conversations stay for history. */
+  /** Soft-deletes the agent; its runs and conversations stay for history, its leads are deleted. */
   async softDelete(id: string): Promise<void> {
-    await prisma.agent.update({ where: { id }, data: { deletedAt: new Date() } });
+    // Leads hold visitors' contact details, so they go for good with their agent. The agent
+    // row is updated first: its row lock makes a lead save still under way finish before the
+    // leads are deleted (and go with them), and any later save sees `deleted_at` and is refused.
+    await prisma.$transaction([
+      prisma.agent.update({ where: { id }, data: { deletedAt: new Date() } }),
+      prisma.agentLead.deleteMany({ where: { agentId: id } }),
+    ]);
   }
 
   /** @returns The active prompt, or null when absent or another team's. */

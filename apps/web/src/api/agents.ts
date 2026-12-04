@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, responseError } from './client';
 import { keys } from './queryClient';
 import { SseFrameParser } from './sse-frames';
@@ -28,6 +28,47 @@ export interface AgentTool {
   versionNumber: number;
 }
 
+/** How a lead must be reachable. `either` needs at least one of the two. */
+export type LeadContact = 'email' | 'phone' | 'either';
+
+/** One custom field the `capture_lead` tool asks the model to fill. */
+export interface LeadField {
+  /** Parameter name: lowercase letters, digits and underscores, starting with a letter. */
+  key: string;
+  label: string;
+  /** What the model reads as the parameter's description. */
+  hint: string;
+  required: boolean;
+}
+
+/** An agent's lead settings: they shape the `capture_lead` tool, not the prompt. */
+export interface LeadSettings {
+  contact: LeadContact;
+  fields: LeadField[];
+}
+
+export type LeadStatus = 'new' | 'contacted' | 'closed';
+
+/** A visitor's contact details saved by an agent's `capture_lead` tool. */
+export interface AgentLead {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  name: string | null;
+  topic: string;
+  /** The visitor asked to talk to a person. */
+  handoff: boolean;
+  /** Custom values by field key, as saved; may hold keys of fields since removed. */
+  details: Record<string, string>;
+  status: LeadStatus;
+  source: 'website' | 'app';
+  conversationId: string | null;
+  runId: string | null;
+  traceId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** A server-side agent (phase 6). */
 export interface Agent {
   id: string;
@@ -42,6 +83,9 @@ export interface Agent {
   maxSteps: number;
   knowledgeBases: AgentKnowledgeBase[];
   tools: AgentTool[];
+  /** Whether runs offer the model the built-in `capture_lead` tool. */
+  leadCapture: boolean;
+  leadSettings: LeadSettings;
   /** Why the agent cannot run as configured. */
   warnings: string[];
   createdAt: string;
@@ -57,6 +101,9 @@ export interface AgentInput {
   maxSteps?: number;
   /** Replaces the whole list. Rerank and decider settings must be off for a tables base. */
   knowledgeBases?: AgentKnowledgeBaseInput[];
+  leadCapture?: boolean;
+  /** Replaces the whole settings object. */
+  leadSettings?: LeadSettings;
 }
 
 /** One step of a run. */
@@ -251,4 +298,47 @@ export async function streamAgentRun(
       onEvent({ ...(frame.data as object), type: frame.event } as AgentRunEvent);
     }
   }
+}
+
+/** One page of `GET /agents/:id/leads`. */
+export interface AgentLeadsPage {
+  data: AgentLead[];
+  nextCursor: string | null;
+  newCount: number;
+}
+
+/**
+ * An agent's leads, newest first, 50 at a time: `fetchNextPage` loads the next older page
+ * while `hasNextPage` is true. Every page carries how many leads are still `new`.
+ */
+export function useAgentLeads(id: string, status?: LeadStatus) {
+  return useInfiniteQuery({
+    queryKey: keys.agentLeads(id, status ?? 'all'),
+    queryFn: ({ pageParam }) =>
+      api<AgentLeadsPage>(`/agents/${id}/leads`, {
+        query: { limit: 50, ...(status ? { status } : {}), ...(pageParam ? { cursor: pageParam } : {}) },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: !!id,
+  });
+}
+
+/** Set a lead's status (editor+). */
+export function useUpdateLead(agentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: LeadStatus }) =>
+      api<AgentLead>(`/agents/${agentId}/leads/${id}`, { method: 'PATCH', body: { status } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['agents', 'leads', agentId] }),
+  });
+}
+
+/** Delete a lead for good (editor+). */
+export function useDeleteLead(agentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/agents/${agentId}/leads/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['agents', 'leads', agentId] }),
+  });
 }

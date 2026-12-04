@@ -17,6 +17,7 @@ export type EmailType =
   | 'connection_blocked'
   | 'eval_run_finished'
   | 'eval_rule_alert'
+  | 'agent_lead'
   | 'member_joined'
   | 'member_removed'
   | 'member_roles_changed'
@@ -201,6 +202,31 @@ export interface EvalRunFinishedEmailProps {
 }
 
 /**
+ * Props for the new-lead alert: an agent's `capture_lead` tool saved a visitor's contact
+ * details. Everything but the URLs comes from a website visitor or the model, so every
+ * string must be escaped.
+ */
+export interface AgentLeadEmailProps {
+  /** Team the agent belongs to. User-supplied — must be escaped. */
+  teamName: string;
+  /** The agent's name. User-supplied — must be escaped. */
+  agentName: string;
+  email: string | null;
+  phone: string | null;
+  name: string | null;
+  /** One sentence the model wrote on what the visitor needs. */
+  topic: string;
+  /** The visitor asked to talk to a person. */
+  handoff: boolean;
+  /** Custom field values by their label, in the agent's field order. */
+  details: Array<{ label: string; value: string }>;
+  /** Absolute link to the agent's Leads tab. */
+  leadsUrl: string;
+  /** Absolute link that turns this category off for the recipient. */
+  unsubscribeUrl: string;
+}
+
+/**
  * Props for the online-eval-rule alert email. Covers two distinct events
  * sharing one template: a low score (`score` set) and an automatic disable
  * (`score: null`, `reason` explains why).
@@ -317,6 +343,7 @@ export type EmailPayload =
   | { type: 'connection_blocked'; props: ConnectionBlockedEmailProps }
   | { type: 'eval_run_finished'; props: EvalRunFinishedEmailProps }
   | { type: 'eval_rule_alert'; props: EvalRuleAlertEmailProps }
+  | { type: 'agent_lead'; props: AgentLeadEmailProps }
   | { type: 'member_joined'; props: MembershipEmailProps }
   | { type: 'member_removed'; props: MembershipEmailProps }
   | { type: 'member_roles_changed'; props: MembershipEmailProps }

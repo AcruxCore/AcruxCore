@@ -126,6 +126,7 @@ export const keys = {
   agent: (id: string) => ['agents', 'detail', id] as const,
   agentRuns: (id: string, page: number) => ['agents', 'runs', id, page] as const,
   agentConversations: (id: string) => ['agents', 'conversations', id] as const,
+  agentLeads: (id: string, status: string) => ['agents', 'leads', id, status] as const,
   agentConversation: (id: string, cid: string) => ['agents', 'conversation', id, cid] as const,
   // Online Evaluation Rules
   evalRules: ['eval-rules'] as const,

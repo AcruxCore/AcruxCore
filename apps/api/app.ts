@@ -44,7 +44,7 @@ import { mcpRouter } from './src/mcp';
 import { unsubscribeRouter } from './src/email/unsubscribe';
 import { onboardingRouter } from './src/onboarding';
 import { knowledgeRouter, documentsRouter, websiteRouter } from './src/knowledge';
-import { agentsRouter, agentRunsRouter, agentConversationsRouter, agentEmbedRouter, embedPublicRouter } from './src/agents';
+import { agentsRouter, agentRunsRouter, agentConversationsRouter, agentEmbedRouter, agentLeadsRouter, embedPublicRouter } from './src/agents';
 import { errorMiddleware } from './src/shared/middleware';
 
 /**
@@ -203,6 +203,7 @@ export function createApp(): express.Application {
   app.use('/api/v1', agentsRouter);
   app.use('/api/v1', agentRunsRouter);
   app.use('/api/v1', agentConversationsRouter);
+  app.use('/api/v1', agentLeadsRouter);
   app.use('/api/v1', agentEmbedRouter);
   // Tool analytics (TC7): GET /api/v1/tools/analytics — MUST be mounted BEFORE
   // toolsRouter, which registers GET /tools/:id, or "analytics" gets matched as :id.

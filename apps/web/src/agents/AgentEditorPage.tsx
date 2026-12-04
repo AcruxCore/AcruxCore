@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError, useAgent, useAliases, useAllPrompts, useCreateAgent, useDeleteAgent, useModels, useUpdateAgent } from '@/api';
-import type { Agent } from '@/api';
+import type { Agent, LeadSettings } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/evaluations/ConfirmDialog';
 import { Badge, Button, Empty, Field, Input, PageSpinner, Select, Tabs, Textarea, useToast } from '@/ui';
@@ -12,16 +12,19 @@ import type { CardErrors, KbChoice } from './agent-format';
 import { AgentRunsTab } from './AgentRunsTab';
 import { AgentEmbedTab } from './AgentEmbedTab';
 import { KnowledgeSection } from './builder/KnowledgeSection';
+import { AgentLeadsTab } from './leads/AgentLeadsTab';
+import { LeadCaptureSection } from './leads/LeadCaptureSection';
 
 const TABS: TabItem[] = [
   { value: 'settings', label: 'Settings' },
   { value: 'runs', label: 'Runs' },
+  { value: 'leads', label: 'Leads' },
   { value: 'embed', label: 'Embed on website' },
 ];
 
 /**
  * `/agents/new` and `/agents/:id`: the agent builder (name, prompt, model and the knowledge
- * bases it searches or queries), its tools, its runs and its website widget.
+ * bases it searches or queries, lead capture), its tools, its runs, its leads and its website widget.
  */
 export function AgentEditorPage() {
   const { id = '' } = useParams();
@@ -30,7 +33,7 @@ export function AgentEditorPage() {
   const { canWrite } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get('tab');
-  const tab = requested === 'runs' || requested === 'embed' ? requested : 'settings';
+  const tab = requested === 'runs' || requested === 'leads' || requested === 'embed' ? requested : 'settings';
   const agent = useAgent(id);
   const remove = useDeleteAgent();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -90,6 +93,8 @@ export function AgentEditorPage() {
 
       {tab === 'runs' ? (
         <AgentRunsTab agent={a} />
+      ) : tab === 'leads' ? (
+        <AgentLeadsTab agent={a} />
       ) : tab === 'embed' ? (
         <AgentEmbedTab agent={a} />
       ) : (
@@ -105,7 +110,7 @@ export function AgentEditorPage() {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title={`Delete ${a.name}?`}
-        description="Its conversations go with it. Past runs stay in its history and traces."
+        description="Its conversations and leads go with it. Past runs stay in its history and traces."
         confirmLabel="Delete agent"
         pending={remove.isPending}
         onConfirm={async () => {
@@ -143,6 +148,14 @@ function ToolsPanel({ agent }: { agent: Agent }) {
               <Badge tone={t.executorType === 'http' ? 'muted' : 'warn'}>{t.executorType === 'http' ? 'HTTP' : 'client'}</Badge>
             </li>
           ))}
+        </ul>
+      )}
+      {agent.leadCapture && (
+        <ul className="flex flex-col gap-1.5">
+          <li className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+            <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">capture_lead</span>
+            <Badge tone="muted">built-in</Badge>
+          </li>
         </ul>
       )}
       {agent.knowledgeBases.length > 0 && (
@@ -189,6 +202,8 @@ function AgentForm({ agent }: { agent?: Agent }) {
       deciderThreshold: k.deciderThreshold,
     })) ?? [],
   );
+  const [leadCapture, setLeadCapture] = useState(agent?.leadCapture ?? false);
+  const [leadSettings, setLeadSettings] = useState<LeadSettings>(agent?.leadSettings ?? { contact: 'email', fields: [] });
   const [error, setError] = useState<string | null>(null);
   const [cardErrors, setCardErrors] = useState<Record<string, CardErrors>>({});
   const aliases = useAliases(promptId);
@@ -209,6 +224,10 @@ function AgentForm({ agent }: { agent?: Agent }) {
       modelId: modelId || null,
       maxSteps: Number(maxSteps),
       knowledgeBases: kbs,
+      leadCapture,
+      // Only while the switch is on: its fields are hidden when off, so an unfinished one must
+      // not block the save. The stored settings stay as they were.
+      ...(leadCapture ? { leadSettings } : {}),
     };
     try {
       if (agent) {
@@ -305,6 +324,15 @@ function AgentForm({ agent }: { agent?: Agent }) {
           }}
           saved={agent?.knowledgeBases ?? []}
           errors={cardErrors}
+          canWrite={canWrite}
+        />
+
+        <LeadCaptureSection
+          enabled={leadCapture}
+          onEnabledChange={setLeadCapture}
+          settings={leadSettings}
+          onSettingsChange={setLeadSettings}
+          savedKeys={(agent?.leadSettings?.fields ?? []).map((f) => f.key)}
           canWrite={canWrite}
         />
       </fieldset>

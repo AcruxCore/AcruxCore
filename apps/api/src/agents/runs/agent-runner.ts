@@ -17,7 +17,10 @@ import { TablesService } from '../../knowledge/tables/tables.service';
 import type { KbSearchResult, QuerySettings } from '../../knowledge/knowledge.types';
 import { AppError, ForbiddenError, NotFoundError } from '../../shared/errors';
 import { AgentsRepository } from '../agents.repository';
-import { assertNoToolNameClash } from '../agents.service';
+import { assertNoLeadToolClash, assertNoToolNameClash } from '../agents.service';
+import { LeadsService } from '../leads/leads.service';
+import { leadToolDefinition } from '../leads/lead-tool-definition';
+import { LEAD_TOOL_NAME, parseLeadSettings, type LeadCallContext, type LeadSettings } from '../leads/leads.types';
 import { resolveAgentTools, type AgentBoundTool } from '../agent-tools';
 import { kbToolName, tableToolName } from '../kb-tool-name';
 import type { AgentWithRelations } from '../agents.types';
@@ -41,7 +44,8 @@ import {
 type RunTool =
   | { kind: 'kb'; definition: ToolDefinition; knowledgeBaseId: string; kbName: string; settings: QuerySettings }
   | { kind: 'sql'; definition: ToolDefinition; knowledgeBaseId: string; kbName: string }
-  | { kind: 'http'; definition: ToolDefinition; bound: AgentBoundTool };
+  | { kind: 'http'; definition: ToolDefinition; bound: AgentBoundTool }
+  | { kind: 'lead'; definition: ToolDefinition; settings: LeadSettings };
 
 /** What the SQL tool hands the model. */
 type SqlToolResult = { columns: unknown[]; rows: unknown[][]; rowCount: number; truncated: boolean };
@@ -106,6 +110,19 @@ interface Prepared {
   conversationId: string | null;
   /** The variables the caller sent (without the `message` copy the render adds). */
   callerVariables: Record<string, unknown>;
+  /** The user turns the model sees (history and the current message), for `capture_lead`'s check. */
+  visitorMessages: string[];
+}
+
+/** The text of a message, whether its content is a string or an array of parts. */
+function messageText(m: ChatMessage): string {
+  if (typeof m.content === 'string') return m.content;
+  if (Array.isArray(m.content)) {
+    return (m.content as Array<{ type?: string; text?: unknown }>)
+      .map((p) => (p.type === 'text' && typeof p.text === 'string' ? p.text : ''))
+      .join(' ');
+  }
+  return '';
 }
 
 /** Thrown inside the loop when the run's deadline passes. */
@@ -135,6 +152,7 @@ export class AgentRunner {
     private readonly knowledge = new KnowledgeService(),
     private readonly traceSettings = new TraceSettingsRepository(),
     private readonly tables = new TablesService(),
+    private readonly leads = new LeadsService(),
   ) {}
 
   /**
@@ -199,6 +217,16 @@ export class AgentRunner {
       }
     };
     emit({ type: 'run.started', runId: row.id, traceId, conversationId: prep.conversationId });
+    const leadCtx: LeadCallContext = {
+      teamId,
+      agentId: agent.id,
+      agentName: agent.name,
+      runId: row.id,
+      traceId,
+      conversationId: prep.conversationId,
+      source: opts.source,
+      visitorMessages: prep.visitorMessages,
+    };
 
     const messages = prep.messages;
     const toolDefs = [...prep.tools.values()].map((t) => t.definition);
@@ -267,7 +295,7 @@ export class AgentRunner {
             const left = deadlineMs - (Date.now() - started);
             if (left <= 0) throw new RunTimeoutError(deadlineMs);
             raw = await withDeadline(
-              this.executeTool(teamId, opts.gateway, prep.tools, call, traceId, result.spanRef ?? agentSpanRef, capture, input.message),
+              this.executeTool(teamId, opts.gateway, prep.tools, call, traceId, result.spanRef ?? agentSpanRef, capture, leadCtx, input.message),
               left,
               deadlineMs,
             );
@@ -399,6 +427,12 @@ export class AgentRunner {
       });
     }
 
+    if (agent.leadCapture) {
+      assertNoLeadToolClash(bound.map((t) => t.function.name));
+      const settings = parseLeadSettings(agent.leadSettings);
+      tools.set(LEAD_TOOL_NAME, { kind: 'lead', settings, definition: leadToolDefinition(settings) });
+    }
+
     if (input.newConversation) {
       const conv = await this.runs.createConversation({
         teamId,
@@ -423,6 +457,10 @@ export class AgentRunner {
       promptVersionId: rendered.versionId,
       conversationId,
       callerVariables: input.variables ?? {},
+      visitorMessages: [
+        ...history.filter((m) => m.role === 'user').map(messageText),
+        ...(input.message !== undefined ? [input.message] : []),
+      ],
     };
   }
 
@@ -439,6 +477,7 @@ export class AgentRunner {
     traceId: string,
     parentSpanRef: string,
     capture: boolean,
+    leadCtx: LeadCallContext,
     userMessage?: string,
   ): Promise<string> {
     const tool = tools.get(call.function.name);
@@ -462,6 +501,9 @@ export class AgentRunner {
         const sql = typeof args['sql'] === 'string' ? args['sql'].trim() : '';
         if (!sql) return JSON.stringify({ error: 'sql is required.' });
         return JSON.stringify(await this.queryWithSpan(teamId, tool, sql, traceId, parentSpanRef, capture));
+      }
+      if (tool.kind === 'lead') {
+        return JSON.stringify(await this.captureWithSpan(leadCtx, tool, args, parentSpanRef, capture));
       }
       const out = await this.toolExec.execute(
         tool.bound.toolId,
@@ -596,6 +638,59 @@ export class AgentRunner {
         if (capture) await this.spans.writePayload(span.id, teamId, { input: { sql }, output: result?.rows ?? null });
       } catch (spanErr) {
         console.error('[agent-runner] failed to record query span', spanErr);
+      }
+    }
+  }
+
+  /**
+   * A `capture_lead` call as a `tool` span. A refused call (no contact, one the visitor
+   * never typed, a missing required field) is an `error` span and an `{"error": …}` for the
+   * model, which asks the visitor again; it never fails the run.
+   */
+  private async captureWithSpan(
+    ctx: LeadCallContext,
+    tool: Extract<RunTool, { kind: 'lead' }>,
+    args: Record<string, unknown>,
+    parentSpanRef: string,
+    capture: boolean,
+  ): Promise<{ saved: true; message: string } | { error: string }> {
+    const spanRef = randomUUID();
+    const startedAt = new Date();
+    let out: Awaited<ReturnType<LeadsService['capture']>> | null = null;
+    let failure: string | null = null;
+    try {
+      out = await this.leads.capture(ctx, tool.settings, args);
+      if (!out.ok) failure = out.error;
+      return out.ok ? out.result : { error: out.error };
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      try {
+        const span = await this.spans.appendSpan({
+          teamId: ctx.teamId,
+          traceId: ctx.traceId,
+          spanRef,
+          parentSpanRef,
+          kind: 'tool',
+          name: LEAD_TOOL_NAME,
+          status: failure ? 'error' : 'ok',
+          startedAt,
+          endedAt: new Date(),
+          latencyMs: Date.now() - startedAt.getTime(),
+          errorMessage: failure,
+          attributes: out?.ok
+            ? { leadId: out.leadId, created: out.created, dryRun: out.dryRun }
+            : { error: failure },
+        });
+        if (capture) {
+          await this.spans.writePayload(span.id, ctx.teamId, {
+            input: args,
+            output: out?.ok ? out.result : { error: failure },
+          });
+        }
+      } catch (spanErr) {
+        console.error('[agent-runner] failed to record capture_lead span', spanErr);
       }
     }
   }

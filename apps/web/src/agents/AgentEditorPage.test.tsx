@@ -250,3 +250,38 @@ describe('AgentEditorPage knowledge builder', () => {
     ]);
   });
 });
+
+describe('AgentEditorPage lead capture', () => {
+  const LEAD_AGENT = {
+    ...AGENT,
+    leadCapture: true,
+    leadSettings: { contact: 'email', fields: [{ key: 'compnay', label: 'Compnay', hint: 'Company name', required: false }] },
+  };
+
+  it('does not send a hidden, unfinished field once the switch is turned off', async () => {
+    const calls = setup();
+    fireEvent.click(await screen.findByTestId('lead-capture-enabled'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByTestId('lead-capture-enabled'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((x) => x.method === 'PATCH')).toBe(true));
+    const body = calls.find((x) => x.method === 'PATCH')!.body as Record<string, unknown>;
+    expect(body['leadCapture']).toBe(false);
+    expect(body['leadSettings']).toBeUndefined();
+  });
+
+  it('keeps a saved field’s key when its label is corrected, and derives a new field’s key from its label', async () => {
+    const calls = setup({ agent: LEAD_AGENT });
+    fireEvent.change(await screen.findByLabelText('Label'), { target: { value: 'Company' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.change(screen.getAllByLabelText('Label')[1]!, { target: { value: 'Team size' } });
+    fireEvent.change(screen.getAllByLabelText('What the agent should ask for')[1]!, { target: { value: 'How many people' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((x) => x.method === 'PATCH')).toBe(true));
+    const body = calls.find((x) => x.method === 'PATCH')!.body as { leadSettings: { fields: Array<Record<string, unknown>> } };
+    expect(body.leadSettings.fields).toEqual([
+      { key: 'compnay', label: 'Company', hint: 'Company name', required: false },
+      { key: 'team_size', label: 'Team size', hint: 'How many people', required: false },
+    ]);
+  });
+});

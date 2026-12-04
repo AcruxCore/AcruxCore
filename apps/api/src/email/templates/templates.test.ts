@@ -213,3 +213,30 @@ describe('renderEmail', () => {
     expect(rendered.subject).toContain('Tone check');
   });
 });
+
+describe('agentLeadEmail', () => {
+  const props = {
+    teamName: 'Acme',
+    agentName: 'Help desk',
+    email: 'sara@example.com',
+    phone: null,
+    name: '<script>alert(1)</script>',
+    topic: 'Refund\nfor order 1042',
+    handoff: true,
+    details: [{ label: 'Company', value: 'Tom & Co' }],
+    leadsUrl: 'https://acruxcore.com/agents/a1?tab=leads',
+    unsubscribeUrl: 'https://acruxcore.com/api/v1/email/unsubscribe?token=t',
+  };
+
+  it('escapes what the visitor typed, keeps the subject on one line and lists every value', () => {
+    const rendered = renderEmail({ type: 'agent_lead', props });
+    expect(rendered.subject).toBe('Acme: new lead from Help desk');
+    expect(rendered.html).not.toContain('<script>');
+    expect(rendered.html).toContain('&lt;script&gt;');
+    expect(rendered.html).toContain('Tom &amp; Co');
+    expect(rendered.html).toContain('A visitor asked to talk to a person');
+    expect(rendered.text).toContain('Needs: Refund for order 1042');
+    expect(rendered.text).toContain('Company: Tom & Co');
+    expect(rendered.text).not.toContain('Phone:');
+  });
+});

@@ -1507,6 +1507,7 @@ export interface UpdateTraceSettingsInput {
 /** The coarse categories a user can turn off, per team. */
 export type NotificationCategory =
   | 'budget_alerts'
+  | 'agent_leads'
   | 'connection_health'
   | 'eval_runs'
   | 'eval_rules'
