@@ -8,8 +8,10 @@ import { checkAndRecord, recordTokens } from '../budgets/rate-limiter';
 import { assertModelKind } from '../models/model-kind';
 import { EmbeddingRepository, type ModelWithCredential } from '../embeddings/embedding.repository';
 import { AppError, ForbiddenError, NotFoundError, RateLimitedError } from '../../shared/errors';
+import { connectionHeaders } from '../connections/connection-headers';
 import type { RerankAdapter, RerankResponse } from './rerank-adapter';
 import { getRerankAdapter } from './rerank-adapters';
+import { rerankCost } from './rerank-cost';
 import { BudgetsRepository } from '../budgets/budgets.repository';
 import { notifyBudgetCrossings } from '../budgets/notify-budget-crossings';
 
@@ -19,7 +21,7 @@ export interface LoggedRerankResult extends Omit<RerankResponse, 'model'> {
   model: string;
   /** The provider of the connection that served the call, e.g. `jina`. */
   provider: string;
-  /** Input-token cost in USD, or null when the model has no input price. */
+  /** Cost in USD from the model's prices or the provider's stated cost (`rerank-cost.ts`), or null. */
   costUsd: number | null;
   /** The `gateway_requests` row id, for the caller's `rerank` span. */
   gatewayRequestId: string;
@@ -34,7 +36,8 @@ const reasonOf = (err: unknown): string =>
 
 /**
  * Reranks with one of the team's gateway models of kind `rerank`, on the team's own rerank
- * connection (Jina), with the same key scope, RPM limit and usage ledger as an embeddings call
+ * connection (Jina, Cohere, or an OpenAI-compatible host such as OpenRouter), with the same key
+ * scope, RPM limit and usage ledger as an embeddings call
  * (phase-6 FAQ Q8). Like embeddings, no budget is reserved (Q4): the call is priced and logged,
  * so it shows in usage, but a budget cannot refuse it.
  */
@@ -95,11 +98,13 @@ export class RerankService {
     }
     recordTokens(rlKey, out.tokens);
 
-    const costUsd = model.inputPricePerM == null ? null : (out.tokens / 1e6) * model.inputPricePerM.toNumber();
-    await this.record(ctx, model, requestId, startedAt, documents.length, out.tokens, costUsd, null, out.model);
+    const costUsd = rerankCost(model, out);
+    await this.record(ctx, model, requestId, startedAt, documents.length, out.tokens, costUsd, null, out.model, out.searchUnits);
     return {
       results: out.results,
       tokens: out.tokens,
+      searchUnits: out.searchUnits,
+      reportedCostUsd: out.reportedCostUsd,
       model: model.publicName,
       provider: model.credential.provider,
       costUsd,
@@ -140,12 +145,16 @@ export class RerankService {
     return { model, adapter };
   }
 
-  /** The connection's decrypted key and its own base URL, when it sets one. */
+  /**
+   * The connection's decrypted key, its own base URL when it sets one, and its extra headers
+   * (only the OpenAI-compatible adapter sends them, as on the chat path).
+   */
   private credentials(model: ModelWithCredential): ProviderCredentials {
     const config = (model.credential.config ?? {}) as Record<string, unknown>;
     return {
       apiKey: decryptStoredSecret(model.credential.secretCiphertext, 'provider_credential', model.credential.label),
       baseUrl: typeof config['base_url'] === 'string' ? (config['base_url'] as string) : undefined,
+      headers: connectionHeaders(model.credential.config, model.credential.id),
     };
   }
 
@@ -170,6 +179,7 @@ export class RerankService {
     costUsd: number | null,
     errorCode: string | null,
     resolvedModel = model.upstreamModel,
+    searchUnits = 0,
   ): Promise<void> {
     await this.gatewayRepo.recordRequest({
       id,
@@ -187,7 +197,8 @@ export class RerankService {
       costUsd,
       latencyMs: Date.now() - startedAt,
       cacheHit: false,
-      meta: { kind: 'rerank', documents },
+      // A per-search call bills no tokens; its search count is the only usage the row can show.
+      meta: searchUnits > 0 ? { kind: 'rerank', documents, searchUnits } : { kind: 'rerank', documents },
       errorCode,
     });
     // Never refused by a budget (FAQ Q4), but the spend counts toward every budget that applies.

@@ -8,10 +8,12 @@ import {
   DECISION_PRICE_FIELD_HINT,
   INPUT_ONLY_PRICE_FIELD_HINT,
   PRICE_FIELD_HINT,
+  RERANK_SEARCH_PRICE_FIELD_HINT,
+  RERANK_TOKEN_PRICE_FIELD_HINT,
   priceBilling,
 } from './model-price';
 import { copiedPrice, pricesFromListing, type PriceTexts } from './copied-prices';
-import { kindOptionsFor } from './model-kind';
+import { isRerankOnlyProvider, kindOptionsFor } from './model-kind';
 
 export interface ModelDialogProps {
   open: boolean;
@@ -21,7 +23,7 @@ export interface ModelDialogProps {
 }
 
 /** The three price inputs, for tracking which one holds text that is not a number. */
-type PriceField = 'input' | 'output' | 'cached';
+type PriceField = 'input' | 'output' | 'cached' | 'search';
 
 // Parses an optional price input: '' → undefined (omit), otherwise a number.
 function parsePrice(v: string): number | null | undefined {
@@ -59,6 +61,8 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
   const [inputPrice, setInputPrice] = useState('');
   const [outputPrice, setOutputPrice] = useState('');
   const [cachedPrice, setCachedPrice] = useState('');
+  // USD per 1,000 searches; shown only for a rerank model, and never copied from a list.
+  const [searchPrice, setSearchPrice] = useState('');
   // Price fields the browser cannot read as a number. A number input reports `value` as ''
   // for "0.3e", so without this a typo was saved as "blank" and cleared a stored price.
   const [badPrices, setBadPrices] = useState<Set<PriceField>>(new Set());
@@ -86,6 +90,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
       setInputPrice(saved.input);
       setOutputPrice(saved.output);
       setCachedPrice(saved.cached);
+      setSearchPrice(model.searchPricePerK != null ? String(model.searchPricePerK) : '');
       setFallbackIds(model.fallbacks.map((f) => f.id));
     } else {
       setPublicName('');
@@ -97,6 +102,7 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
       setInputPrice('');
       setOutputPrice('');
       setCachedPrice('');
+      setSearchPrice('');
       setFallbackIds([]);
     }
     setBadPrices(new Set());
@@ -132,11 +138,13 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
   const pickerOptions = (listedModels ?? []).map((m) => ({ value: m.id }));
 
   const providerName = selectedCred ? PROVIDER_LABELS[selectedCred.provider] : 'the provider';
-  // A Jina credential serves only rerank models, and no other credential serves them.
-  // Before a kind is picked the fields are chat's, the full set, so a copied price has a place.
+  // A Jina or Cohere credential serves only rerank models; an OpenAI-compatible one serves them
+  // as well. Before a kind is picked the fields are chat's, the full set, so a copied price has
+  // a place.
   const billing = priceBilling(kind || 'chat');
   const kindOptions = kindOptionsFor(selectedCred?.provider);
-  const isJina = selectedCred?.provider === 'jina';
+  const rerankOnly = isRerankOnlyProvider(selectedCred?.provider);
+  const rerankIdExample = selectedCred?.provider === 'cohere' ? 'rerank-v3.5' : 'jina-reranker-v3';
 
   // A credential change can leave a kind it cannot serve; clear it so the user picks again.
   useEffect(() => {
@@ -192,8 +200,8 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
     );
 
   let upstreamHint: string;
-  if (isJina) {
-    upstreamHint = 'Jina has no model list. Type the reranker id, e.g. jina-reranker-v3.';
+  if (rerankOnly) {
+    upstreamHint = `${providerName} has no model list. Type the reranker id, e.g. ${rerankIdExample}.`;
   } else if (listed.isFetching && !listed.data) {
     upstreamHint = `Loading the models this ${providerName} key can call…`;
   } else if (listedModels) {
@@ -237,6 +245,9 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
         const cp = parsePrice(cachedPrice);
         if (cp !== undefined) body.cachedInputPricePerM = cp;
         else if (model.cachedInputPricePerM != null) body.cachedInputPricePerM = null;
+        const sp = parsePrice(searchPrice);
+        if (sp !== undefined) body.searchPricePerK = sp;
+        else if (model.searchPricePerK != null) body.searchPricePerK = null;
         await update.mutateAsync({ id: model.id, body });
         toast.success('Model updated');
       } else {
@@ -253,6 +264,8 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
         if (op !== undefined) body.outputPricePerM = op;
         const cp = parsePrice(cachedPrice);
         if (cp !== undefined) body.cachedInputPricePerM = cp;
+        const sp = kind === 'rerank' ? parsePrice(searchPrice) : undefined;
+        if (sp !== undefined) body.searchPricePerK = sp;
         await create.mutateAsync(body);
         toast.success('Model registered');
       }
@@ -315,7 +328,15 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
               options={pickerOptions}
               value={upstreamModel}
               onChange={pickUpstream}
-              placeholder={isJina ? 'jina-reranker-v3' : listedModels ? 'Search models' : 'gpt-4o-mini'}
+              placeholder={
+                rerankOnly
+                  ? rerankIdExample
+                  : kind === 'rerank'
+                    ? 'cohere/rerank-v3.5'
+                    : listedModels
+                      ? 'Search models'
+                      : 'gpt-4o-mini'
+              }
             />
           </Field>
 
@@ -332,11 +353,19 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
             </Select>
           </Field>
 
-          <div className={billing === 'input' ? '' : 'grid grid-cols-2 gap-3'}>
+          <div className={billing === 'input' && kind !== 'rerank' ? '' : 'grid grid-cols-2 gap-3'}>
             <Field
               label="Input $/1M"
               htmlFor="model-in"
-              hint={billing === 'input' ? INPUT_ONLY_PRICE_FIELD_HINT : billing === 'decision' ? DECISION_PRICE_FIELD_HINT : PRICE_FIELD_HINT}
+              hint={
+                kind === 'rerank'
+                  ? RERANK_TOKEN_PRICE_FIELD_HINT
+                  : billing === 'input'
+                    ? INPUT_ONLY_PRICE_FIELD_HINT
+                    : billing === 'decision'
+                      ? DECISION_PRICE_FIELD_HINT
+                      : PRICE_FIELD_HINT
+              }
               error={priceError('input')}
             >
               <Input
@@ -363,6 +392,19 @@ export function ModelDialog({ open, onOpenChange, model }: ModelDialogProps) {
                 step="0.01"
                 value={outputPrice}
                 {...priceInputProps('output', setOutputPrice)}
+                placeholder="none"
+              />
+            </Field>
+            )}
+            {kind === 'rerank' && (
+            <Field label="Search $/1K" htmlFor="model-search" hint={RERANK_SEARCH_PRICE_FIELD_HINT} error={priceError('search')}>
+              <Input
+                id="model-search"
+                type="number"
+                min="0"
+                step="0.01"
+                value={searchPrice}
+                {...priceInputProps('search', setSearchPrice)}
                 placeholder="none"
               />
             </Field>

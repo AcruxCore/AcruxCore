@@ -69,6 +69,7 @@ export class ModelsService {
       outputPricePerM: toDecimal(dto.outputPricePerM ?? null),
       // Null means "the provider's default cache rate".
       cachedInputPricePerM: toDecimal(dto.cachedInputPricePerM ?? null),
+      searchPricePerK: toDecimal(dto.searchPricePerK ?? null),
       kind: dto.kind,
       createdBy: actorId,
       fallbackModelIds: this.dedupe(dto.fallbackModelIds),
@@ -165,6 +166,7 @@ export class ModelsService {
       inputPricePerM?: Prisma.Decimal | null;
       outputPricePerM?: Prisma.Decimal | null;
       cachedInputPricePerM?: Prisma.Decimal | null;
+      searchPricePerK?: Prisma.Decimal | null;
       kind?: GatewayModelKind;
     } = {};
     if (dto.publicName !== undefined) patch.publicName = dto.publicName;
@@ -173,6 +175,7 @@ export class ModelsService {
     if (dto.inputPricePerM !== undefined) patch.inputPricePerM = toDecimal(dto.inputPricePerM);
     if (dto.outputPricePerM !== undefined) patch.outputPricePerM = toDecimal(dto.outputPricePerM);
     if (dto.cachedInputPricePerM !== undefined) patch.cachedInputPricePerM = toDecimal(dto.cachedInputPricePerM);
+    if (dto.searchPricePerK !== undefined) patch.searchPricePerK = toDecimal(dto.searchPricePerK);
     if (dto.kind !== undefined) patch.kind = dto.kind;
 
     const fallbacks =
@@ -381,6 +384,7 @@ export class ModelsService {
       inputPricePerM: row.inputPricePerM ? row.inputPricePerM.toNumber() : null,
       outputPricePerM: row.outputPricePerM ? row.outputPricePerM.toNumber() : null,
       cachedInputPricePerM: row.cachedInputPricePerM ? row.cachedInputPricePerM.toNumber() : null,
+      searchPricePerK: row.searchPricePerK ? row.searchPricePerK.toNumber() : null,
       kind: row.kind,
       fallbacks: row.fallbacks.map((f) => ({
         id: f.fallbackModel.id,

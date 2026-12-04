@@ -139,7 +139,7 @@ export interface KbSearchResult {
 export interface QuerySettings {
   /** Results to return, 1–20. */
   topK: number;
-  /** A gateway model of kind `rerank` (on the team's Jina connection), or null for none. */
+  /** A gateway model of kind `rerank` (on the team's Jina, Cohere or OpenRouter connection), or null for none. */
   rerankModelId: string | null;
   /** A gateway model that drops irrelevant chunks, or null for none. */
   deciderModelId: string | null;

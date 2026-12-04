@@ -1,6 +1,6 @@
 import type { GatewayModelKind } from '@prisma/client';
 import type { ProviderKind } from '../connections/connections.types';
-import { isRerankProvider } from '../rerank/rerank-adapters';
+import { canRerank, isRerankOnlyProvider } from '../rerank/rerank-adapters';
 import { AppError } from '../../shared/errors';
 
 /** Every model kind, in the order the dashboard lists them. */
@@ -40,26 +40,33 @@ export function assertModelKind(
 }
 
 /**
- * Refuses a model whose kind its connection cannot serve: a rerank provider (Jina) serves only
- * rerank models, and a rerank model needs a rerank provider. Checked when a model is created,
- * and when an edit changes its kind or its connection.
+ * Refuses a model whose kind its connection cannot serve: a rerank-only provider (Jina, Cohere)
+ * serves only rerank models, and a rerank model needs a provider that can rerank (Jina, Cohere,
+ * or an OpenAI-compatible host such as OpenRouter). Checked when a model is created, and when an
+ * edit changes its kind or its connection.
  *
  * @param publicName - The model's public name, for the message.
  * @param kind - The kind the model would have.
  * @param provider - The provider of the connection it would be on.
  * @throws {AppError} 400 `MODEL_KIND_MISMATCH` naming the model, its connection's provider and
- *   the kind that would fit.
+ *   the kind or connection that would fit.
  */
 export function assertKindFitsProvider(publicName: string, kind: GatewayModelKind, provider: ProviderKind): void {
-  const rerankProvider = isRerankProvider(provider);
-  if ((kind === 'rerank') === rerankProvider) return;
-  throw new AppError(
-    rerankProvider
-      ? `"${publicName}" is on a ${provider} connection, which serves only rerank models. Set its kind to ${MODEL_KIND_LABELS.rerank}.`
-      : `"${publicName}" cannot be ${kindPhrase('rerank')} model: ${provider} connections cannot rerank. Pick a Jina connection for a rerank model.`,
-    400,
-    'MODEL_KIND_MISMATCH',
-  );
+  if (isRerankOnlyProvider(provider) && kind !== 'rerank') {
+    throw new AppError(
+      `"${publicName}" is on a ${provider} connection, which serves only rerank models. Set its kind to ${MODEL_KIND_LABELS.rerank}.`,
+      400,
+      'MODEL_KIND_MISMATCH',
+    );
+  }
+  if (kind === 'rerank' && !canRerank(provider)) {
+    throw new AppError(
+      `"${publicName}" cannot be ${kindPhrase('rerank')} model: ${provider} connections cannot rerank. ` +
+        'Pick a Jina, Cohere or OpenAI-compatible (OpenRouter) connection for a rerank model.',
+      400,
+      'MODEL_KIND_MISMATCH',
+    );
+  }
 }
 
 /**

@@ -111,7 +111,7 @@ describe('AgentEditorPage model pickers', () => {
     await waitFor(() => expect(within(c).getByText(/Register a decision model in Gateway → Models/)).toBeTruthy());
     expect(screen.getByText(/Register a chat model in Gateway → Models/)).toBeTruthy();
     // The reranker needs the team's own Jina key first.
-    expect(within(c).getByText(/Add a Jina connection in Gateway → Connections, then register a rerank model on it/)).toBeTruthy();
+    expect(within(c).getByText(/Add a Jina, Cohere or OpenRouter connection in Gateway → Connections, then register a rerank model on it/)).toBeTruthy();
     expect(optionNames(within(c).getByLabelText('Reranker'))).toEqual(['Off']);
   });
 });

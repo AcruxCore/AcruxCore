@@ -260,8 +260,11 @@ export interface PromptExport {
 }
 
 // ── Gateway: provider connections (BYOK) ────────────────────────────────────
-/** `jina` serves rerank models only: it has no chat endpoint and no model list. */
-export type ProviderKind = 'openai' | 'anthropic' | 'gemini' | 'openai_compatible' | 'runware' | 'jina';
+/**
+ * `jina` and `cohere` serve rerank models only: they have no chat endpoint here and no model
+ * list. An `openai_compatible` connection (OpenRouter) serves rerank models as well as the rest.
+ */
+export type ProviderKind = 'openai' | 'anthropic' | 'gemini' | 'openai_compatible' | 'runware' | 'jina' | 'cohere';
 
 /**
  * Optional routing hints stored inside a connection's `config` JSONB (G5).
@@ -330,6 +333,8 @@ export interface GatewayModel {
   outputPricePerM: number | null;
   /** USD per 1M cached prompt tokens; null = the provider's default cache rate. */
   cachedInputPricePerM: number | null;
+  /** USD per 1,000 searches, for a rerank model billed per search; null when unset. */
+  searchPricePerK: number | null;
   kind: GatewayModelKind;
   fallbacks: { id: string; publicName: string }[];
   createdAt: string;
@@ -343,6 +348,7 @@ export interface CreateModelInput {
   inputPricePerM?: number | null;
   outputPricePerM?: number | null;
   cachedInputPricePerM?: number | null;
+  searchPricePerK?: number | null;
   /** Required: the API refuses a model with no kind (400 `VALIDATION_ERROR`). */
   kind: GatewayModelKind;
   fallbackModelIds?: string[];
@@ -355,6 +361,7 @@ export interface UpdateModelInput {
   inputPricePerM?: number | null;
   outputPricePerM?: number | null;
   cachedInputPricePerM?: number | null;
+  searchPricePerK?: number | null;
   /** Refused with 409 `MODEL_KIND_IN_USE` while the model is used as its old kind. */
   kind?: GatewayModelKind;
   fallbackModelIds?: string[];

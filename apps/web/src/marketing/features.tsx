@@ -1028,7 +1028,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             ['Results to return', 'How many chunks one search gives the model, from 1 to 20. The default is 5.'],
             [
               'Reranker',
-              'Puts the closest chunks in a new order with a Jina rerank model. It runs on your own Jina key, and each call is logged in usage with its cost.',
+              'Puts the closest chunks in a new order with a rerank model from Jina, Cohere or OpenRouter. It runs on your own key, and each call is logged in usage with its cost.',
             ],
             [
               'Decision model',

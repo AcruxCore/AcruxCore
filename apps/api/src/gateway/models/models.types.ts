@@ -30,6 +30,11 @@ export const CreateModelSchema = z.object({
   /** USD per 1M cached prompt tokens. Omitted or null = the provider's default cache rate. */
   cachedInputPricePerM: priceSchema.optional(),
   /**
+   * USD per 1,000 searches, for a rerank model its provider bills per search (Cohere's
+   * rerank-v3.5 and v4.0). Ignored by every other kind.
+   */
+  searchPricePerK: priceSchema.optional(),
+  /**
    * What the model is for. Required: the server never guesses it, because a wrong kind hides
    * the model from the picker that needs it.
    */
@@ -52,6 +57,7 @@ export const UpdateModelSchema = z.object({
   inputPricePerM: priceSchema.optional(),
   outputPricePerM: priceSchema.optional(),
   cachedInputPricePerM: priceSchema.optional(),
+  searchPricePerK: priceSchema.optional(),
   /** A new kind is refused (409 `MODEL_KIND_IN_USE`) while the model is used as its old kind. */
   kind: kindSchema.optional(),
   fallbackModelIds: z.array(z.string().uuid()).optional(),
@@ -82,6 +88,8 @@ export interface GatewayModelDto {
   outputPricePerM: number | null;
   /** USD per 1M cached prompt tokens; null means the provider's default cache rate applies. */
   cachedInputPricePerM: number | null;
+  /** USD per 1,000 searches for a per-search rerank model; null when unset. */
+  searchPricePerK: number | null;
   /** What the model is for: `chat`, `embedding`, `decision` or `rerank`. */
   kind: GatewayModelKind;
   fallbacks: { id: string; publicName: string }[];

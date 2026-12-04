@@ -25,13 +25,21 @@ export interface RerankResponse {
   model: string;
   /** Best first, at most `topN` entries. */
   results: RerankHit[];
-  /** Tokens the provider billed for the call. */
+  /** Tokens the provider billed for the call; 0 when it bills per search instead. */
   tokens: number;
+  /**
+   * Searches the provider billed (Cohere's `search_units`: one query with up to 100
+   * documents); 0 when it bills per token.
+   */
+  searchUnits: number;
+  /** The call's cost in USD as the provider stated it (OpenRouter's `usage.cost`), or null. */
+  reportedCostUsd: number | null;
 }
 
 /**
  * A rerank provider: maps a {@link RerankRequest} to its wire format and its answer back.
- * One file per provider (`jina.rerank-adapter.ts`), registered in `rerank-adapters.ts`.
+ * One file per provider (`jina.rerank-adapter.ts`, `cohere.rerank-adapter.ts`,
+ * `openai-compatible.rerank-adapter.ts`), registered in `rerank-adapters.ts`.
  */
 export interface RerankAdapter {
   readonly provider: ProviderKind;

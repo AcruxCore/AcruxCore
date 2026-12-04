@@ -1,7 +1,16 @@
 import request from 'supertest';
 import { createApp } from '../../../app';
 import prisma from '../../shared/db/client';
-import { authedAgent, FAKE_JINA_KEY, registerFakeModels, registerFakeReranker, startFakeProvider, type FakeProvider } from '../../test-utils';
+import {
+  authedAgent,
+  FAKE_JINA_KEY,
+  registerFakeCohereReranker,
+  registerFakeModels,
+  registerFakeOpenRouterReranker,
+  registerFakeReranker,
+  startFakeProvider,
+  type FakeProvider,
+} from '../../test-utils';
 import { processKbIngest } from '../ingest/ingest.processor';
 import { KnowledgeService } from '../knowledge.service';
 import { SpansRepository } from '../../traces/spans/spans.repository';
@@ -174,6 +183,37 @@ describe('search pipeline: rerank and decide', () => {
       expect(byProvider.body.buckets).toContainEqual(expect.objectContaining({ key: 'jina', requests: 2 }));
       const log = await agent.get(`/api/v1/gateway/requests?model=${rerankModel}`).expect(200);
       expect(log.body.data).toHaveLength(2);
+    });
+
+    it('reranks a search on OpenRouter and on Cohere, logging each call at the cost its provider bills', async () => {
+      const { agent, teamId, kbId } = await arrange();
+      const openRouter = await registerFakeOpenRouterReranker(agent, fake);
+      const cohere = await registerFakeCohereReranker(agent, fake, { searchPricePerK: 2 });
+      fake.onRerank((_q, docs) => docs.map((d) => (d.includes('Rockets') ? 9 : 1)));
+
+      fake.onRerankEnvelope(() => ({ model: 'rerank-v3.5', usage: { search_units: 1, cost: 0.002 }, provider: 'Cohere' }));
+      const viaRouter = await agent
+        .post(`/api/v1/knowledge-bases/${kbId}/search`)
+        .send({ query: 'a cat purring', topK: 2, rerankModelId: openRouter.rerankModelId })
+        .expect(200);
+      expect(viaRouter.body.stages).toEqual({ rerank: { ok: true } });
+      expect(viaRouter.body.data[0]).toMatchObject({ filename: 'rockets.txt', rerankScore: 9 });
+
+      fake.onRerankEnvelope(() => ({ id: 'co-1', meta: { billed_units: { search_units: 1 } } }));
+      const viaCohere = await agent
+        .post(`/api/v1/knowledge-bases/${kbId}/search`)
+        .send({ query: 'a cat purring', topK: 2, rerankModelId: cohere.rerankModelId })
+        .expect(200);
+      expect(viaCohere.body.stages).toEqual({ rerank: { ok: true } });
+      expect(viaCohere.body.data[0]).toMatchObject({ filename: 'rockets.txt', rerankScore: 9 });
+
+      const rows = await rerankRows(teamId);
+      expect(rows.map((r) => [r.provider, r.gatewayModelId, r.costUsd?.toNumber()])).toEqual([
+        ['openai_compatible', openRouter.rerankModelId, 0.002], // the cost OpenRouter stated
+        ['cohere', cohere.rerankModelId, 0.002], // one search at $2 per 1,000
+      ]);
+      const byProvider = await agent.get('/api/v1/gateway/usage?group_by=provider').expect(200);
+      expect(byProvider.body.buckets).toContainEqual(expect.objectContaining({ key: 'cohere', requests: 1 }));
     });
 
     it("skips the stage when the key's allow-list excludes the rerank model, and says why", async () => {

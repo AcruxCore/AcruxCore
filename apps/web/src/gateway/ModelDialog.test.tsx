@@ -28,6 +28,8 @@ vi.mock('@/api', () => {
       { id: 'cred-rw', label: 'Runware', provider: 'runware' },
       { id: 'cred-oa', label: 'OpenAI', provider: 'openai' },
       { id: 'cred-jina', label: 'Jina', provider: 'jina' },
+      { id: 'cred-co', label: 'Cohere', provider: 'cohere' },
+      { id: 'cred-or', label: 'OpenRouter', provider: 'openai_compatible' },
     ],
   };
   const models = {
@@ -68,6 +70,7 @@ function gatewayModel(over: Partial<GatewayModel>): GatewayModel {
     inputPricePerM: null,
     outputPricePerM: null,
     cachedInputPricePerM: null,
+    searchPricePerK: null,
     kind: 'chat',
     fallbacks: [],
     ...over,
@@ -96,7 +99,12 @@ function pick(id: string) {
 beforeEach(() => {
   // jsdom has no layout, so the picker's scroll-into-view call has nothing to call.
   Element.prototype.scrollIntoView = () => {};
-  api.lists = { 'cred-rw': RUNWARE_LIST, 'cred-oa': { ok: false, error: 'HTTP 500' }, 'cred-jina': { ok: true, models: [] } };
+  api.lists = {
+    'cred-rw': RUNWARE_LIST,
+    'cred-oa': { ok: false, error: 'HTTP 500' },
+    'cred-jina': { ok: true, models: [] },
+    'cred-co': { ok: true, models: [] },
+  };
   api.updates = [];
   api.creates = [];
 });
@@ -180,7 +188,7 @@ describe('ModelDialog kind', () => {
     render(view(true));
     const kind = screen.getByLabelText('Kind') as HTMLSelectElement;
     expect(kind.value).toBe('');
-    // Rerank is offered only on a Jina credential.
+    // Runware cannot rerank, so Rerank is not offered.
     expect(Array.from(kind.options).map((o) => o.textContent)).toEqual(['Choose a kind', 'Chat', 'Embedding', 'Decision']);
     fireEvent.change(field('model-public'), { target: { value: 'embedder' } });
     pick('minimax-m3');
@@ -215,6 +223,24 @@ describe('ModelDialog kind', () => {
     expect(kind.value).toBe('');
   });
 
+  it('offers only Rerank on a Cohere credential, with its own reranker id hint', () => {
+    render(view(true));
+    const kind = screen.getByLabelText('Kind') as HTMLSelectElement;
+    fireEvent.change(field('model-cred'), { target: { value: 'cred-co' } });
+    expect(Array.from(kind.options).map((o) => o.textContent)).toEqual(['Choose a kind', 'Rerank']);
+    expect(screen.getByText(/Cohere has no model list/)).toBeTruthy();
+    expect((field('model-upstream') as HTMLInputElement).placeholder).toBe('rerank-v3.5');
+  });
+
+  it('offers every kind, Rerank included, on an OpenAI-compatible credential such as OpenRouter', () => {
+    render(view(true));
+    const kind = screen.getByLabelText('Kind') as HTMLSelectElement;
+    fireEvent.change(field('model-cred'), { target: { value: 'cred-or' } });
+    expect(Array.from(kind.options).map((o) => o.textContent)).toEqual(['Choose a kind', 'Chat', 'Embedding', 'Decision', 'Rerank']);
+    fireEvent.change(kind, { target: { value: 'rerank' } });
+    expect((field('model-upstream') as HTMLInputElement).placeholder).toBe('cohere/rerank-v3.5');
+  });
+
   it('opens Edit on the model’s own kind and sends a changed one', async () => {
     render(view(true, gatewayModel({ kind: 'decision' })));
     const kind = screen.getByLabelText('Kind') as HTMLSelectElement;
@@ -228,15 +254,41 @@ describe('ModelDialog kind', () => {
 });
 
 describe('ModelDialog price fields by kind', () => {
-  it('shows only the input price, billed per 1M input tokens, for a rerank model', () => {
+  it('shows a per-token and a per-search price for a rerank model, and sends both', async () => {
     render(view(true));
-    fireEvent.change(field('model-cred'), { target: { value: 'cred-jina' } });
+    fireEvent.change(field('model-cred'), { target: { value: 'cred-co' } });
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'rerank' } });
     expect(field('model-in')).toBeTruthy();
+    expect(field('model-search')).toBeTruthy();
     expect(field('model-out')).toBeNull();
     expect(field('model-cached')).toBeNull();
     expect(screen.getByText(/billed per 1M input tokens/i)).toBeTruthy();
+    expect(screen.getByText(/billed per search/i)).toBeTruthy();
     expect(screen.queryByText(/If either price is blank/)).toBeNull();
+
+    fireEvent.change(field('model-public'), { target: { value: 'cohere-rerank' } });
+    fireEvent.change(field('model-upstream'), { target: { value: 'rerank-v3.5' } });
+    fireEvent.change(field('model-search'), { target: { value: '2' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Register model' }));
+    });
+    expect(api.creates[0]).toMatchObject({ credentialId: 'cred-co', kind: 'rerank', searchPricePerK: 2 });
+    expect(api.creates[0]).not.toHaveProperty('inputPricePerM');
+  });
+
+  it('clears a saved search price when the field is emptied on edit', async () => {
+    render(view(true, gatewayModel({ kind: 'rerank', credentialId: 'cred-co', provider: 'cohere', searchPricePerK: 2 })));
+    expect((field('model-search') as HTMLInputElement).value).toBe('2');
+    fireEvent.change(field('model-search'), { target: { value: '' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    });
+    expect(api.updates[0]?.body).toMatchObject({ searchPricePerK: null });
+  });
+
+  it('shows no search price for a chat model', () => {
+    render(view(true));
+    expect(field('model-search')).toBeNull();
   });
 
   it('shows the input price only for an embedding model, and all three for chat', () => {

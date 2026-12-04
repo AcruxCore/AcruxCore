@@ -11,7 +11,7 @@ export interface QuerySettingsFieldsProps {
   onChange: (next: QuerySettings) => void;
   /** The team's decision models, offered as the decision model. */
   models: GatewayModel[];
-  /** The team's rerank models (on its own Jina connection), offered as the reranker. */
+  /** The team's rerank models (on its own Jina, Cohere or OpenRouter connection), offered as the reranker. */
   rerankModels: GatewayModel[];
   /** A save error to show under the field it is about. */
   errors?: CardErrors;

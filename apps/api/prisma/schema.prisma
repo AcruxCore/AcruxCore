@@ -330,6 +330,8 @@ enum provider_kind {
   runware
   /// Rerank only: no chat endpoint and no model list (phase-6-faq Q8).
   jina
+  /// Rerank only, like jina: Cohere's v2 rerank API on the team's own key.
+  cohere
 }
 
 enum span_kind {
@@ -774,6 +776,9 @@ model GatewayModel {
   /// USD per 1M prompt tokens served from the provider's cache. Null = the provider's default
   /// cache rate as a fraction of input_price_per_m (0.5x, or Anthropic's 0.1x).
   cachedInputPricePerM Decimal?         @map("cached_input_price_per_m") @db.Decimal(12, 4)
+  /// USD per 1,000 searches, for a rerank model its provider bills per search (Cohere's
+  /// rerank-v3.5 and v4.0). Used only for a call whose answer reports search units.
+  searchPricePerK      Decimal?         @map("search_price_per_k") @db.Decimal(12, 4)
   /// What the model is for; each picker and each save check accepts only its own kind.
   kind                 GatewayModelKind @default(chat)
   createdBy            String           @map("created_by") @db.Uuid

@@ -1,11 +1,12 @@
 import type { GatewayModelKind } from '@/api';
 
 /**
- * What bills a call to a model of this kind. Chat calls use both prices. Embedding and
- * rerank calls are billed on input tokens only (`tokens / 1e6 x inputPricePerM` in apps/api),
- * so the output price is never read. A decision call uses both prices when both are set,
- * and the provider's reported cost otherwise (`decisionCost` in apps/api); it has no cached
- * price.
+ * What bills a call to a model of this kind. Chat calls use both prices. Embedding calls are
+ * billed on input tokens only (`tokens / 1e6 x inputPricePerM` in apps/api), so the output
+ * price is never read. A rerank call is billed on input tokens or on searches, whichever its
+ * provider reports (`rerankCost` in apps/api), so its form adds a per-search price. A decision
+ * call uses both prices when both are set, and the provider's reported cost otherwise
+ * (`decisionCost` in apps/api); it has no cached price.
  *
  * @param kind - A model kind.
  * @returns `'input-output'`, `'input'` or `'decision'`.
@@ -22,6 +23,14 @@ export const DECISION_PRICE_FIELD_HINT = "Your provider's price. If either price
 /** The hint under the input price field of a kind billed on input tokens only. */
 export const INPUT_ONLY_PRICE_FIELD_HINT =
   "Your provider's price, billed per 1M input tokens. If blank, the whole call counts as $0.";
+
+/** The hint under a rerank model's input price: it applies only to a call billed per token. */
+export const RERANK_TOKEN_PRICE_FIELD_HINT =
+  "For a reranker billed per 1M input tokens (Jina, Cohere rerank-v5.0). If no price fits a call, the cost your provider reports is used.";
+
+/** The hint under a rerank model's per-search price. */
+export const RERANK_SEARCH_PRICE_FIELD_HINT =
+  'For a reranker billed per search, per 1,000 searches (Cohere rerank-v3.5 and v4.0). One search is one query with up to 100 documents.';
 
 /**
  * The hint under each price field in the model dialog. The gateway logs a null cost

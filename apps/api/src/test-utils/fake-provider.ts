@@ -25,8 +25,8 @@ export type FakeChatReply =
  * Embeddings default to a 32-dimension hashed bag of words, so texts sharing words score
  * close and the vector search can be asserted without a real model.
  *
- * It also answers `POST /v1/rerank` (Jina shape) and `POST /alpha/decisions` (OpenRouter
- * Decisions shape).
+ * It also answers `POST /v1/rerank` (the shape Jina and OpenRouter share) and
+ * `POST /alpha/decisions` (OpenRouter Decisions shape).
  * - Rerank default: each document's score is the number of distinct words (3+ letters,
  *   case-insensitive) it shares with the query; results are best first (ties keep input
  *   order), cut to `top_n`.
@@ -46,8 +46,18 @@ export interface FakeProvider {
   onChat(fn: (req: FakeChatRequest) => FakeChatReply | Promise<FakeChatReply>): void;
   /** Replace the embeddings script; return null to answer with an HTTP 500. May be async: the fake awaits it before answering. */
   onEmbed(fn: ((text: string) => number[] | null | Promise<number[] | null>) | null): void;
-  /** Every rerank request received, oldest first. `auth` is the Authorization header. */
-  rerankRequests: Array<{ model: string; query: string; documents: string[]; top_n?: number; auth: string }>;
+  /**
+   * Every rerank request received, oldest first. `auth` is the Authorization header;
+   * `headers` holds every request header, lower-cased, for a connection's own headers.
+   */
+  rerankRequests: Array<{
+    model: string;
+    query: string;
+    documents: string[];
+    top_n?: number;
+    auth: string;
+    headers: http.IncomingHttpHeaders;
+  }>;
   /** Every decisions request received, oldest first. */
   decisionRequests: Array<{
     model: string;
@@ -57,6 +67,13 @@ export interface FakeProvider {
   }>;
   /** Replace the rerank script; return null to answer with an HTTP 500. */
   onRerank(fn: ((query: string, documents: string[]) => number[] | null) | null): void;
+  /**
+   * Replace every field of the rerank answer except `results`. Default (or null) is Jina's
+   * `{ model, object: 'list', usage: { total_tokens: <document count> } }`. OpenRouter's has
+   * `usage: { search_units, cost }` or `usage: { total_tokens, cost }`; Cohere's has
+   * `meta: { billed_units: { search_units } }` or `meta: { billed_units: { input_tokens } }`.
+   */
+  onRerankEnvelope(fn: ((documents: string[]) => Record<string, unknown>) | null): void;
   /** Replace the decide script (probability per question id); return null to answer with an HTTP 500. */
   onDecide(fn: ((state: string, questions: Record<string, string>) => Record<string, number> | null) | null): void;
   /** Forget recorded requests and restore all default scripts. */
@@ -126,6 +143,7 @@ export async function startFakeProvider(): Promise<FakeProvider> {
   let chat: (req: FakeChatRequest) => FakeChatReply | Promise<FakeChatReply> = defaultChat;
   let embed: ((text: string) => number[] | null | Promise<number[] | null>) | null = wordVector;
   let rerank: ((query: string, documents: string[]) => number[] | null) | null = defaultRerank;
+  let rerankEnvelope: ((documents: string[]) => Record<string, unknown>) | null = null;
   let decide: ((state: string, questions: Record<string, string>) => Record<string, number> | null) | null = defaultDecide;
   const rerankRequests: FakeProvider['rerankRequests'] = [];
   const decisionRequests: FakeProvider['decisionRequests'] = [];
@@ -144,14 +162,17 @@ export async function startFakeProvider(): Promise<FakeProvider> {
         };
         const auth = String(req.headers.authorization ?? '');
         if (req.url?.endsWith('/rerank')) {
-          rerankRequests.push({ ...body, auth });
+          rerankRequests.push({ ...body, auth, headers: req.headers });
           const scores = rerank ? rerank(body.query, body.documents) : null;
           if (!scores) return send(500, { detail: 'rerank backend down' });
           const ranked = scores
             .map((relevance_score, index) => ({ index, relevance_score, document: { text: body.documents[index] } }))
             .sort((a, b) => b.relevance_score - a.relevance_score || a.index - b.index)
             .slice(0, body.top_n ?? scores.length);
-          return send(200, { model: body.model, object: 'list', usage: { total_tokens: body.documents.length }, results: ranked });
+          const envelope = rerankEnvelope
+            ? rerankEnvelope(body.documents)
+            : { model: body.model, object: 'list', usage: { total_tokens: body.documents.length } };
+          return send(200, { ...envelope, results: ranked });
         }
         if (req.url?.endsWith('/alpha/decisions')) {
           decisionRequests.push({ ...body, auth });
@@ -215,6 +236,9 @@ export async function startFakeProvider(): Promise<FakeProvider> {
     onRerank: (fn) => {
       rerank = fn;
     },
+    onRerankEnvelope: (fn) => {
+      rerankEnvelope = fn;
+    },
     onDecide: (fn) => {
       decide = fn;
     },
@@ -230,6 +254,7 @@ export async function startFakeProvider(): Promise<FakeProvider> {
       rerankRequests.length = 0;
       decisionRequests.length = 0;
       rerank = defaultRerank;
+      rerankEnvelope = null;
       decide = defaultDecide;
       chat = defaultChat;
       embed = wordVector;
@@ -313,4 +338,81 @@ export async function registerFakeReranker(
     .send({ publicName: `rerank-${randomUUID().slice(0, 8)}`, upstreamModel, credentialId: conn.body.id, inputPricePerM: 0.02, kind: 'rerank' })
     .expect(201);
   return { rerankModel: model.body.publicName, rerankModelId: model.body.id, jinaConnectionId: conn.body.id };
+}
+
+/** The key {@link registerFakeOpenRouterReranker} stores on its OpenAI-compatible connection. */
+export const FAKE_OPENROUTER_KEY = 'sk-or-v1-fake-0000000000CD34';
+
+/**
+ * Registers an OpenAI-compatible connection pointed at the fake, as an OpenRouter connection is,
+ * with one header of its own (`X-Title`), and a rerank model on it. Unpriced by default, since an
+ * OpenRouter reranker's answer reports what the call cost.
+ *
+ * @param agent - An authenticated supertest agent.
+ * @param fake - The running fake.
+ * @param opts - `upstreamModel` (default `cohere/rerank-v3.5`) and an optional input price per 1M tokens.
+ * @returns The rerank model's id and public name, and the connection's id.
+ */
+export async function registerFakeOpenRouterReranker(
+  agent: ReturnType<typeof request.agent>,
+  fake: FakeProvider,
+  opts: { upstreamModel?: string; inputPricePerM?: number } = {},
+): Promise<{ rerankModel: string; rerankModelId: string; connectionId: string }> {
+  const conn = await agent
+    .post('/api/v1/gateway/connections')
+    .send({
+      provider: 'openai_compatible',
+      label: 'OpenRouter',
+      apiKey: FAKE_OPENROUTER_KEY,
+      config: { base_url: fake.baseUrl, headers: { 'X-Title': 'AcruxCore tests' } },
+    })
+    .expect(201);
+  const model = await agent
+    .post('/api/v1/gateway/models')
+    .send({
+      publicName: `or-rerank-${randomUUID().slice(0, 8)}`,
+      upstreamModel: opts.upstreamModel ?? 'cohere/rerank-v3.5',
+      credentialId: conn.body.id,
+      ...(opts.inputPricePerM === undefined ? {} : { inputPricePerM: opts.inputPricePerM }),
+      kind: 'rerank',
+    })
+    .expect(201);
+  return { rerankModel: model.body.publicName, rerankModelId: model.body.id, connectionId: conn.body.id };
+}
+
+/** The team key {@link registerFakeCohereReranker} stores on its Cohere connection. */
+export const FAKE_COHERE_KEY = 'cohere-team-key-0000EF56';
+
+/**
+ * Registers a Cohere connection pointed at the fake (its `/v1/rerank`) and a rerank model on
+ * it. Cohere's answer states billed search units or input tokens but no cost, so the model's
+ * own prices are what price a call.
+ *
+ * @param agent - An authenticated supertest agent.
+ * @param fake - The running fake.
+ * @param opts - `upstreamModel` (default `rerank-v3.5`), and the optional prices: USD per 1,000
+ *   searches and USD per 1M input tokens.
+ * @returns The rerank model's id and public name, and the connection's id.
+ */
+export async function registerFakeCohereReranker(
+  agent: ReturnType<typeof request.agent>,
+  fake: FakeProvider,
+  opts: { upstreamModel?: string; searchPricePerK?: number; inputPricePerM?: number } = {},
+): Promise<{ rerankModel: string; rerankModelId: string; connectionId: string }> {
+  const conn = await agent
+    .post('/api/v1/gateway/connections')
+    .send({ provider: 'cohere', label: 'Cohere', apiKey: FAKE_COHERE_KEY, config: { base_url: fake.baseUrl } })
+    .expect(201);
+  const model = await agent
+    .post('/api/v1/gateway/models')
+    .send({
+      publicName: `co-rerank-${randomUUID().slice(0, 8)}`,
+      upstreamModel: opts.upstreamModel ?? 'rerank-v3.5',
+      credentialId: conn.body.id,
+      ...(opts.searchPricePerK === undefined ? {} : { searchPricePerK: opts.searchPricePerK }),
+      ...(opts.inputPricePerM === undefined ? {} : { inputPricePerM: opts.inputPricePerM }),
+      kind: 'rerank',
+    })
+    .expect(201);
+  return { rerankModel: model.body.publicName, rerankModelId: model.body.id, connectionId: conn.body.id };
 }

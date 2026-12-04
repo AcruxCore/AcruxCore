@@ -70,6 +70,7 @@ const LABELS: Record<ProviderKind, string> = {
   openai_compatible: 'OpenAI-compatible provider',
   runware: 'Runware',
   jina: 'Jina',
+  cohere: 'Cohere',
 };
 
 interface Target {
@@ -167,7 +168,7 @@ function geminiIds(body: unknown): string[] {
 }
 
 /** Builds the request for one provider's list-models endpoint. */
-function targetFor(provider: Exclude<ProviderKind, 'jina'>, creds: ProviderCredentials): Target {
+function targetFor(provider: Exclude<ProviderKind, 'jina' | 'cohere'>, creds: ProviderCredentials): Target {
   switch (provider) {
     case 'anthropic':
       // Anthropic has one fixed host; a stored base_url is inert, as on the completion path.
@@ -232,14 +233,14 @@ function targetFor(provider: Exclude<ProviderKind, 'jina'>, creds: ProviderCrede
  * @returns Unique models sorted by id. A model carries `pricing` only when the provider's
  *   own list states it (Runware, OpenRouter); otherwise the user types the prices when
  *   registering it (cross-cutting FAQ Q160). Empty when the provider lists none, and always
- *   empty for `jina`, which has no list endpoint: no call is made, and the user types the
- *   reranker id.
+ *   empty for the rerank-only providers `jina` and `cohere`: no call is made, and the user
+ *   types the reranker id.
  * @throws {ProviderError} When the provider answers non-2xx (its status and message are
  *   kept), the base URL is missing or blocked, or the body is not JSON.
  * @throws {DOMException} `TimeoutError` when no response headers arrive within 15 s.
  */
 export async function listProviderModels(provider: ProviderKind, creds: ProviderCredentials): Promise<ListedModel[]> {
-  if (provider === 'jina') return [];
+  if (provider === 'jina' || provider === 'cohere') return [];
   const label = LABELS[provider];
   const target = targetFor(provider, creds);
   const { res, dispatcher } = await guardedFetch(

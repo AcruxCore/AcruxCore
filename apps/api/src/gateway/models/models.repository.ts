@@ -36,6 +36,7 @@ export class ModelsRepository {
     inputPricePerM: Prisma.Decimal | null;
     outputPricePerM: Prisma.Decimal | null;
     cachedInputPricePerM: Prisma.Decimal | null;
+    searchPricePerK: Prisma.Decimal | null;
     kind: GatewayModelKind;
     createdBy: string;
     fallbackModelIds: string[];
@@ -50,6 +51,7 @@ export class ModelsRepository {
           inputPricePerM: params.inputPricePerM,
           outputPricePerM: params.outputPricePerM,
           cachedInputPricePerM: params.cachedInputPricePerM,
+          searchPricePerK: params.searchPricePerK,
           kind: params.kind,
           createdBy: params.createdBy,
         },
@@ -150,6 +152,7 @@ export class ModelsRepository {
       inputPricePerM?: Prisma.Decimal | null;
       outputPricePerM?: Prisma.Decimal | null;
       cachedInputPricePerM?: Prisma.Decimal | null;
+      searchPricePerK?: Prisma.Decimal | null;
       kind?: GatewayModelKind;
     },
     fallbackModelIds?: string[],
@@ -164,6 +167,7 @@ export class ModelsRepository {
       if (patch.inputPricePerM !== undefined) data.inputPricePerM = patch.inputPricePerM;
       if (patch.outputPricePerM !== undefined) data.outputPricePerM = patch.outputPricePerM;
       if (patch.cachedInputPricePerM !== undefined) data.cachedInputPricePerM = patch.cachedInputPricePerM;
+      if (patch.searchPricePerK !== undefined) data.searchPricePerK = patch.searchPricePerK;
       if (patch.kind !== undefined) data.kind = patch.kind;
 
       await tx.gatewayModel.update({ where: { id }, data });

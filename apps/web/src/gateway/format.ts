@@ -8,6 +8,7 @@ export const PROVIDER_LABELS: Record<ProviderKind, string> = {
   openai_compatible: 'OpenAI-compatible',
   runware: 'Runware',
   jina: 'Jina',
+  cohere: 'Cohere',
 };
 
 /**
