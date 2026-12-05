@@ -14,7 +14,7 @@ export interface NumberedCardProps {
 }
 
 /**
- * One numbered part of a guided screen (unlock, website setup), in the look of the
+ * One numbered part of a guided screen (website setup), in the look of the
  * getting-started steps: a number in a circle, a title, then the part's content.
  */
 export function NumberedCard({ n, title, done = false, muted = false, children, testId }: NumberedCardProps) {

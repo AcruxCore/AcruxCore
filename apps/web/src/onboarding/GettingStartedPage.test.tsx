@@ -169,7 +169,7 @@ describe('GettingStartedPage: the developer snippet never names a managed model'
     expect(screen.queryByTestId('own-key-note')).toBeNull();
   });
 
-  it('shows a placeholder and a line linking to /unlock when only managed models exist', async () => {
+  it('shows a placeholder and a line linking to Credentials when only managed models exist', async () => {
     renderDeveloper([FREE_CHAT], res(makePlan('free')));
     fireEvent.click(await screen.findByTestId('setup-goal-developer'));
     const pre = await screen.findByTestId('onboarding-snippet');
@@ -177,7 +177,7 @@ describe('GettingStartedPage: the developer snippet never names a managed model'
     expect(pre.textContent).not.toContain('free-chat');
     const note = screen.getByTestId('own-key-note');
     expect(note.textContent).toContain('Calling models from code needs your own provider key.');
-    expect(note.querySelector('a')?.getAttribute('href')).toBe('/unlock');
+    expect(note.querySelector('a')?.getAttribute('href')).toBe('/gateway/connections');
   });
 });
 

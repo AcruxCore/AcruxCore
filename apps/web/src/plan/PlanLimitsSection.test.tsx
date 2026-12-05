@@ -39,7 +39,7 @@ describe('PlanLimitsSection', () => {
     expect(t).toContain('Spreadsheet space2 MB / 5 MB');
     expect(t).toContain('Websites refresh weekly or when you click. Daily refresh needs your own key.');
     expect(t).toContain('Rerank, decision models and other chat models need your own key.');
-    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/unlock');
+    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
   });
 
   it('free plan: a null limit reads "No limit"', () => {
@@ -58,7 +58,7 @@ describe('PlanLimitsSection', () => {
     renderSection(makePlan('own_key', { agentsOnFreeModel: 2 }), true);
     expect(screen.getByTestId('plan-free-answers').textContent).toContain('2 assistants still answer on our free model');
     expect(screen.getByTestId('plan-free-answers').textContent).toContain('12 / 100 this month');
-    expect(screen.getByRole('link', { name: 'Move my assistants to my own model' }).getAttribute('href')).toBe('/unlock');
+    expect(screen.getByRole('link', { name: 'Move my assistants to my own model' }).getAttribute('href')).toBe('/gateway/connections');
   });
 
   it('no free models: says so, and only owners and admins see how to turn them on', () => {

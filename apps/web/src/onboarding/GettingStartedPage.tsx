@@ -13,6 +13,7 @@ import { useChecklist } from './useChecklist';
 import { BYO_GUIDE_URL, DOCS_GUIDES } from '@/gateway/StoredKeyRequired';
 import { PlanUsageCard } from '@/plan/PlanUsageCard';
 import { usePlan } from '@/plan/usePlan';
+import { UNLOCK_PATH } from '@/plan/plan-format';
 import { ASK_ADMIN_TEXT } from './website/WebsiteSetupPage';
 
 /**
@@ -699,7 +700,7 @@ function OwnKeyNote({ testId }: { testId: string }) {
   return (
     <p className="text-[12.5px] text-muted" data-testid={testId}>
       Calling models from code needs your own provider key.{' '}
-      <Link to="/unlock" className="text-accent hover:underline">Unlock with your own key</Link>
+      <Link to={UNLOCK_PATH} className="text-accent hover:underline">Unlock with your own key</Link>
     </p>
   );
 }

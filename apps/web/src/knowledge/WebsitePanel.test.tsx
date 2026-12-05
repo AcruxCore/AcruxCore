@@ -130,7 +130,7 @@ describe('the Website section on the free plan', () => {
     expect((within(section).getByRole('option', { name: 'Weekly' }) as HTMLOptionElement).disabled).toBe(false);
     const notice = within(section).getByTestId('lock-notice');
     expect(notice.textContent).toContain('Daily refresh is not on the free plan. Connect your own provider key to use this.');
-    expect(within(notice).getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/unlock');
+    expect(within(notice).getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
     expect(within(section).getByText(/Free plan: 163 of 200 website pages left\./)).toBeTruthy();
   });
 

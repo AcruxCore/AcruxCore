@@ -24,7 +24,7 @@ describe('LockNotice', () => {
     );
     const notice = screen.getByTestId('lock-notice');
     expect(notice.textContent).toContain('Connect your own provider key to use this.');
-    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/unlock');
+    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
   });
 });
 
@@ -90,7 +90,7 @@ describe('AnswerLimitBanner', () => {
     );
     expect(banner.textContent).not.toContain('connect your own key');
     expect(screen.getByRole('button', { name: 'Move my assistants' })).toBeTruthy();
-    expect(screen.getByTestId('unlock-button').getAttribute('href')).toBe('/unlock');
+    expect(screen.getByTestId('unlock-button').getAttribute('href')).toBe('/gateway/connections');
     unmount();
     render(
       <MemoryRouter {...router}>

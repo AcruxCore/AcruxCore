@@ -20,7 +20,10 @@ afterEach(() => {
  * Opens the dialog, saves a new key, and answers the save with `saved` and the plan with `plan`.
  * @returns The fetch mock.
  */
-async function saveKey(plan: 'none' | 'free' | 'loading', saved: { verifyError: string | null; verifyNote: string | null }) {
+async function saveKey(
+  plan: 'none' | 'free' | 'own_key' | 'loading',
+  saved: { verifyError: string | null; verifyNote: string | null; verifiedAt?: string | null },
+) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     // `loading`: the plan request never answers, as while the plan is still on its way.
     if (url === '/api/v1/plan') return plan === 'loading' ? new Promise<Response>(() => {}) : res({ plan });
@@ -72,5 +75,16 @@ describe('ConnectionDialog key test result', () => {
   it('still reports a refused key on a server without free models', async () => {
     await saveKey('none', { verifyError: '401 Incorrect API key provided', verifyNote: null });
     expect(await screen.findByText('Credential saved, but the key test failed: 401 Incorrect API key provided')).toBeTruthy();
+  });
+
+  it('on the free plan, says a key that passed its test turns the limits off', async () => {
+    await saveKey('free', { verifyError: null, verifyNote: null, verifiedAt: '2026-12-05T10:00:00Z' });
+    expect(await screen.findByText("Credential created. Your key works, so the free plan's limits are off.")).toBeTruthy();
+  });
+
+  it('says nothing about limits for a working key on a team already unlocked', async () => {
+    await saveKey('own_key', { verifyError: null, verifyNote: null, verifiedAt: '2026-12-05T10:00:00Z' });
+    expect(await screen.findByText('Credential created')).toBeTruthy();
+    expect(screen.queryByText(/limits are off/)).toBeNull();
   });
 });

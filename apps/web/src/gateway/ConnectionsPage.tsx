@@ -8,11 +8,14 @@ import { ConnectionDialog } from './ConnectionDialog';
 import { PROVIDER_LABELS } from './format';
 import { SetupNextStepBanner } from '@/onboarding';
 import { usePlan } from '@/plan/usePlan';
+import { OwnKeyPanel } from '@/plan/OwnKeyPanel';
+import type { ConnectionFormValues } from './connection-form';
 
 /**
  * Provider connections (BYOK): the encrypted credentials the gateway uses to
  * reach each upstream provider. Reads are open to any role; mutations are
- * owner/admin.
+ * owner/admin. Every "Unlock with your own key" button leads here, so the free plan's
+ * how-to and the "move my assistants" step sit above the list (see {@link OwnKeyPanel}).
  */
 export function ConnectionsPage() {
   const { canManageTeam } = useAuth();
@@ -28,10 +31,12 @@ export function ConnectionsPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProviderConnection | null>(null);
+  const [preset, setPreset] = useState<Partial<ConnectionFormValues> | undefined>(undefined);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  function openCreate() {
+  function openCreate(withPreset?: Partial<ConnectionFormValues>) {
     setEditing(null);
+    setPreset(withPreset);
     setDialogOpen(true);
   }
 
@@ -78,11 +83,13 @@ export function ConnectionsPage() {
           </p>
         </div>
         {canManageTeam && (
-          <Button variant="primary" className="ml-auto" onClick={openCreate}>
+          <Button variant="primary" className="ml-auto" onClick={() => openCreate()}>
             New credential
           </Button>
         )}
       </header>
+
+      <OwnKeyPanel connections={connections} onAddKey={openCreate} />
 
       {isLoading ? (
         <PageSpinner />
@@ -94,7 +101,7 @@ export function ConnectionsPage() {
           description="Add a provider key so the gateway can make model calls on your behalf."
           action={
             canManageTeam ? (
-              <Button variant="primary" onClick={openCreate}>
+              <Button variant="primary" onClick={() => openCreate()}>
                 New credential
               </Button>
             ) : undefined
@@ -144,7 +151,7 @@ export function ConnectionsPage() {
         </ul>
       )}
 
-      <ConnectionDialog open={dialogOpen} onOpenChange={setDialogOpen} connection={editing} />
+      <ConnectionDialog open={dialogOpen} onOpenChange={setDialogOpen} connection={editing} preset={preset} />
 
       <Dialog
         open={!!deleteId}

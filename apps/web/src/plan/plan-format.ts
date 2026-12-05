@@ -36,5 +36,8 @@ export function usageText(used: number, limit: PlanLimit, format: (n: number) =>
   return limit === null ? `${format(used)} · No limit` : `${format(used)} / ${format(limit)}`;
 }
 
-/** The path every "Unlock with your own key" button opens. */
-export const UNLOCK_PATH = '/unlock';
+/**
+ * The path every "Unlock with your own key" button opens: the Credentials page, which holds the
+ * free plan's how-to and the step that moves assistants to the team's own model.
+ */
+export const UNLOCK_PATH = '/gateway/connections';

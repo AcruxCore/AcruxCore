@@ -13,6 +13,8 @@ export interface ConnectionDialogProps {
   onOpenChange: (open: boolean) => void;
   /** When set, the dialog edits this credential instead of creating a new one. */
   connection?: ProviderConnection | null;
+  /** Starting values for a new credential, such as an OpenRouter key's base URL. Ignored on edit. */
+  preset?: Partial<ConnectionFormValues>;
 }
 
 /**
@@ -24,13 +26,14 @@ export interface ConnectionDialogProps {
  * the key worked, with the provider's reason when it did not. A key that could not be tested
  * yet (no model on it) gets a neutral note, not a failure. On a server without free models
  * (plan `none`, once loaded) the neutral note is left out, but a key the provider refused is always reported.
+ * On the free plan, a key that passes says the plan's limits are now off.
  */
-export function ConnectionDialog({ open, onOpenChange, connection }: ConnectionDialogProps) {
+export function ConnectionDialog({ open, onOpenChange, connection, preset }: ConnectionDialogProps) {
   const editing = !!connection;
   const toast = useToast();
   const create = useCreateConnection();
   const update = useUpdateConnection();
-  const [values, setValues] = useState<ConnectionFormValues>(() => initialConnectionForm(connection ?? null));
+  const [values, setValues] = useState<ConnectionFormValues>(() => initialConnectionForm(connection ?? null, preset));
   // Only a loaded plan `none` hides the neutral note. A refused key is reported on every plan,
   // and while the plan loads (null) the note shows as for a free or own-key team.
   const { plan } = usePlan();
@@ -38,8 +41,8 @@ export function ConnectionDialog({ open, onOpenChange, connection }: ConnectionD
 
   // Reset the form whenever the dialog opens (fresh create, or hydrate for edit).
   useEffect(() => {
-    if (open) setValues(initialConnectionForm(connection ?? null));
-  }, [open, connection]);
+    if (open) setValues(initialConnectionForm(connection ?? null, preset));
+  }, [open, connection, preset]);
 
   const busy = create.isPending || update.isPending;
   const hadHeaders = !!connection && formatHeaderLines(connection.config.headers) !== '';
@@ -66,6 +69,8 @@ export function ConnectionDialog({ open, onOpenChange, connection }: ConnectionD
       const done = editing ? 'Credential updated' : 'Credential created';
       if (saved.verifyError) toast.error(`Credential saved, but the key test failed: ${saved.verifyError}`);
       else if (reportNote && saved.verifyNote) toast.toast(`${done}. ${saved.verifyNote}`, 'info');
+      // The first working key on the free plan is what lifts its limits, so say so.
+      else if (plan?.plan === 'free' && saved.verifiedAt) toast.success(`${done}. Your key works, so the free plan's limits are off.`);
       else toast.success(done);
       onOpenChange(false);
     } catch (e) {

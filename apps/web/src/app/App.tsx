@@ -31,7 +31,6 @@ import { AgentListPage } from '@/agents/AgentListPage';
 import { AgentEditorPage } from '@/agents/AgentEditorPage';
 import { AgentChatPage } from '@/agents/AgentChatPage';
 import { SecretsPage } from '@/secrets/SecretsPage';
-import { UnlockPage } from '@/plan/UnlockPage';
 import { WebsiteSetupPage } from '@/onboarding/website/WebsiteSetupPage';
 import {
   TraceDetailPage,
@@ -121,7 +120,8 @@ export function App() {
         <Route path="/prompts" element={<PromptListPage />} />
         <Route path="/prompts/:id" element={<PromptDetailPage />} />
         <Route path="/setup/website" element={<WebsiteSetupPage />} />
-        <Route path="/unlock" element={<UnlockPage />} />
+        {/* The unlock screen became part of Credentials; old links still land there. */}
+        <Route path="/unlock" element={<Navigate to="/gateway/connections" replace />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/team/audit" element={<TeamAuditPage />} />
         <Route path="/account" element={<AccountPage />} />

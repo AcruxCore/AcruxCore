@@ -24,7 +24,7 @@ describe('PlanUsageCard', () => {
   it('shows each free limit with this month\'s usage and the unlock button', () => {
     renderCard(makePlan('free'));
     expect(rows()).toEqual(['Answers12 / 100 this month', 'Website pages37 / 200', 'Documents2 / 20', 'Spreadsheets1 / 5']);
-    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/unlock');
+    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
   });
 
   it('reads a null limit as "No limit"', () => {
