@@ -271,10 +271,9 @@ ${kw('const')} result = ${kw('await')} hub.gateway.${fn('runToolLoop')}({
 ${cm('// name, description and argument schema')}
 ${cm('// came from the function — nothing to sync')}`;
 
-// The agent samples are curl only: the SDK calls for agents (`hub.agents.run`,
-// `client.agents.run()`) are not in a published SDK release yet, and a public
-// page must not teach a call the registry version lacks. Each request and its
-// response fields are the ones recorded in docs/api/_internal/agents.md and
+// `hub.agents.run` is in the published SDKs (0.26.0 on npm and PyPI), so the agent
+// page shows it in TypeScript and Python next to the raw requests. Each curl request
+// and its response fields are the ones recorded in docs/api/_internal/agents.md and
 // knowledge-bases.md.
 // The run sample streams because a run can take up to 300 s and a non-streamed one sends
 // nothing until it ends: Cloudflare in front of acruxcore.com closes a silent request after
@@ -294,6 +293,25 @@ ${cm('#                       with the next message')}
 ${cm('# event: step.llm       the model asks to search')}
 ${cm('# event: step.tool      the passages it got back')}
 ${cm('# event: run.completed  output, steps, costUsd, traceId')}`;
+
+const AGENTS_CODE_TS = `${cm('// run an agent by its name or its id')}
+${kw('const')} run = ${kw('await')} hub.agents.${fn('run')}(${st("'Help desk'")}, {
+  message: ${st("'How fast is express shipping?'")},
+  newConversation: ${kw('true')},
+});
+
+${cm('// run.output, run.steps, run.costUsd, run.traceId')}
+${cm('// next turn: pass run.conversationId')}`;
+
+const AGENTS_CODE_PY = `${cm('# run an agent by its name or its id')}
+run = ${kw('await')} hub.agents.${fn('run')}(
+    ${st('"Help desk"')},
+    message=${st('"How fast is express shipping?"')},
+    new_conversation=${kw('True')},
+)
+
+${cm('# run.output, run.steps, run.cost_usd, run.trace_id')}
+${cm('# next turn: pass conversation_id=run.conversation_id')}`;
 
 const AGENTS_CODE_JSON = `${cm('# or wait for the whole run as one JSON reply')}
 ${fn('curl')} -X POST $ACRUX/agents/Help%20desk/runs \\
@@ -936,7 +954,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       'AI agents with a knowledge base: answers from your documents, SQL over your spreadsheets, and every step in one trace.',
     eyebrow: 'Agents & knowledge bases',
     title: 'AI agents with a knowledge base that answer from your data.',
-    lead: 'An agent searches your documents and your website’s pages, counts and filters rows in your spreadsheets with SQL, and calls your HTTP tools. AcruxCore runs the whole loop on the server, so your app sends one message and gets the answer back. Every step of the run lands in one trace, with its tokens and cost. One script tag puts the agent on your own website as a chat button.',
+    lead: 'An agent searches your documents and your website’s pages, counts and filters rows in your spreadsheets with SQL, and calls your HTTP tools. AcruxCore runs the whole loop on the server, so your app sends one message and gets the answer back. Every step of the run lands in one trace, with its tokens and cost. One script tag puts the agent on your own website as a chat button, and it can collect leads from visitors who want a person.',
     metaTitle: 'AI agents with a knowledge base, traced — AcruxCore',
     metaDescription:
       'AI agents with a knowledge base: search your documents and website, query spreadsheets with SQL, call HTTP tools, and read every step and its cost in one trace.',
@@ -952,7 +970,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     capabilities: [
       {
         title: 'Answers from your documents',
-        body: 'Upload .txt, .md, .pdf and .docx files, or paste text. Each document is split into chunks and embedded with an embedding model from your own gateway. The agent searches those chunks when a question needs them.',
+        body: 'Upload .txt, .md, .pdf and .docx files, or paste text. Each document is split into chunks and embedded, on the free plan’s embedding model or one from your own gateway. The agent searches those chunks when a question needs them.',
       },
       {
         title: 'Counts from your spreadsheets',
@@ -968,7 +986,9 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       },
     ],
     code: [
-      { id: 'run', filename: 'run-agent.sh', label: 'RUN', lang: 'curl: run an agent', html: AGENTS_CODE_RUN },
+      { id: 'ts', filename: 'run-agent.ts', label: 'TS', lang: 'TypeScript', html: AGENTS_CODE_TS },
+      { id: 'py', filename: 'run_agent.py', label: 'PY', lang: 'Python', html: AGENTS_CODE_PY },
+      { id: 'run', filename: 'run-agent.sh', label: 'CURL', lang: 'curl: run an agent', html: AGENTS_CODE_RUN },
       { id: 'json', filename: 'run-json.sh', label: 'JSON', lang: 'curl: one JSON reply', html: AGENTS_CODE_JSON },
       { id: 'sql', filename: 'query-table.sh', label: 'SQL', lang: 'curl: query a table', html: AGENTS_CODE_SQL },
     ],
@@ -1082,6 +1102,27 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
         links: [{ label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed }],
       },
       {
+        eyebrow: 'Leads',
+        title: 'Collect leads from the visitors who want a person.',
+        lead: 'Turn on Collect leads, and the agent gets a built-in capture_lead tool. When a visitor asks for a person, or needs help the agent cannot give, the agent asks for an email address or a phone number and saves the lead.',
+        cards: [
+          {
+            title: 'Fields you choose',
+            body: 'Contact can be Email, Phone, or Email or phone. Up to five extra fields of your own, such as a company name or a budget, can each be required or optional.',
+          },
+          {
+            title: 'A Leads tab and an email',
+            body: 'Each lead lands on the agent’s Leads tab, linked to its conversation and trace, with a status of New, Contacted or Closed. Owners, admins and editors get an email for each new lead.',
+          },
+          {
+            title: 'Contacts the visitor typed',
+            body: 'The email address or phone number must appear in the visitor’s own messages, so the model cannot invent one and a document cannot plant one. A second call in the same conversation updates the same lead.',
+          },
+        ],
+        note: 'AcruxCore never emails or messages the visitor. An agent run inside an experiment calls the tool and gets the same answer, but saves nothing and sends no email.',
+        links: [{ label: 'Guide: collect leads from a website agent', href: DOCS.agentLeads }],
+      },
+      {
         eyebrow: 'Limits',
         title: 'What an agent can run, and when it stops.',
         lead: 'An agent runs on AcruxCore, so it can call only the tools that AcruxCore can run itself.',
@@ -1097,6 +1138,10 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
           {
             title: 'A time limit',
             body: 'A run that takes longer than 300 seconds ends as failed. If your client disconnects, the run keeps going and is still recorded.',
+          },
+          {
+            title: 'Free models stay in the dashboard',
+            body: 'On the free plan’s models, an agent answers in the dashboard and in the website widget. To run it from your own code, connect your own provider key and move the agent to a model on it.',
           },
         ],
         note: 'Self-hosting needs Postgres with the pgvector extension. The Docker setup uses the pgvector/pgvector image, which has it.',
@@ -1119,6 +1164,8 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       'Edit a document’s text or a single chunk, and add, change or delete the rows of a table.',
       'Add your website’s sitemap to a base, pick a daily or weekly refresh, and see which pages need their text sent.',
       'Turn on the agent’s website widget and copy its script tag.',
+      'Turn on Collect leads, choose the fields, and work through new leads on the Leads tab.',
+      'Build a website assistant from your site’s address in one step, on the Get started page.',
       'Open the Runs tab to list every run with its status, and open the trace of any run.',
     ],
     docs: [
@@ -1128,6 +1175,8 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       { label: 'Guide: let an agent count and filter a spreadsheet', href: DOCS.agentSpreadsheet },
       { label: 'Guide: read the search steps of an agent', href: DOCS.agentSearchSteps },
       { label: 'Guide: add a website to a knowledge base', href: DOCS.agentWebsite },
+      { label: 'Guide: add an AI assistant to your website', href: DOCS.websiteAssistant },
+      { label: 'Guide: collect leads from a website agent', href: DOCS.agentLeads },
       { label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed },
       { label: 'Guide: create a tool', href: DOCS.createTool },
       { label: 'Guide: connect a tool to a prompt', href: DOCS.connectToolToPrompt },

@@ -6,12 +6,18 @@ const text = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&gt
 describe('the agents feature page samples', () => {
   // A run may take up to 300 s, and a non-streamed run sends nothing until it ends. Proxies
   // (Cloudflare in front of acruxcore.com at 100 s, the shipped nginx at 120 s) cut such a
-  // silent request, so the sample a reader copies first must stream.
+  // silent request, so the sample a reader copies first must stream. The SDKs' `agents.run`
+  // always uses the streaming form of the endpoint, so an SDK sample streams by itself.
   it('leads with a run that streams', () => {
     const first = text(FEATURES.agents.code[0]!.html);
-    expect(first).toMatch(/\/agents\/[^ ]+\/runs/);
-    expect(first).toContain('"stream": true');
-    expect(first).toContain('curl -N');
+    expect(first).toMatch(/hub\.agents\.run\(/);
+  });
+
+  it('streams the curl run sample', () => {
+    const curl = FEATURES.agents.code.map((s) => text(s.html)).find((t) => t.includes('curl -N'));
+    expect(curl).toBeDefined();
+    expect(curl).toMatch(/\/agents\/[^ ]+\/runs/);
+    expect(curl).toContain('"stream": true');
   });
 
   it('says why when a sample runs an agent without streaming', () => {

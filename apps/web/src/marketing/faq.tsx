@@ -111,7 +111,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
           [
             'AcruxCore also runs ',
             { text: 'agents', to: '/features/agents' },
-            ' on the server. An agent answers from your documents, spreadsheets and website, and one script tag puts it on your site as a chat widget.',
+            ' on the server. An agent answers from your documents, spreadsheets and website, and one script tag puts it on your site as a chat widget that can collect leads.',
           ],
           [
             'AcruxCore is licensed under ',
@@ -156,7 +156,15 @@ export const FAQ_GROUPS: FaqGroup[] = [
         question: 'Can I build a chatbot that answers from my website?',
         answer: [
           [
-            'Yes. Add your site’s sitemap to a knowledge base, and AcruxCore reads up to 1000 pages into it, each with its URL. An agent with that knowledge base searches the pages, answers from them, and can link the page it used. See ',
+            'Yes, with no code. Give the Get started page your website’s address, and it builds an assistant that answers from your pages and a chat widget for your site. It runs on free models we provide, so you need no API key. See the ',
+            { text: 'website assistant', to: '/website-assistant' },
+            '.',
+          ],
+          [
+            'Turn on Collect leads, and the assistant asks a visitor who wants a person for an email address or a phone number. It saves the lead to the Leads tab and emails your team.',
+          ],
+          [
+            'The assistant is an agent with a knowledge base. A knowledge base reads up to 1000 pages from your sitemap, each with its URL, and the free plan allows 200 pages in all. The agent searches the pages, answers from them, and can link the page it used. See ',
             { text: 'add a website to a knowledge base', href: `${DOCS_URL}/docs/guides/add-a-website-to-a-knowledge-base` },
             '.',
           ],

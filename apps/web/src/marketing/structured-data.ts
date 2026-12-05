@@ -72,6 +72,7 @@ const BREADCRUMB_NAMES: Record<string, string> = {
   '/terms': 'Terms of Service',
   '/pricing': 'Pricing',
   '/sdk': 'SDKs',
+  '/website-assistant': 'Website assistant',
   '/compare': 'Compare',
   '/faq': 'FAQ',
   '/best-open-source-llmops-platforms': 'Best open-source LLMOps platforms',

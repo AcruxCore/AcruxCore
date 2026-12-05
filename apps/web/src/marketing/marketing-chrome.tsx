@@ -19,7 +19,7 @@ import { BrandLockup } from './brand';
  * and reverted in a real browser. `structured-data.test.ts` asserts the HTML
  * still matches this constant.
  */
-export const LANDING_TITLE = 'AcruxCore — open-source LLMOps platform for engineering teams';
+export const LANDING_TITLE = 'AcruxCore — open-source LLMOps and AI website assistant';
 
 export const DOCS_URL = 'https://docs.acruxcore.com';
 
@@ -134,6 +134,9 @@ export const DOCS = {
   agentTutorial: `${DOCS_URL}/docs/tutorials/build-a-help-desk-agent`,
   agentWebsite: `${DOCS_URL}/docs/guides/add-a-website-to-a-knowledge-base`,
   agentEmbed: `${DOCS_URL}/docs/guides/embed-an-agent-on-your-website`,
+  /** The no-code path: a website address in, an assistant and its script tag out. */
+  websiteAssistant: `${DOCS_URL}/docs/guides/add-an-ai-assistant-to-your-website`,
+  agentLeads: `${DOCS_URL}/docs/guides/collect-leads-from-your-website-agent`,
 } as const;
 
 /**
@@ -520,6 +523,7 @@ const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
   {
     title: 'Product',
     links: [
+      { label: 'Website assistant', to: '/website-assistant' },
       { label: 'Prompts', to: '/features/prompts' },
       { label: 'Gateway', to: '/features/gateway' },
       { label: 'Tracing', to: '/features/tracing' },
@@ -667,8 +671,10 @@ export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }):
   const toRoot = { state: { fromLogo: true } };
   const navItems: (FooterLink & { state?: { fromLogo: boolean } })[] = [
     { label: 'Features', to: `${home}#pillars`, ...toRoot },
+    // The no-code path gets its own nav item: a site owner who reads only the nav
+    // should find it, and "How it works" only scrolled to the developer setup.
+    { label: 'Website assistant', to: '/website-assistant' },
     { label: 'Agents', to: '/features/agents' },
-    { label: 'How it works', to: `${home}#how`, ...toRoot },
     { label: 'Pricing', to: '/pricing' },
     { label: 'Docs', href: DOCS_URL, external: true },
     // Same domain as the marketing site (Q129), so it opens in the same tab. It is a

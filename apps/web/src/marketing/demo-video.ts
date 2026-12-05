@@ -58,3 +58,24 @@ export const DEMO_VIDEO: DemoVideo = {
   description:
     'Versioned prompts shipped by moving an alias, tools with their own versions and error rates, one gateway in front of every provider, a trace for every call, evals that turn failures into scored fixes, and an audit trail on every plan.',
 };
+
+/**
+ * The website assistant demo on `/website-assistant` and in the landing page's website
+ * section: the setup reads acruxcore.com, Collect leads is turned on, a visitor leaves
+ * an email in the widget, and the lead shows on the Leads tab. Recorded on a local stack
+ * on the free plan; the page-reading wait is shown 10 times faster and the chat 2 times
+ * faster, and the captions say so.
+ *
+ * `url` stays empty until the MP4 is uploaded to the media bucket, so no player renders
+ * before the file exists.
+ */
+export const WEBSITE_ASSISTANT_VIDEO: DemoVideo = {
+  url: '',
+  poster: '/media/website-assistant-poster.jpg',
+  captions: '/media/website-assistant-demo.vtt',
+  durationSeconds: 42,
+  uploadDate: '2026-12-05',
+  name: 'From a website address to the first lead.',
+  description:
+    'The setup reads acruxcore.com and builds the assistant. Collect leads is turned on, a visitor asks for a person and leaves an email, and the lead shows on the Leads tab.',
+};

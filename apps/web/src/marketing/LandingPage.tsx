@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   cssToStyle,
@@ -21,9 +21,13 @@ import {
   ExternalArrow,
   BLOG_URL,
 } from './marketing-chrome';
-import { DEMO_VIDEO } from './demo-video';
+import { DEMO_VIDEO, WEBSITE_ASSISTANT_VIDEO } from './demo-video';
 import { FEATURE_LIST } from './features';
 import { SiteAssistant } from './SiteAssistant';
+import { readRuntimeConfig } from '@/lib/runtime-config';
+import { FREE_PLAN_PUBLIC_DEFAULTS as FREE } from './free-plan-defaults';
+import { LEAD_POINTS, SETUP_STEPS, WEBSITE_ASSISTANT_PATH, WEBSITE_SHOTS } from './website-assistant';
+import { PointGrid, SetupStepsGrid, ShotFrame, VideoFigure } from './website-assistant-sections';
 
 /** The code tab shown in the "Why teams switch" panel. */
 type CodeTab = 'ts' | 'py' | 'curl';
@@ -61,7 +65,7 @@ type CodeTab = 'ts' | 'py' | 'curl';
 const AT_A_GLANCE: { label: string; value: ReactNode }[] = [
   {
     label: 'Category',
-    value: 'LLMOps platform — prompts, gateway, tracing, tools, agents, evaluation, audit trail, MCP server',
+    value: 'An AI assistant for your website with lead capture, and an LLMOps platform — prompts, gateway, tracing, tools, agents, evaluation, audit trail, MCP server',
   },
   {
     label: 'Licence',
@@ -78,7 +82,7 @@ const AT_A_GLANCE: { label: string; value: ReactNode }[] = [
   { label: 'SDKs', value: 'TypeScript (@acruxcoreai/sdk) and Python (acruxcore)' },
   {
     label: 'Price',
-    value: 'Self-hosted is free, always. The hosted platform is free to use. Bring your own provider keys; no markup on tokens',
+    value: 'Self-hosted is free, always. The hosted platform is free to use: start on models we provide with no API key, or bring your own provider keys with no markup on tokens',
   },
   {
     label: 'Audit trail',
@@ -92,7 +96,7 @@ const AT_A_GLANCE: { label: string; value: ReactNode }[] = [
   },
   {
     label: 'Best for',
-    value: 'Teams that want the gateway in the request path, so budgets, caching and virtual keys have a call to act on',
+    value: 'Site owners who want an assistant and leads with no code, and developer teams that want the gateway in the request path, so budgets, caching and virtual keys have a call to act on',
   },
 ];
 
@@ -165,29 +169,29 @@ export function LandingPage(): ReactNode {
               />
               <span>Open source</span>
               <span style={cssToStyle('color:var(--line);')}>·</span>
-              <span>LLMOps platform for engineering teams</span>
+              <span>Free to start, no API key</span>
             </div>
             <h1
               style={cssToStyle(
-                'font-size:clamp(34px,5.2vw,58px);line-height:1.03;letter-spacing:-.028em;font-weight:700;margin:0 0 22px;text-wrap:balance;',
+                'font-size:clamp(32px,4.2vw,48px);line-height:1.06;letter-spacing:-.026em;font-weight:700;margin:0 0 22px;text-wrap:balance;',
               )}
             >
-              Version prompts, route LLM calls, run agents, trace and{' '}
-              evaluate <span style={cssToStyle('color:var(--accent);')}>— one platform.</span>
+              An AI assistant for your website.{' '}
+              <span style={cssToStyle('color:var(--accent);')}>And the platform to build your own LLM apps.</span>
             </h1>
             <p
               style={cssToStyle(
                 'font-size:clamp(16px,1.6vw,18.5px);line-height:1.6;color:var(--muted);margin:0 0 34px;max-width:44ch;text-wrap:pretty;',
               )}
             >
-              AcruxCore is an open-source, Apache-2.0, self-hostable LLMOps platform for engineering teams. It sits
-              between your app and the model providers you connect — so you ship, change, and measure LLM features
-              without redeploying to move a prompt. It also runs agents that answer from your documents, spreadsheets
-              and website.
+              Give us your website’s address, and AcruxCore builds an assistant that answers visitors from your pages
+              and collects their contact details when they want a person. It runs on models we provide, so you need no
+              API key. For developers, the same open-source platform versions prompts, routes LLM calls through one
+              gateway, runs agents, and traces and evaluates every call.
             </p>
             <div style={cssToStyle('display:flex;flex-wrap:wrap;gap:12px;')}>
               <Link to="/signup" className="acx-hover-bright" style={cssToStyle(btnPrimary())}>
-                Start free
+                Add an assistant to my website
               </Link>
               <a
                 href={DOCS.quickstart}
@@ -196,14 +200,128 @@ export function LandingPage(): ReactNode {
                 className="acx-hover-border"
                 style={cssToStyle(btnSecondary())}
               >
-                Read the docs
+                Developer docs
                 <ExternalArrow />
               </a>
             </div>
           </div>
 
-          {/* hero code card — cycles TypeScript ↔ Python, see RotatingCodeCard */}
-          <RotatingCodeCard variants={HERO_VARIANTS} />
+          {/* A real conversation from the website setup, where a visitor becomes a lead.
+              The developer code card that used to sit here is now in the "Two ways to
+              start" section below, next to the path it belongs to. */}
+          <div style={cssToStyle('max-width:380px;width:100%;justify-self:center;')}>
+            <ShotFrame shot={WEBSITE_SHOTS.widgetLead} eager />
+          </div>
+        </section>
+
+        {/* ===== TWO WAYS TO START ===== */}
+        <section
+          id="start"
+          aria-labelledby="acx-start-heading"
+          style={cssToStyle('padding:clamp(40px,6vw,72px) 0;border-top:1px solid var(--line-soft);')}
+        >
+          <div style={cssToStyle('max-width:700px;margin-bottom:clamp(24px,3.5vw,38px);')}>
+            <Eyebrow>Two ways to start</Eyebrow>
+            <h2
+              id="acx-start-heading"
+              style={cssToStyle(
+                'font-size:clamp(26px,3.4vw,40px);line-height:1.1;letter-spacing:-.02em;font-weight:700;margin:0;text-wrap:balance;',
+              )}
+            >
+              Add an assistant to your site, or build your own LLM app.
+            </h2>
+          </div>
+          <div style={cssToStyle('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:18px;align-items:start;')}>
+            {START_PATHS.map((path) => (
+              <div
+                key={path.title}
+                style={cssToStyle(
+                  'border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:26px 24px;display:flex;flex-direction:column;gap:16px;min-width:0;',
+                )}
+              >
+                <div>
+                  <p style={cssToStyle('font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600;margin:0 0 8px;')}>
+                    {path.eyebrow}
+                  </p>
+                  <h3 style={cssToStyle('font-size:20px;font-weight:700;letter-spacing:-.015em;margin:0;')}>{path.title}</h3>
+                </div>
+                <ul style={cssToStyle('list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;')}>
+                  {path.points.map((point) => (
+                    <li key={point} style={cssToStyle('display:flex;gap:10px;align-items:flex-start;')}>
+                      <svg style={cssToStyle('flex:none;margin-top:3px;color:var(--accent);')} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m20 6-11 11-5-5" />
+                      </svg>
+                      <span style={cssToStyle('font-size:14.5px;line-height:1.55;color:var(--muted);')}>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+                {path.code ? <RotatingCodeCard variants={HERO_VARIANTS} /> : <ShotFrame shot={WEBSITE_SHOTS.leadsTab} />}
+                <div style={cssToStyle('margin-top:auto;padding-top:4px;')}>
+                  {path.cta.to.startsWith('#') ? (
+                    <a href={path.cta.to} className="acx-hover-border" style={cssToStyle(btnSecondary())}>
+                      {path.cta.label}
+                    </a>
+                  ) : (
+                    <Link to={path.cta.to} className="acx-hover-border" style={cssToStyle(btnSecondary())}>
+                      {path.cta.label}
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ===== WEBSITE ASSISTANT ===== */}
+        <section
+          id="website-assistant"
+          style={cssToStyle('padding:clamp(40px,6vw,72px) 0;border-top:1px solid var(--line-soft);')}
+        >
+          <div style={cssToStyle('max-width:720px;margin-bottom:clamp(24px,3.5vw,38px);')}>
+            <Eyebrow>Website assistant</Eyebrow>
+            <h2
+              style={cssToStyle(
+                'font-size:clamp(26px,3.4vw,40px);line-height:1.1;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;text-wrap:balance;',
+              )}
+            >
+              From your website’s address to an assistant on your site.
+            </h2>
+            <p style={cssToStyle('font-size:16.5px;line-height:1.6;color:var(--muted);margin:0;text-wrap:pretty;')}>
+              The setup reads your pages and builds the assistant, its instructions and its chat widget. You need no
+              code of your own and no API key.
+            </p>
+            <LiveAssistantNote />
+          </div>
+          <SetupStepsGrid steps={SETUP_STEPS} />
+          {WEBSITE_ASSISTANT_VIDEO.url ? (
+            <div style={cssToStyle('margin-top:clamp(28px,4vw,44px);max-width:900px;')}>
+              <VideoFigure video={WEBSITE_ASSISTANT_VIDEO} />
+            </div>
+          ) : null}
+
+          <div
+            style={cssToStyle(
+              'margin-top:clamp(36px,5vw,56px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:clamp(22px,4vw,44px);align-items:center;',
+            )}
+          >
+            <div>
+              <h3 style={cssToStyle('font-size:clamp(22px,2.8vw,30px);line-height:1.14;letter-spacing:-.02em;font-weight:700;margin:0 0 12px;text-wrap:balance;')}>
+                Visitors who want a person become leads.
+              </h3>
+              <p style={cssToStyle('font-size:16px;line-height:1.6;color:var(--muted);margin:0 0 18px;text-wrap:pretty;')}>
+                Turn on Collect leads, and the assistant asks a visitor who wants a person for an email address or a
+                phone number. It saves the lead to your Leads tab and emails your team, and you reply from your own
+                email or phone.
+              </p>
+              <Link to={`${WEBSITE_ASSISTANT_PATH}#leads`} style={cssToStyle('font-size:14.5px;font-weight:600;color:var(--accent);')}>
+                How lead capture works
+              </Link>
+            </div>
+            <ShotFrame shot={WEBSITE_SHOTS.leadSettings} />
+          </div>
+          <div style={cssToStyle('margin-top:22px;')}>
+            <PointGrid points={LEAD_POINTS} />
+          </div>
         </section>
 
         {/* ===== DEMO VIDEO ===== */}
@@ -641,14 +759,78 @@ export function LandingPage(): ReactNode {
 
         {/* ===== FINAL CTA ===== */}
         <CtaSection
-          title="Start free. Ship the first prompt today."
-          body="No credit card required. Start on the hosted platform, or self-host the whole stack — your keys, your data."
+          title="Start free, with no API key."
+          body="Add an assistant to your website on models we provide, or connect your own keys and route your first call. No credit card. You can also self-host the whole stack."
         />
       </main>
 
       <MarketingFooter />
       <SiteAssistant />
     </div>
+  );
+}
+
+/** One of the two paths in the "Two ways to start" section. */
+interface StartPath {
+  eyebrow: string;
+  title: string;
+  points: string[];
+  /** Internal route, or an in-page `#anchor`. */
+  cta: { label: string; to: string };
+  /** Show the TypeScript/Python code card under the points; otherwise the Leads tab screenshot. */
+  code: boolean;
+}
+
+/**
+ * The two audiences the landing page serves, side by side: a site owner who wants
+ * an assistant with no code, and a developer who builds on the platform.
+ */
+const START_PATHS: StartPath[] = [
+  {
+    eyebrow: 'No code, no API key',
+    title: 'For your website',
+    points: [
+      'Answers visitors from your website’s pages, and says so when your pages do not answer.',
+      'Asks for an email or phone number when a visitor wants a person, and emails your team.',
+      'Paste one line of code into WordPress, Shopify, Wix, Squarespace or Webflow.',
+      `${FREE.answersPerMonth} answers a month are free, on models we provide.`,
+    ],
+    cta: { label: 'See the website assistant', to: WEBSITE_ASSISTANT_PATH },
+    code: false,
+  },
+  {
+    eyebrow: 'TypeScript, Python and REST',
+    title: 'For developers',
+    points: [
+      'Versioned prompts you ship by moving an alias, with no redeploy.',
+      'An OpenAI-compatible gateway with fallbacks, caching, budgets and the cost of every call.',
+      'A trace for every call and agent run, and evaluations that score a change before it ships.',
+    ],
+    cta: { label: 'Explore the platform', to: '#pillars' },
+    code: true,
+  },
+];
+
+/**
+ * A line saying the chat button on this page is itself an AcruxCore assistant.
+ *
+ * Shown only when this install has a site assistant configured, which
+ * acruxcore.com does and a self-hosted install usually does not. The check runs
+ * after mount because the runtime config is read in the browser; the prerendered
+ * HTML leaves the line out.
+ *
+ * @returns The line, or `null` when no site assistant is configured.
+ */
+function LiveAssistantNote(): ReactNode {
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    setLive(Boolean(readRuntimeConfig().siteAssistantEmbedId));
+  }, []);
+  if (!live) return null;
+  return (
+    <p style={cssToStyle('font-size:14.5px;line-height:1.6;color:var(--ink);margin:12px 0 0;')}>
+      The chat button in the corner of this page is an AcruxCore assistant. Ask it a question.
+    </p>
   );
 }
 
@@ -783,7 +965,7 @@ const REASONS: { lead: string; rest: string }[] = [
   },
   {
     lead: 'Agents that answer from your data.',
-    rest: 'Search your documents and your website’s pages, count rows in your spreadsheets with SQL, and put the agent on your site with one script tag.',
+    rest: 'Search your documents and your website’s pages, count rows in your spreadsheets with SQL, put the agent on your site with one script tag, and collect leads from it.',
   },
   { lead: 'Own your keys and data.', rest: 'Bring your own provider keys, or self-host the whole platform.' },
   { lead: 'Open source.', rest: 'Apache License 2.0 — read the code, self-host it, or send a pull request.' },

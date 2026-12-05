@@ -14,6 +14,8 @@ import { FeaturePage } from './pages/FeaturePage';
 import { ComparePage } from './pages/ComparePage';
 import { FaqPage } from './pages/FaqPage';
 import { BestLlmOpsPlatformsPage } from './pages/BestLlmOpsPlatformsPage';
+import { WebsiteAssistantPage, WEBSITE_ASSISTANT_TITLE } from './pages/WebsiteAssistantPage';
+import { websiteAssistantFaqStructuredData } from './website-assistant-faq';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { faqStructuredData } from './faq';
 import { platformListStructuredData } from './comparisons';
@@ -101,9 +103,9 @@ export const ROUTES: PrerenderRoute[] = [
     out: 'index.html',
     title: LANDING_TITLE,
     description:
-      'AcruxCore is an open-source, self-hostable LLMOps platform: version prompts, route calls via an OpenAI-compatible gateway, run AI agents, trace and evaluate.',
+      'AcruxCore is open source: an AI assistant that answers visitors from your website and collects leads, plus prompt versioning, an LLM gateway, tracing and evals.',
     component: LandingPage,
-    sourceFiles: ['src/marketing/LandingPage.tsx', 'src/marketing/features.tsx'],
+    sourceFiles: ['src/marketing/LandingPage.tsx', 'src/marketing/features.tsx', 'src/marketing/website-assistant.ts'],
     priority: 1.0,
     changefreq: 'weekly',
   },
@@ -193,6 +195,22 @@ export const ROUTES: PrerenderRoute[] = [
     sourceFiles: ['src/marketing/pages/SdkPage.tsx'],
     priority: 0.8,
     changefreq: 'monthly',
+  },
+  {
+    path: '/website-assistant',
+    out: 'website-assistant/index.html',
+    title: WEBSITE_ASSISTANT_TITLE,
+    description:
+      'A free AI chatbot for your website: give it your address, and it answers visitors from your pages and collects leads for your team. No API key needed.',
+    component: WebsiteAssistantPage,
+    sourceFiles: [
+      'src/marketing/pages/WebsiteAssistantPage.tsx',
+      'src/marketing/website-assistant.ts',
+      'src/marketing/website-assistant-faq.ts',
+    ],
+    priority: 0.9,
+    changefreq: 'monthly',
+    structuredData: websiteAssistantFaqStructuredData(),
   },
   // One prerendered page per pillar, generated from the shared FEATURE_LIST so a
   // route in the router always has matching static HTML for crawlers.

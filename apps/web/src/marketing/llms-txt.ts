@@ -69,6 +69,8 @@ const SUMMARIES: Record<string, string> = {
     'An LLM audit log of every change a person makes — API keys, members and roles, invites, provider connections, virtual keys, budgets, gateway models, secrets, trace settings, prompts and tools — filtered by area, event or person, on every plan.',
   '/features/mcp':
     'An MCP server for prompt management: Claude Code, Claude Desktop, Cursor and other MCP clients get 49 tools to version, promote and run prompts, build and run agents on knowledge bases, and read traces, from a hosted endpoint or a local stdio server.',
+  '/website-assistant':
+    'An AI chatbot for a website, built from its pages with no code and no API key: it answers visitors from the site, collects contact details when a visitor wants a person, and lists the leads for the team. Covers the setup, lead capture and the free plan limits.',
   '/sdk':
     'The TypeScript and Python clients: cached prompt rendering, OpenAI-compatible chat, single-trace tool loops, and feedback, with the same surface in both.',
   '/about': 'Who builds AcruxCore and why it is one platform rather than five separate tools.',
@@ -85,8 +87,8 @@ const SECTIONS: Section[] = [
   {
     heading: 'Start here',
     intro:
-      'The four pages that answer most questions about AcruxCore, in the order a reader usually needs them.',
-    paths: ['/', '/best-open-source-llmops-platforms', '/faq', '/pricing'],
+      'The five pages that answer most questions about AcruxCore, in the order a reader usually needs them.',
+    paths: ['/', '/website-assistant', '/best-open-source-llmops-platforms', '/faq', '/pricing'],
   },
   {
     heading: 'What the platform does',

@@ -13,5 +13,6 @@ export { FeaturePage } from './pages/FeaturePage';
 export { ComparePage } from './pages/ComparePage';
 export { FaqPage } from './pages/FaqPage';
 export { BestLlmOpsPlatformsPage } from './pages/BestLlmOpsPlatformsPage';
+export { WebsiteAssistantPage } from './pages/WebsiteAssistantPage';
 export { FEATURES, FEATURE_LIST, type Feature, type FeatureSlug } from './features';
 export { ACRUX_CORE, COMPARISONS, COMPARISON_LIST, type Comparison, type CompetitorSlug } from './comparisons';
