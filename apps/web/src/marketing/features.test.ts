@@ -28,3 +28,25 @@ describe('the agents feature page samples', () => {
     }
   });
 });
+
+/**
+ * Feature pages are for deciding, and the guides are for configuring. These caps keep
+ * settings, defaults and repeated points from growing the pages back to 1,700 words.
+ */
+describe('feature page length', () => {
+  it.each(Object.values(FEATURES).map((f) => [f.slug, f] as const))('%s has at most three deep-dive sections', (_slug, feature) => {
+    expect(feature.sections.length).toBeLessThanOrEqual(3);
+  });
+
+  it.each(Object.values(FEATURES).map((f) => [f.slug, f] as const))('%s has at most five dashboard bullets', (_slug, feature) => {
+    expect(feature.dashboard.length).toBeLessThanOrEqual(5);
+  });
+
+  it.each(Object.values(FEATURES).map((f) => [f.slug, f] as const))(
+    '%s does not repeat a section link in its docs list',
+    (_slug, feature) => {
+      const inSections = new Set(feature.sections.flatMap((s) => (s.links ?? []).map((l) => l.href)));
+      expect(feature.docs.filter((d) => inSections.has(d.href)).map((d) => d.label)).toEqual([]);
+    },
+  );
+});

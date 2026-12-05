@@ -18,6 +18,11 @@ function pngSize(file: string): { width: number; height: number } {
 describe('screenshots that follow the theme', () => {
   const themed = [
     ...FEATURE_LIST.map((feature) => [`${feature.slug} page`, feature.shot] as const),
+    ...FEATURE_LIST.flatMap((feature) =>
+      feature.sections.flatMap((section) =>
+        section.shot ? [[`${feature.slug} section "${section.title}"`, section.shot] as const] : [],
+      ),
+    ),
     ['home hero', HERO_SHOT] as const,
     ['home agent builder', AGENT_BUILDER_SHOT] as const,
   ];

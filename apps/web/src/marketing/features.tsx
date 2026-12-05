@@ -1,5 +1,7 @@
 import { type ReactNode } from 'react';
 import { Ic, DOCS, API_BASE_URL, type CodeVariant } from './marketing-chrome';
+import { AGENT_BUILDER_SHOT, HERO_SHOT } from './home-shots';
+import type { ProductShot } from './website-assistant';
 
 /**
  * The eight platform pillars, each with its own public page at
@@ -52,6 +54,12 @@ interface SectionTable {
  * actually gets, what a judge run costs. `note` is deliberately part of the
  * shape: every one of those explanations has a limit or a prerequisite, and a
  * capability described without its limit is the overclaim we keep fixing.
+ *
+ * Keep a section to what a visitor needs in order to decide: what the feature
+ * does, and the limits that would change that decision. Settings, defaults and
+ * size caps belong in the guide the section links to, not here. A page has at
+ * most three sections, and a fact the capability cards already state is not
+ * repeated in one.
  */
 export interface FeatureSection {
   eyebrow: string;
@@ -59,6 +67,11 @@ export interface FeatureSection {
   lead: string;
   cards?: SectionCard[];
   table?: SectionTable;
+  /**
+   * A screenshot of what the section describes, shown under its cards or table.
+   * It must have a dark file of the same size; `themed-shots.test.ts` checks.
+   */
+  shot?: ProductShot;
   /** The closing qualification — the limit, the prerequisite, or the cost. */
   note?: string;
   /** Contextual documentation links for this section alone. */
@@ -502,15 +515,15 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       },
       {
         title: 'Named aliases',
-        body: 'production and staging are pointers, not copies. Promote a version and the next render through the API returns it; SDK callers pick it up within their cache window — 60 seconds by default, and configurable per client.',
+        body: 'production and staging are pointers, not copies. Promote a version and the next render through the API returns it. SDK clients cache a render for 60 seconds by default.',
       },
       {
         title: 'Server-side templating',
-        body: 'Message sets render on the server with nunjucks, the Jinja2-style syntax: {{ variables }}, {% if %} branches, {% for %} loops and filters. No client is left string-building its own copy.',
+        body: 'Message sets render on the server with nunjucks, the Jinja2-style syntax: {{ variables }}, {% if %} branches, {% for %} loops and filters. A variable with no value returns a 400 that names it, not a prompt with an empty gap.',
       },
       {
         title: 'Diff and audit trail',
-        body: 'A unified diff between any two versions, plus a newest-first record of who changed what and when — commits, promotions and renames, each naming the member. On every plan, self-hosted included, in the dashboard and over the API.',
+        body: 'A unified diff between any two versions, and a newest-first record of who committed, promoted or renamed what, and when. It is on every plan, self-hosted included.',
       },
     ],
     code: [
@@ -520,34 +533,13 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     sections: [
       {
-        eyebrow: 'Templating',
-        title: 'One prompt, every branch of your logic.',
-        lead: 'Templating is more than substitution. Because rendering runs nunjucks on the server, a single version can carry the tier-specific paragraph, the optional context block and the list of past tickets — instead of your code assembling three near-identical prompts.',
-        cards: [
-          {
-            title: 'Variables',
-            body: '{{ ticket }} takes the value you pass at render time. Every name the template mentions needs a value: a missing one comes back as a 400 that names it, rather than a prompt that silently rendered an empty string.',
-          },
-          {
-            title: 'Conditions',
-            body: '{% if plan == "enterprise" %} … {% else %} … {% endif %} keeps one prompt where teams usually keep three. Filters and dotted access work too — {{ user.name | upper }}.',
-          },
-          {
-            title: 'Loops',
-            body: '{% for msg in history %} … {% endfor %} walks a list you pass in, and {% for k, v in fields %} destructures pairs. The loop variable counts as a referenced name, so give it any value — the render never reads it.',
-          },
-        ],
-        note: 'The dashboard Preview tab binds every variable as text, so a loop over a real array is exercised against the render endpoint or an SDK rather than in Preview. A conditional-only example works in Preview as it is.',
-        links: [{ label: 'Guide: conditional logic in templates', href: DOCS.conditionalTemplates }],
-      },
-      {
         eyebrow: 'Prompts + gateway',
         title: 'Send the prompt name, not the messages.',
-        lead: 'A gateway completion can carry a stored prompt reference in place of a message array. The platform renders the version the alias points at, attaches the tools bound to it, calls the model and records the version behind the answer — in one request.',
+        lead: 'A gateway completion can carry a stored prompt reference in place of a message array. In one request, the platform renders the version the alias points at, attaches its tools, calls the model and records the version behind the answer.',
         cards: [
           {
             title: 'What you send',
-            body: 'A model name, plus prompt: { name, alias, variables }. Which version is live stays out of your code entirely.',
+            body: 'A model name, plus prompt: { name, alias, variables }. Which version is live stays out of your code.',
           },
           {
             title: 'What comes back',
@@ -555,7 +547,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
           },
           {
             title: 'Or keep the two steps',
-            body: 'Render first when your app needs the messages itself — a client-side tool loop, or a provider you call directly. Rendering does not require the gateway at all.',
+            body: 'Render first when your app needs the messages itself, for a client-side tool loop or a provider you call directly. Rendering does not need the gateway.',
           },
         ],
         links: [
@@ -573,8 +565,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       height: 800,
     },
     dashboard: [
-      'Edit a prompt and commit a new version straight from the browser.',
-      'Preview a render with sample variables before you commit it.',
+      'Edit a prompt, preview it with sample variables, and commit a new version.',
       'Set a default model per prompt so callers never have to pass one.',
       'Attach tools from the catalog — render returns them alongside the messages.',
       'Promote or roll back an alias in one click, written to the audit log.',
@@ -584,7 +575,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       { label: 'Guide: version a prompt', href: DOCS.versionPrompt },
       { label: 'Guide: conditional logic in templates', href: DOCS.conditionalTemplates },
       { label: 'Guide: diff, export and import', href: DOCS.diffExportImport },
-      { label: 'Guide: prompts from the SDK', href: DOCS.promptsViaSdk },
       { label: 'API: prompts & versions', href: DOCS.promptsApi },
       { label: 'Core concepts', href: DOCS.coreConcepts },
     ],
@@ -659,7 +649,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             ],
           ],
         },
-        note: 'A fallback answer is priced, traced and reported like any other, with the provider that actually served it on the response headers. Sending a fallback list replaces the whole ordered chain, so send it as one set.',
+        note: 'A fallback answer is priced, traced and reported like any other, with the provider that actually served it on the response headers.',
         links: [{ label: 'Guide: automatic model fallbacks', href: DOCS.modelFallbacks }],
       },
       {
@@ -675,17 +665,9 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             title: 'What you see',
             body: 'x-gateway-cache: hit or miss on every response, and $0 for a hit. The call is still traced and still written to the usage ledger, so a cached answer is never an invisible one.',
           },
-          {
-            title: 'What it measured',
-            body: 'On one published run — 15 prompts, four repeats each, gpt-4o-mini, a five-minute window — the repeats came back from cache. Your own hit rate depends on how repetitive your traffic really is.',
-          },
         ],
-        note: 'Caching is per team and per key, never shared between teams. It is a setting you turn on deliberately, not a default that quietly answers for a model.',
-        links: [
-          { label: 'Benchmark: exact-match gateway caching', href: DOCS.cachingBenchmark },
-          { label: 'Guide: scope access with virtual keys', href: DOCS.virtualKeys },
-          { label: 'Guide: budgets and rate limits', href: DOCS.budgetsAndRateLimits },
-        ],
+        note: 'Caching is per team and per key, and never shared between teams.',
+        links: [{ label: 'Benchmark: exact-match gateway caching', href: DOCS.cachingBenchmark }],
       },
     ],
     shot: {
@@ -698,7 +680,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     },
     dashboard: [
       'Register a public model name that maps to a credential and an upstream model.',
-      'Test a registered model in one click before your app depends on it.',
       'Try any model in the Playground — ad-hoc messages, or a stored prompt by name.',
       'Read request logs with the exact prompt version that produced each call.',
       'Watch spend against a budget, per key or across the whole team.',
@@ -706,7 +687,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     docs: [
       { label: 'Guide: route calls through the gateway', href: DOCS.useGateway },
-      { label: 'Guide: automatic model fallbacks', href: DOCS.modelFallbacks },
       { label: 'Guide: scope access with virtual keys', href: DOCS.virtualKeys },
       { label: 'Guide: budgets and rate limits', href: DOCS.budgetsAndRateLimits },
       { label: 'API: gateway chat completions', href: DOCS.gatewayApi },
@@ -772,14 +752,14 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
           },
           {
             title: 'Over OpenTelemetry',
-            body: 'Keep your current model-calling code and export spans to the OTLP endpoint — JSON or protobuf, gzip fine. Both SDKs ship a one-call helper: register() from @acruxcoreai/sdk/otel in Node, and from acruxcore.otel in Python (the otel extra).',
+            body: 'Keep your current model-calling code and export spans to the OTLP endpoint. Both SDKs ship a one-call register() helper.',
           },
           {
             title: 'Or post spans yourself',
-            body: 'POST /traces takes a trace and its spans as plain JSON, so a language with no SDK still reports. Both clients can buffer that call off your critical path.',
+            body: 'POST /traces takes a trace and its spans as plain JSON, so a language with no SDK can still report.',
           },
         ],
-        note: 'The OpenTelemetry path is instrumentation you set up once — an exporter, plus the framework instrumentors you name. Coverage differs by language: Python instruments crewai, langchain, llama_index, openai and openai_agents; Node instruments openai and openai_agents, with LangChain.js and LlamaIndex.TS wired by hand. Only packages already installed are instrumented.',
+        note: 'In Python, the helper instruments CrewAI, LangChain, LlamaIndex and the OpenAI and OpenAI Agents SDKs. In Node, it instruments the OpenAI and OpenAI Agents SDKs, and LangChain.js and LlamaIndex.TS are wired by hand.',
         links: [
           { label: 'Guide: send OTel traces with the SDK helper', href: DOCS.otelHelper },
           { label: 'Tutorial: trace a CrewAI trip planner', href: DOCS.crewaiTracing },
@@ -787,27 +767,21 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       },
       {
         eyebrow: 'Reading them back',
-        title: 'Filter, group and score what you collect.',
-        lead: 'A trace list only helps if you can reach the one that went wrong. Everything you attach at call time becomes something you can search on later.',
+        title: 'Filter and chart what you collect.',
+        lead: 'Everything you attach at call time becomes something you can search on later.',
         cards: [
           {
             title: 'Filter on what you tagged',
             body: 'Narrow by model, status, cost, latency, prompt version or session — and by the tags and metadata you set on the call yourself.',
           },
           {
-            title: 'Group into sessions',
-            body: 'A session id rolls a conversation or an agent run into one view, with the cost and duration of the whole thing rather than of a single step.',
-          },
-          {
             title: 'Watch the aggregate',
             body: 'Time-series analytics over every span ingested — volume, latency, cost, error rate — so a regression shows up before someone reports it.',
           },
         ],
-        note: 'Payload capture decides how much of a span you can read back: metadata is always stored, full request and response bodies only while your team has capture on.',
         links: [
           { label: 'Guide: tag and filter traces', href: DOCS.tagAndFilterTraces },
           { label: 'Guide: view trace analytics', href: DOCS.traceAnalytics },
-          { label: 'Guide: configure payload capture', href: DOCS.payloadCapture },
         ],
       },
     ],
@@ -828,10 +802,8 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     docs: [
       { label: 'Guide: trace an LLM call', href: DOCS.traceCall },
-      { label: 'Guide: send OTel traces with the SDK helper', href: DOCS.otelHelper },
       { label: 'Guide: sessions and traces', href: DOCS.sessionsTraces },
-      { label: 'Guide: tag and filter traces', href: DOCS.tagAndFilterTraces },
-      { label: 'Guide: view trace analytics', href: DOCS.traceAnalytics },
+      { label: 'Guide: configure payload capture', href: DOCS.payloadCapture },
       { label: 'API: traces & feedback', href: DOCS.tracesApi },
     ],
     cta: {
@@ -884,7 +856,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       {
         eyebrow: 'Staging vs production',
         title: 'Which tool version a prompt actually gets.',
-        lead: "Bindings are set per prompt alias, so staging can exercise a new tool schema while production keeps the one it trusts. Each cell in a prompt's Tools grid holds one of four things.",
+        lead: 'Bindings are set per prompt alias, so staging can try a new tool schema while production keeps the one it trusts.',
         table: {
           head: ['The binding says', 'What that prompt alias gets'],
           rows: [
@@ -900,7 +872,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             ['none', 'Nothing. The tool is withheld from that one alias on purpose.'],
           ],
         },
-        note: 'Bindings save immediately and are not part of a prompt version, so changing one is not a commit — and rolling a prompt alias back does not roll a binding back with it.',
+        note: 'Bindings save immediately and are not part of a prompt version, so rolling a prompt alias back does not roll its bindings back.',
         links: [
           { label: 'Guide: connect a tool to a prompt', href: DOCS.connectToolToPrompt },
           { label: 'Guide: version and track a tool', href: DOCS.toolVersions },
@@ -909,7 +881,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       {
         eyebrow: 'Execution',
         title: 'What "no deploy" does and does not cover.',
-        lead: 'Schemas and bindings are catalog data — changing them is a promotion, and your app never notices. The code behind a tool is a separate question, and the answer depends on where that code runs.',
+        lead: 'Schemas and bindings are catalog data, so changing them needs no deploy. Changing the code behind a tool depends on where that code runs.',
         cards: [
           {
             title: 'A tool in your process',
@@ -919,12 +891,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             title: 'An HTTP-backed tool',
             body: 'The platform calls your endpoint server-side, with credentials held as secrets instead of sitting in the tool definition, and can transform the response before the model sees it.',
           },
-          {
-            title: 'Recorded either way',
-            body: 'Both paths write a tool span with input, output and duration, and both feed per-tool analytics — so a slow or failing tool is visible rather than hidden inside a model answer.',
-          },
         ],
-        links: [{ label: 'Guide: create a tool', href: DOCS.createTool }],
       },
     ],
     shot: {
@@ -944,8 +911,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     docs: [
       { label: 'Guide: create a tool', href: DOCS.createTool },
-      { label: 'Guide: connect a tool to a prompt', href: DOCS.connectToolToPrompt },
-      { label: 'Guide: version and track a tool', href: DOCS.toolVersions },
       { label: 'Tutorial: a tool-calling agent in Python', href: DOCS.pySdk },
       { label: 'API: tools & execution', href: DOCS.toolsApi },
     ],
@@ -963,7 +928,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       'AI agents with a knowledge base: answers from your documents, SQL over your spreadsheets, and every step in one trace.',
     eyebrow: 'Agents & knowledge bases',
     title: 'AI agents with a knowledge base that answer from your data.',
-    lead: 'An agent searches your documents and your website’s pages, counts and filters rows in your spreadsheets with SQL, and calls your HTTP tools. AcruxCore runs the whole loop on the server, so your app sends one message and gets the answer back. Every step of the run lands in one trace, with its tokens and cost. One script tag puts the agent on your own website as a chat button, and it can collect leads from visitors who want a person.',
+    lead: 'An agent searches your documents and your website’s pages, queries your spreadsheets with SQL, and calls your HTTP tools. AcruxCore runs the whole loop on the server, so your app sends one message and gets the answer back.',
     metaTitle: 'AI agents with a knowledge base, traced — AcruxCore',
     metaDescription:
       'AI agents with a knowledge base: search your documents and website, query spreadsheets with SQL, call HTTP tools, and read every step and its cost in one trace.',
@@ -975,23 +940,23 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
         <path d="M15 13v2" />
       </Ic>
     ),
-    capabilitiesTitle: 'Documents, tables, search settings and one trace per run.',
+    capabilitiesTitle: 'Server-side runs, HTTP tools, search settings and the free plan.',
     capabilities: [
       {
-        title: 'Answers from your documents',
-        body: 'Upload .txt, .md, .pdf and .docx files, or paste text. Each document is split into chunks and embedded, on the free plan’s embedding model or one from your own gateway. The agent searches those chunks when a question needs them.',
-      },
-      {
-        title: 'Counts from your spreadsheets',
-        body: 'A search returns the closest passages, not a total. For a count, a sum or a filter, the agent writes a SELECT over the CSV files and Excel sheets in a tables knowledge base.',
-      },
-      {
         title: 'Runs on the server',
-        body: 'An agent is a prompt alias, the tools bound to it, up to five knowledge bases, a chat model and a step limit. AcruxCore calls the model, runs each search and tool call, and feeds the results back until the model answers.',
+        body: 'An agent is a prompt alias, the tools bound to it, up to five knowledge bases and a chat model. AcruxCore calls the model and runs each search and tool call until the model answers or reaches the agent’s step limit.',
       },
       {
-        title: 'One trace per run',
-        body: 'Each model call, search, SQL query and tool call is a span in the run’s trace. A reranker and a decision model each add a span that shows what it kept.',
+        title: 'HTTP tools only',
+        body: 'An agent calls HTTP tools from the catalog and its own knowledge-base tools. A prompt with a tool that your own code runs cannot run as an agent.',
+      },
+      {
+        title: 'Search settings per agent',
+        body: 'Each agent sets how many passages a search returns. It can add a reranker, and a decision model that drops passages below a threshold. Two agents can search one base in different ways.',
+      },
+      {
+        title: 'Free models in the dashboard',
+        body: 'On the free plan’s models, an agent answers in the dashboard and in the website widget. To run it from your own code, connect your own provider key and move the agent to a model on it.',
       },
     ],
     code: [
@@ -1005,156 +970,62 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       {
         eyebrow: 'Knowledge bases',
         title: 'Documents for questions, tables for numbers.',
-        lead: 'You choose the kind of a knowledge base when you create it. A documents base gives the agent a search tool, and a tables base gives it a SQL tool.',
-        cards: [
-          {
-            title: 'A documents base',
-            body: 'Takes .txt, .md, .pdf and .docx files of up to 10 MB each, or pasted text. Its search tool returns the closest chunks, each with a similarity score.',
-          },
-          {
-            title: 'A tables base',
-            body: 'Takes .csv and .xlsx files of up to 10 MB each, at most 20 files and 50 MB per base. Each CSV file is one table, and each non-empty sheet of a workbook is a table of its own.',
-          },
-          {
-            title: 'How documents are split',
-            body: 'Documents can be split by paragraphs and sentences, at a fixed size, at Markdown headings, or by meaning, into chunks of 100 to 2,000 tokens. Changing the method re-embeds every document, and search uses the old chunks until the new ones replace them.',
-          },
-        ],
-        note: 'The embedding model is locked once a base has documents, because every chunk was embedded with it. A tables base has no embedding model, so it costs nothing to embed.',
-        links: [
-          { label: 'Guide: run an agent with a knowledge base', href: DOCS.agentGuide },
-          { label: 'Guide: let an agent count and filter a spreadsheet', href: DOCS.agentSpreadsheet },
-        ],
-      },
-      {
-        eyebrow: 'Websites',
-        title: 'Read your website into a knowledge base.',
-        lead: 'Add your site’s sitemap to a documents base, and the crawler reads up to 1000 of its pages. Each page becomes a document with its URL, so the agent can link the page it answered from.',
-        cards: [
-          {
-            title: 'The main text of each page',
-            body: 'The crawler keeps a page’s headings, lists, tables and code blocks as Markdown, and leaves out menus, footers and images. It follows the site’s robots.txt.',
-          },
-          {
-            title: 'A refresh from the sitemap dates',
-            body: 'A daily or weekly refresh reads new pages, re-reads pages whose <lastmod> date is newer, and deletes pages that left the sitemap. A page with no <lastmod> is updated only when you click Re-crawl whole site.',
-          },
-          {
-            title: 'Pages the crawler cannot read',
-            body: 'The crawler does not run JavaScript. A page with less than 50 words of main text is marked Needs text, and you send its text through the API with the page’s URL.',
-          },
-        ],
-        note: 'A page whose text has not changed is not embedded again, so a re-crawl costs page fetches, not embedding calls.',
-        links: [{ label: 'Guide: add a website to a knowledge base', href: DOCS.agentWebsite }],
-      },
-      {
-        eyebrow: 'Search settings',
-        title: 'Set how each agent searches a base.',
-        lead: 'Search settings belong to the agent, not to the knowledge base, so two agents can search one base in different ways. Changing a setting re-embeds nothing.',
+        lead: 'A search returns the closest passages, not a total. A documents base gives the agent a search tool, and a tables base gives it a SQL tool for counts, sums and filters.',
         table: {
-          head: ['Setting', 'What it does'],
+          head: ['Source', 'What the agent gets'],
           rows: [
-            ['Results to return', 'How many chunks one search gives the model, from 1 to 20. The default is 5.'],
             [
-              'Reranker',
-              'Puts the closest chunks in a new order with a rerank model from Jina, Cohere or OpenRouter. It runs on your own key, and each call is logged in usage with its cost.',
+              'Files and text',
+              'Upload .txt, .md, .pdf and .docx files, or paste text. Each document is split into chunks and embedded, and the agent searches the chunks.',
             ],
             [
-              'Decision model',
-              'Gives each passage a probability that it is relevant, and drops the ones under your threshold, 0.5 by default. When it drops every passage, the search tool tells the model that no relevant passage was found.',
+              'Your website',
+              'Add your sitemap, and the crawler reads up to 1000 pages. A daily or weekly refresh re-reads the pages that changed, and the agent can link the page it answered from.',
+            ],
+            [
+              'Spreadsheets',
+              'Upload CSV files and Excel workbooks. Each CSV file and each workbook sheet is a table, and the agent writes a SELECT over it.',
             ],
           ],
         },
-        note: 'A reranker or decision model that fails never fails the search. The search skips that step, and the step’s span says why. The decision model calls OpenRouter’s Decisions API, so it needs a connection that serves it.',
-        links: [{ label: 'Guide: rerank and filter an agent’s search results', href: DOCS.agentRerank }],
+        shot: AGENT_BUILDER_SHOT,
+        note: 'The crawler does not run JavaScript, so a page that builds its text in the browser needs its text sent through the API. Self-hosting needs Postgres with the pgvector extension.',
+        links: [
+          { label: 'Guide: run an agent with a knowledge base', href: DOCS.agentGuide },
+          { label: 'Guide: add a website to a knowledge base', href: DOCS.agentWebsite },
+          { label: 'Guide: let an agent count and filter a spreadsheet', href: DOCS.agentSpreadsheet },
+        ],
       },
       {
         eyebrow: 'Tracing',
         title: 'Every step of a run in one trace.',
         lead: 'When an answer is wrong, the trace shows which step went wrong: the query the model searched for, the passages that came back, or the SQL it ran.',
-        cards: [
-          {
-            title: 'Search steps',
-            body: 'A search is a retrieval span with its query and the passages it returned. The rerank and decision spans sit under it, and each one shows how many passages it kept.',
-          },
-          {
-            title: 'SQL and tool steps',
-            body: 'A SQL query is a tool span with the statement as its input and the rows as its output. An HTTP tool call is a tool span with its arguments and its result.',
-          },
-          {
-            title: 'Tokens and cost',
-            body: 'Model calls, rerank calls and decision calls each carry their tokens and cost. The run itself reports its total tokens and total cost.',
-          },
-        ],
-        note: 'Inputs and outputs are stored while your team has payload capture on, which is the default. Tokens, cost and timing are always stored.',
+        shot: HERO_SHOT,
+        note: 'Each search, SQL query and tool call is a span. Model calls, rerank calls and decision calls carry their tokens and cost, and the run reports its total.',
         links: [{ label: 'Guide: read the search steps of an agent', href: DOCS.agentSearchSteps }],
       },
       {
         eyebrow: 'On your website',
         title: 'Put the agent on your site as a chat button.',
-        lead: 'Turn on the agent’s widget, list the domains it may run on, and paste one script tag into your pages. Visitors get answers from the same knowledge bases the agent uses in the dashboard.',
+        lead: 'Paste one script tag into your pages, and visitors get answers from the agent’s knowledge bases. With Collect leads on, the agent asks a visitor who wants a person for an email address or a phone number and saves the lead.',
         cards: [
           {
             title: 'Limits on what it spends',
-            body: 'Set how many messages one visitor may send per hour, 20 by default, and a daily spend cap, 5 USD by default. When the cap is reached, the widget stops answering until 00:00 UTC.',
+            body: 'Set how many messages one visitor may send per hour, and a daily spend cap. At the cap, the widget stops answering until 00:00 UTC.',
           },
           {
-            title: 'Ratings from visitors',
-            body: 'Each answer has a thumbs-up and a thumbs-down button and an optional comment. The rating is saved on the answer’s trace as end-user feedback.',
+            title: 'Leads in the dashboard',
+            body: 'Each lead lands on the agent’s Leads tab, linked to its conversation and trace. Owners, admins and editors get an email for each new lead.',
           },
           {
-            title: 'Conversations in the dashboard',
-            body: 'Conversations that visitors started are labelled Website on the agent’s Chat page, and each answer links to its trace.',
+            title: 'What a visitor sees',
+            body: 'A visitor sees their own messages and the agent’s answers. The widget never shows the tool calls, passages, SQL rows, costs or traces.',
           },
         ],
-        note: 'A visitor sees their own messages and the agent’s answers. The widget never shows the tool calls, passages, SQL rows, costs or traces.',
-        links: [{ label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed }],
-      },
-      {
-        eyebrow: 'Leads',
-        title: 'Collect leads from the visitors who want a person.',
-        lead: 'Turn on Collect leads, and the agent gets a built-in capture_lead tool. When a visitor asks for a person, or needs help the agent cannot give, the agent asks for an email address or a phone number and saves the lead.',
-        cards: [
-          {
-            title: 'Fields you choose',
-            body: 'Contact can be Email, Phone, or Email or phone. Up to five extra fields of your own, such as a company name or a budget, can each be required or optional.',
-          },
-          {
-            title: 'A Leads tab and an email',
-            body: 'Each lead lands on the agent’s Leads tab, linked to its conversation and trace, with a status of New, Contacted or Closed. Owners, admins and editors get an email for each new lead.',
-          },
-          {
-            title: 'Contacts the visitor typed',
-            body: 'The email address or phone number must appear in the visitor’s own messages, so the model cannot invent one and a document cannot plant one. A second call in the same conversation updates the same lead.',
-          },
+        links: [
+          { label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed },
+          { label: 'Guide: collect leads from a website agent', href: DOCS.agentLeads },
         ],
-        note: 'AcruxCore never emails or messages the visitor. An agent run inside an experiment calls the tool and gets the same answer, but saves nothing and sends no email.',
-        links: [{ label: 'Guide: collect leads from a website agent', href: DOCS.agentLeads }],
-      },
-      {
-        eyebrow: 'Limits',
-        title: 'What an agent can run, and when it stops.',
-        lead: 'An agent runs on AcruxCore, so it can call only the tools that AcruxCore can run itself.',
-        cards: [
-          {
-            title: 'HTTP tools only',
-            body: 'An agent calls HTTP tools from the catalog and its own knowledge-base tools. A prompt with a client tool bound to it cannot run as an agent, and the run is refused before it starts.',
-          },
-          {
-            title: 'A step limit',
-            body: 'Max steps is the most model calls one message may take. It can be 1 to 25, and the default is 8. A run that reaches it ends with the status max_steps.',
-          },
-          {
-            title: 'A time limit',
-            body: 'A run that takes longer than 300 seconds ends as failed. If your client disconnects, the run keeps going and is still recorded.',
-          },
-          {
-            title: 'Free models stay in the dashboard',
-            body: 'On the free plan’s models, an agent answers in the dashboard and in the website widget. To run it from your own code, connect your own provider key and move the agent to a model on it.',
-          },
-        ],
-        note: 'Self-hosting needs Postgres with the pgvector extension. The Docker setup uses the pgvector/pgvector image, which has it.',
-        links: [{ label: 'Guide: create a tool', href: DOCS.createTool }],
       },
     ],
     shot: {
@@ -1166,35 +1037,23 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       height: 800,
     },
     dashboard: [
-      'Create an agent from a prompt, a chat model and up to five knowledge bases, and see every tool the model will get.',
+      'Create an agent from a prompt, a chat model and up to five knowledge bases.',
       'Chat with an agent and read each step: the search query, the passages, the tool arguments and the result.',
-      'Continue a conversation, and the agent sees its earlier turns.',
-      'Try a question on a documents base under Test a search, or a SELECT on a tables base under Try a query.',
-      'Try an agent’s search settings on a question before you save them.',
-      'Edit a document’s text or a single chunk, and add, change or delete the rows of a table.',
-      'Add your website’s sitemap to a base, pick a daily or weekly refresh, and see which pages need their text sent.',
-      'Turn on the agent’s website widget and copy its script tag.',
-      'Turn on Collect leads, choose the fields, and work through new leads on the Leads tab.',
-      'Build a website assistant from your site’s address in one step, on the Get started page.',
-      'Open the Runs tab to list every run with its status, and open the trace of any run.',
+      'Test a search on a documents base, or a SELECT on a tables base.',
+      'Edit a document’s text or a single chunk, and the rows of a table.',
+      'Build a website assistant from your site’s address in one step.',
     ],
     docs: [
       { label: 'Tutorial: build a help-desk agent from documents and a spreadsheet', href: DOCS.agentTutorial },
-      { label: 'Guide: run an agent with a knowledge base', href: DOCS.agentGuide },
-      { label: 'Guide: rerank and filter an agent’s search results', href: DOCS.agentRerank },
-      { label: 'Guide: let an agent count and filter a spreadsheet', href: DOCS.agentSpreadsheet },
-      { label: 'Guide: read the search steps of an agent', href: DOCS.agentSearchSteps },
-      { label: 'Guide: add a website to a knowledge base', href: DOCS.agentWebsite },
       { label: 'Guide: add an AI assistant to your website', href: DOCS.websiteAssistant },
-      { label: 'Guide: collect leads from a website agent', href: DOCS.agentLeads },
-      { label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed },
+      { label: 'Guide: rerank and filter an agent’s search results', href: DOCS.agentRerank },
       { label: 'Guide: create a tool', href: DOCS.createTool },
       { label: 'Guide: connect a tool to a prompt', href: DOCS.connectToolToPrompt },
       { label: 'Guide: configure payload capture', href: DOCS.payloadCapture },
     ],
     cta: {
       title: 'Build your first agent.',
-      body: 'Create a knowledge base, upload a few documents, and attach it to an agent with a prompt and a chat model. Then ask it a question on the chat page. No credit card required.',
+      body: 'Create a knowledge base, upload a few documents, and attach it to an agent. Then ask it a question on the chat page. No credit card required.',
     },
   },
 
@@ -1209,7 +1068,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     // characters a line at desktop, and the 70-character version ran to four
     // lines, which pushed both CTAs under the fold on an 800px-tall laptop.
     title: 'An LLM evaluation platform with prompt optimization.',
-    lead: 'Prove the new prompt is actually better. Build a dataset from real feedback, by hand, or from a CSV or JSON file, sweep it across prompt versions and models, read the result cell by cell — and let the optimizer draft the candidate rewrites before you move the production alias.',
+    lead: 'Build a dataset from real feedback, by hand, or from a CSV or JSON file, and run it across prompt versions and models. Read the result cell by cell, and let the optimizer draft candidate rewrites before you move the production alias.',
     metaTitle: 'LLM evaluation platform with prompt optimization — AcruxCore',
     metaDescription:
       'An open-source LLM evaluation platform: score prompt versions and models on a dataset, judge live traffic with standing rules, and optimize prompts.',
@@ -1224,7 +1083,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     capabilities: [
       {
         title: 'Datasets, however you start',
-        body: 'Examples can come from the feedback your team left on real traces, from rows you write by hand or import from a CSV or JSON file, or from live calls a standing rule already scored badly. Existing traffic helps; it is not a prerequisite.',
+        body: 'Examples come from feedback on real traces, from rows you write or import from a CSV or JSON file, or from live calls a standing rule scored badly. A prompt with no traffic yet can still be evaluated.',
       },
       {
         title: 'Experiments as sweeps',
@@ -1236,7 +1095,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       },
       {
         title: 'An optimizer that drafts the next version',
-        body: 'Point an optimize run at a dataset and a model rewrites your live prompt — several candidates, each scored against the same cases as the version in production. Promoting one commits a real version and moves the alias.',
+        body: 'An optimize run has a model write several rewrites of your live prompt, and scores each on the same cases as production. A rewrite that drops or invents a variable is discarded, and promoting one commits a real version.',
       },
     ],
     code: [
@@ -1245,34 +1104,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       { id: 'py', filename: 'experiment.py', label: 'PY', lang: 'Python', html: EVALUATION_CODE_PY },
     ],
     sections: [
-      {
-        eyebrow: 'Datasets',
-        title: 'Four ways to fill a dataset.',
-        lead: 'An example is two things: the prompt variables to render, and the criteria a judge should check. Where those rows come from is up to you — a brand-new prompt with no traffic can still be evaluated today.',
-        cards: [
-          {
-            title: 'From feedback',
-            body: 'Pick the traces your team marked wrong and pull them in. Each row brings the variables the call was made with, the comment as its criteria, and the session history behind it.',
-          },
-          {
-            title: 'By hand',
-            body: 'New dataset creates an empty one, and Add example writes a row: the variable fields, and what a good answer has to do. This is the path for a prompt that has no traffic yet.',
-          },
-          {
-            title: 'From a file',
-            body: 'Import file reads a CSV or JSON test set of up to 500 rows and shows a preview first. Rows with a problem are listed by their row number and left out of the import.',
-          },
-          {
-            title: 'From live scores',
-            body: 'A standing evaluation rule collects the calls it scored below your threshold. One action turns that pile into a dataset of real failures, ready to run against.',
-          },
-        ],
-        note: 'A complaint reused word-for-word as a rubric grades correct answers badly, so criteria stays editable in place — rewording it is routine curation, not a rare correction.',
-        links: [
-          { label: 'Guide: evaluate a prompt', href: DOCS.evaluatePrompt },
-          { label: 'Guide: evaluate with conversation history', href: DOCS.evaluateWithHistory },
-        ],
-      },
       {
         eyebrow: 'Offline and online',
         title: 'Evaluate before deployment, monitor after it.',
@@ -1284,36 +1115,15 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
           },
           {
             title: 'Online rules',
-            body: 'A standing rule matches live LLM calls and a worker scores them shortly after the response returns. It is a measurement, not a gate — nothing is held back from your user while judging happens.',
+            body: 'A standing rule matches live LLM calls, and a worker scores them shortly after the response returns. Nothing is held back from your user while judging happens.',
           },
           {
             title: 'What judging costs',
-            body: 'A rule samples 10% of matching calls and stops at 500 judge calls a day by default. Judge calls run through your own gateway keys, so a breached budget disables the rule and notifies the owners.',
+            body: 'By default, a rule samples 10% of matching calls and stops at 500 judge calls a day. Judge calls run on your own gateway keys, and a breached budget disables the rule and notifies the owners.',
           },
         ],
-        note: 'Only LLM calls are ever judged. Tool spans are recorded and visible, but a rule never scores one — so a rule cannot be used to grade a tool result directly.',
+        note: 'Only LLM calls are judged. A rule never scores a tool span.',
         links: [{ label: 'Guide: score live traffic with an evaluation rule', href: DOCS.evaluationRules }],
-      },
-      {
-        eyebrow: 'Optimizer',
-        title: 'Let a model draft the next prompt version.',
-        lead: 'The hardest failure is the one with no stack trace: the answer came back well formed, your code accepted it, and a human read it and said it was wrong. An optimize run turns that judgment into candidate rewrites and scores them the way a hand-written version would be scored.',
-        cards: [
-          {
-            title: 'What it reads',
-            body: 'A dataset, and the version the chosen alias points at — production by default. You pick the model that writes the rewrites, and can swap the built-in instructions for a prompt of your own.',
-          },
-          {
-            title: 'What it produces',
-            body: 'Several candidate rewrites, each rendered against the same examples and judged with the same criteria, ranked in one report beside the version that is live.',
-          },
-          {
-            title: 'What you do with it',
-            body: "Read the diff and the optimizer's own rationale, then promote the candidate that earned it. Promoting commits an ordinary numbered version and moves the alias — there is no separate optimized-prompt object.",
-          },
-        ],
-        note: 'A rewrite that drops or invents a {{ variable }} is discarded before it is ever scored, so a candidate you can promote is always one your code can still render.',
-        links: [{ label: 'Guide: improve a prompt from feedback', href: DOCS.improveFromFeedback }],
       },
     ],
     shot: {
@@ -1327,7 +1137,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     dashboard: [
       'Build a dataset from feedback, write the first examples by hand, or import a CSV or JSON file.',
       'Configure a run across prompt versions and models in one form.',
-      'Watch the run progress as the worker processes each cell.',
       'Compare outputs side by side, then drill into a single cell.',
       "Start an optimize run from a dataset and review each candidate's diff.",
       'Promote the winning version to production the moment you are convinced.',
@@ -1335,7 +1144,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     docs: [
       { label: 'Guide: evaluate a prompt', href: DOCS.evaluatePrompt },
       { label: 'Guide: improve a prompt from feedback', href: DOCS.improveFromFeedback },
-      { label: 'Guide: score live traffic with a rule', href: DOCS.evaluationRules },
       { label: 'Guide: evaluate with conversation history', href: DOCS.evaluateWithHistory },
       { label: 'API: datasets', href: DOCS.datasetsApi },
       { label: 'API: experiments & runs', href: `${DOCS.apiReference}/experiments` },
@@ -1354,7 +1162,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       'An audit log of every recorded action — keys, members, gateway, secrets, prompts and tools — filtered by area, event or actor.',
     eyebrow: 'Audit trail',
     title: 'An audit log of every change your team makes.',
-    lead: 'Who revoked that key, who changed a role, who moved production to v7. Every write the platform performs is recorded with the person behind it and the detail that makes it readable — and the whole team reads back as one list you can filter and share.',
+    lead: 'Who revoked that key, who changed a role, who moved production to v7. Every write the platform performs is recorded with the person behind it, and the whole team reads back as one list you can filter and share.',
     metaTitle: 'LLM audit log of every team change — AcruxCore',
     metaDescription:
       'An LLM audit log of every recorded action — API keys, members, gateway credentials, secrets, prompts and tools. Filter by area, event type or person.',
@@ -1389,7 +1197,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       {
         eyebrow: 'Coverage',
         title: 'What the trail records.',
-        lead: 'Every write worth answering a question about, grouped the way you would ask about it. The filter offers these eight areas rather than one flat list of thirty-nine event names.',
+        lead: 'The filter groups the thirty-nine event types into these eight areas.',
         table: {
           head: ['Area', 'What it records'],
           rows: [
@@ -1418,48 +1226,8 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             ['Settings', 'Trace payload capture switched on or off for the team.'],
           ],
         },
-        note: 'This is the record of changes people made, not a log of your traffic. Model calls are traces, not audit events — the two answer different questions, and a completion never appears here.',
+        note: 'Model calls are traces, not audit events, so a completion never appears here. There is no CSV or JSON export and no retention setting yet: every event is kept.',
         links: [{ label: 'Reference: team audit trail', href: DOCS.auditApi }],
-      },
-      {
-        eyebrow: 'Reading it back',
-        title: 'Adding a filter always makes the answer smaller.',
-        lead: 'A thousand events is not something you page through. The three filters compose in one direction, so the second one you add never widens what the first one found.',
-        cards: [
-          {
-            title: 'Area, then event',
-            body: 'Choosing areas narrows what the event picker offers, and naming one event filters to exactly that event. The area is the shortlist; the event is the answer.',
-          },
-          {
-            title: 'The actor list comes from the trail',
-            body: 'The people you can filter by are read from the recorded events, each with a count — so a contractor who was removed last month is still there to select. Built from the current member list, they would not be.',
-          },
-          {
-            title: 'Filtered in the database',
-            body: 'The count above the table is the number of matching events in the whole team, not the number on the page you happen to be reading. A match on page 30 is still counted, and still reachable.',
-          },
-        ],
-        note: 'Pagination is 25 events to a page, and changing any filter returns you to page 1 — so a narrowed search never leaves you on a page number that no longer exists.',
-        links: [{ label: 'Guide: read the team audit trail', href: DOCS.auditTrail }],
-      },
-      {
-        eyebrow: 'Access',
-        title: 'Who can read it, and what it does not do yet.',
-        lead: 'A trail is only worth having if the people who can read it are exactly the people who should. That is a role question, and it has one answer.',
-        cards: [
-          {
-            title: 'Owner and admin',
-            body: 'Editors and viewers get neither the page nor the nav entry pointing at it — a link they could not open would only advertise a dead end. The per-prompt and per-tool trails are unchanged, and any member can still read those.',
-          },
-          {
-            title: 'A person, not a key',
-            body: 'The team-wide read is the one call in the platform an API key cannot make: it needs a signed-in session, and a Bearer key gets 401 instead of a filtered list.',
-          },
-          {
-            title: 'Not yet: export and retention',
-            body: 'There is no CSV or JSON download, and no retention window to configure — every event is kept, and the way to hand a colleague a slice of it is the URL of the filtered view.',
-          },
-        ],
       },
     ],
     shot: {
@@ -1474,7 +1242,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       'Read every recorded action in the team, newest first, 25 to a page.',
       'Filter by area, then narrow to a single event type inside it.',
       'Filter by the person who did it — including someone who has left the team.',
-      'Read a member change as an email address rather than a user id.',
       'Jump from a prompt or tool event straight to the prompt it changed.',
       'Share what you are looking at by copying the URL.',
     ],
@@ -1482,7 +1249,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       { label: 'Guide: read the team audit trail', href: DOCS.auditTrail },
       { label: 'Guide: manage team roles and permissions', href: DOCS.teamRoles },
       { label: 'Guide: invite a teammate', href: DOCS.inviteTeammate },
-      { label: 'API: audit trails', href: DOCS.auditApi },
       { label: 'Core concepts', href: DOCS.coreConcepts },
     ],
     cta: {
@@ -1551,7 +1317,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
           ],
         },
         note: 'The team audit trail records each step, under the name of the person who created the API key. The cost of the run counts toward any gateway budget your team has set.',
-        links: [{ label: 'Guide: connect an MCP client', href: DOCS.mcpGuide }],
       },
       {
         eyebrow: 'Access',
@@ -1563,15 +1328,11 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             body: 'A key created by a team member with the viewer role can only read. An assistant with that key cannot save versions, move aliases or run prompts.',
           },
           {
-            title: 'Read-only mode',
-            body: 'The --read-only option removes every tool that changes data. The assistant never receives a tool that changes data, so the assistant cannot call one, whatever you ask.',
-          },
-          {
             title: 'Fewer toolsets',
             body: 'The --toolsets prompts,traces option keeps only the toolsets you name. A shorter tool list also helps the assistant pick the right tool.',
           },
         ],
-        note: 'The hosted server takes the same options as query parameters, such as ?read-only=true. No tool deletes anything: to delete a prompt, a tool or a dataset, use the dashboard or the API.',
+        note: 'The hosted server takes the same options as query parameters. No tool deletes anything: to delete a prompt, a tool or a dataset, use the dashboard or the API.',
         links: [{ label: 'Reference: MCP endpoint', href: DOCS.mcpApi }],
       },
       {
@@ -1606,7 +1367,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
           ],
         },
         note: 'When a tool call fails, for example because a variable value is missing, the assistant receives the AcruxCore error code and message. The assistant can then fix the call and try again.',
-        links: [{ label: 'Reference: MCP endpoint', href: DOCS.mcpApi }],
       },
     ],
     // Drawn, not captured: the dashboard has no page that lists the MCP tools. Redraw it with
@@ -1628,7 +1388,6 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     docs: [
       { label: 'Guide: connect an MCP client', href: DOCS.mcpGuide },
-      { label: 'API: MCP endpoint', href: DOCS.mcpApi },
       { label: 'Guide: version a prompt', href: DOCS.versionPrompt },
       { label: 'Core concepts', href: DOCS.coreConcepts },
     ],

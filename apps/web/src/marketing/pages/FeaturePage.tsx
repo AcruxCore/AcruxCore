@@ -145,6 +145,16 @@ function DeepDive({ section }: { section: FeatureSection }): ReactNode {
       <SectionHead eyebrow={section.eyebrow} title={section.title} lead={section.lead} />
       {section.cards ? <SectionCards cards={section.cards} /> : null}
       {section.table ? <SectionTableView head={section.table.head} rows={section.table.rows} /> : null}
+      {section.shot ? (
+        // Capped at half the file's width: the section shots are double-density
+        // captures, and at full page width one image is taller than the screen.
+        <div style={cssToStyle(`max-width:${Math.round(section.shot.width / 2)}px;${section.cards || section.table ? 'margin-top:24px;' : ''}`)}>
+          <ThemedImage
+            shot={section.shot}
+            css="border:1px solid var(--line);border-radius:12px;background:var(--elevated);"
+          />
+        </div>
+      ) : null}
       {section.note ? (
         <p
           style={cssToStyle(
@@ -256,7 +266,10 @@ export function FeaturePage({ feature }: { feature: Feature }): ReactNode {
       {/* ===== CAPABILITIES ===== */}
       <section style={cssToStyle('padding:clamp(40px,6vw,72px) 0;border-top:1px solid var(--line-soft);')}>
         <SectionHead eyebrow="What you get" title={feature.capabilitiesTitle} />
-        <div style={cssToStyle('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;')}>
+        {/* Every page has four capabilities. A 400px minimum gives two columns on a
+            desktop and one on a phone; at 280px the grid fit three, and the fourth
+            card sat alone on a second row. */}
+        <div style={cssToStyle('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:16px;')}>
           {feature.capabilities.map((c) => (
             <div
               key={c.title}
