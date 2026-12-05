@@ -96,7 +96,7 @@ export function ModelsPage() {
       ) : (
         <ul className="overflow-hidden rounded-xl border border-line">
           {models.map((m) => {
-            const priceInfo = modelPriceText(m.inputPricePerM, m.outputPricePerM, m.cachedInputPricePerM, m.kind);
+            const priceInfo = modelPriceText(m.inputPricePerM, m.outputPricePerM, m.cachedInputPricePerM, m.kind, m.searchPricePerK);
             return (
             <li
               key={m.id}

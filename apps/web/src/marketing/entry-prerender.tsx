@@ -16,6 +16,8 @@ import { FaqPage } from './pages/FaqPage';
 import { BestLlmOpsPlatformsPage } from './pages/BestLlmOpsPlatformsPage';
 import { WebsiteAssistantPage, WEBSITE_ASSISTANT_TITLE } from './pages/WebsiteAssistantPage';
 import { websiteAssistantFaqStructuredData } from './website-assistant-faq';
+import { PlatformPage } from './pages/PlatformPage';
+import { PLATFORM_PATH, PLATFORM_TITLE } from './platform-parts';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { faqStructuredData } from './faq';
 import { platformListStructuredData } from './comparisons';
@@ -103,11 +105,30 @@ export const ROUTES: PrerenderRoute[] = [
     out: 'index.html',
     title: LANDING_TITLE,
     description:
-      'AcruxCore is open source: an AI assistant that answers visitors from your website and collects leads, plus prompt versioning, an LLM gateway, tracing and evals.',
+      'AcruxCore is an open-source LLMOps platform: prompt versioning, an LLM gateway, tracing and evaluation, with a RAG agent you can embed on your website.',
     component: LandingPage,
-    sourceFiles: ['src/marketing/LandingPage.tsx', 'src/marketing/features.tsx', 'src/marketing/website-assistant.ts'],
+    sourceFiles: [
+      'src/marketing/LandingPage.tsx',
+      'src/marketing/HomeComparison.tsx',
+      'src/marketing/home-comparison.ts',
+      'src/marketing/PlatformShowcase.tsx',
+      'src/marketing/features.tsx',
+      'src/marketing/home-shots.ts',
+      'src/marketing/website-assistant.ts',
+    ],
     priority: 1.0,
     changefreq: 'weekly',
+  },
+  {
+    path: PLATFORM_PATH,
+    out: 'platform/index.html',
+    title: PLATFORM_TITLE,
+    description:
+      'The seven parts of AcruxCore and how they connect: prompts, a gateway, tracing, tools, evaluation, an audit trail and an MCP server. With a one-minute demo.',
+    component: PlatformPage,
+    sourceFiles: ['src/marketing/pages/PlatformPage.tsx', 'src/marketing/features.tsx'],
+    priority: 0.9,
+    changefreq: 'monthly',
   },
   {
     path: '/about',

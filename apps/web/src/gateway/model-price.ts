@@ -71,6 +71,9 @@ function price(n: number | null): string {
  * @param kind - The model's kind; chat when omitted. Embedding and rerank are billed on input
  *   only, so they warn only about a missing input price. Decision never warns: without both
  *   prices its cost is the one the provider reports.
+ * @param searchPricePerK - USD per 1,000 searches, read only for a rerank model, as in the
+ *   gateway. A reranker billed by the search (Cohere rerank-v3.5) has this price and no input
+ *   price, and its calls are costed, so it gets its price shown and no warning.
  * @returns `text`, the short price line, and `warning`, a full sentence to show on its
  *   own line (it must not be truncated), or null when both prices are set.
  */
@@ -79,6 +82,7 @@ export function modelPriceText(
   outputPricePerM: number | null,
   cachedInputPricePerM: number | null = null,
   kind: GatewayModelKind = 'chat',
+  searchPricePerK: number | null = null,
 ): { text: string; warning: string | null } {
   const billing = priceBilling(kind);
   if (billing === 'decision') {
@@ -86,6 +90,10 @@ export function modelPriceText(
     return { text: `in ${price(inputPricePerM)} / out ${price(outputPricePerM)} per 1M`, warning: null };
   }
   if (billing === 'input') {
+    if (kind === 'rerank' && searchPricePerK != null) {
+      const perSearch = `${price(searchPricePerK)} per 1K searches`;
+      return { text: inputPricePerM == null ? perSearch : `in ${price(inputPricePerM)} per 1M / ${perSearch}`, warning: null };
+    }
     if (inputPricePerM == null) {
       return {
         text: 'no price set',

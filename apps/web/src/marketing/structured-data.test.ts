@@ -219,7 +219,7 @@ describe('pageStructuredData', () => {
     },
   );
 
-  // There is no /features index (it 302s to /#pillars), so a pillar page's
+  // There is no /features index (it 302s to /platform), so a pillar page's
   // trail goes straight from Home to the pillar, named as the nav names it.
   it.each(FEATURE_LIST.map((f) => [f.slug, f] as const))('/features/%s is Home > its pillar name', (slug, feature) => {
     const crumbs = graphOf(`/features/${slug}`).find((node) => node['@type'] === 'BreadcrumbList');
@@ -231,13 +231,14 @@ describe('pageStructuredData', () => {
     expect(graphOf('/').some((node) => node['@type'] === 'BreadcrumbList')).toBe(false);
   });
 
-  // The home page plays a one-minute intro video. Without a VideoObject Google
-  // cannot list it in video results, and the fields it needs (thumbnail,
-  // upload date, duration) exist nowhere else on the page.
-  it('describes the intro video on the home page only', () => {
-    const video = graphOf('/').find((node) => node['@type'] === 'VideoObject');
+  // The platform overview plays a one-minute intro video. Without a VideoObject
+  // Google cannot list it in video results, and the fields it needs (thumbnail,
+  // upload date, duration) exist nowhere else on the page. Schema for a video
+  // belongs on the page that plays it, so the home page no longer carries it.
+  it('describes the intro video on the platform overview only', () => {
+    const video = graphOf('/platform').find((node) => node['@type'] === 'VideoObject');
     expect(video).toMatchObject({
-      '@id': 'https://acruxcore.com/#intro-video',
+      '@id': 'https://acruxcore.com/platform#intro-video',
       contentUrl: DEMO_VIDEO.url,
       duration: 'PT1M5S',
       publisher: { '@id': ORGANIZATION_ID },
@@ -247,9 +248,10 @@ describe('pageStructuredData', () => {
     expect(video?.uploadDate).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00\+00:00$/);
     expect(String(video?.name).length).toBeGreaterThan(0);
     expect(String(video?.description).length).toBeGreaterThan(0);
-    const page = graphOf('/').find((node) => node['@type'] === 'WebPage');
+    const page = graphOf('/platform').find((node) => node['@type'] === 'WebPage');
     expect(page?.video).toEqual({ '@id': video?.['@id'] });
 
+    expect(graphOf('/').some((node) => node['@type'] === 'VideoObject')).toBe(false);
     expect(graphOf('/pricing').some((node) => node['@type'] === 'VideoObject')).toBe(false);
   });
 

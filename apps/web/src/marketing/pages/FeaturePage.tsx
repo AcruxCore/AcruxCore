@@ -14,6 +14,7 @@ import {
   useDocumentTitle,
 } from '../marketing-chrome';
 import { FEATURE_LIST, type Feature, type FeatureSection } from '../features';
+import { ThemedImage } from '../ThemedImage';
 
 /** A left-aligned section heading with an eyebrow and optional lead. */
 function SectionHead({ eyebrow, title, lead }: { eyebrow: string; title: string; lead?: string }): ReactNode {
@@ -304,16 +305,9 @@ export function FeaturePage({ feature }: { feature: Feature }): ReactNode {
             and explicit dimensions keep it off the critical path and stop the
             page shifting when it arrives. */}
         <figure style={cssToStyle('margin:clamp(28px,4vw,40px) 0 0;')}>
-          <img
-            src={feature.shot.src}
-            alt={feature.shot.alt}
-            width={feature.shot.width}
-            height={feature.shot.height}
-            loading="lazy"
-            decoding="async"
-            style={cssToStyle(
-              'display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:var(--elevated);',
-            )}
+          <ThemedImage
+            shot={feature.shot}
+            css="border:1px solid var(--line);border-radius:12px;background:var(--elevated);"
           />
           <figcaption
             style={cssToStyle('margin-top:11px;font-size:13.5px;line-height:1.55;color:var(--faint);text-wrap:pretty;')}

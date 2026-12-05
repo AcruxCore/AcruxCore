@@ -58,6 +58,7 @@ import {
   SecurityPage,
   PrivacyPage,
   TermsPage,
+  PlatformPage,
   PricingPage,
   SdkPage,
   NotFoundPage,
@@ -94,6 +95,7 @@ export function App() {
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/sdk" element={<SdkPage />} />
       <Route path="/website-assistant" element={<WebsiteAssistantPage />} />
+      <Route path="/platform" element={<PlatformPage />} />
       {/* One page per platform pillar, generated from the same list that drives the
           footer and the prerender manifest so the three cannot drift apart. */}
       {FEATURE_LIST.map((feature) => (

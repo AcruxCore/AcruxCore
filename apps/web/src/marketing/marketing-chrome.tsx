@@ -19,7 +19,7 @@ import { BrandLockup } from './brand';
  * and reverted in a real browser. `structured-data.test.ts` asserts the HTML
  * still matches this constant.
  */
-export const LANDING_TITLE = 'AcruxCore — open-source LLMOps and AI website assistant';
+export const LANDING_TITLE = 'AcruxCore — the open-source LLMOps platform';
 
 export const DOCS_URL = 'https://docs.acruxcore.com';
 
@@ -521,20 +521,26 @@ interface FooterLink {
 
 const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
   {
-    title: 'Product',
+    title: 'LLMOps platform',
     links: [
-      { label: 'Website assistant', to: '/website-assistant' },
+      { label: 'Overview', to: '/platform' },
       { label: 'Prompts', to: '/features/prompts' },
       { label: 'Gateway', to: '/features/gateway' },
       { label: 'Tracing', to: '/features/tracing' },
       { label: 'Tools', to: '/features/tools' },
-      { label: 'Agents', to: '/features/agents' },
       { label: 'Evaluation', to: '/features/evaluation' },
       { label: 'Audit', to: '/features/audit' },
       { label: 'MCP server', to: '/features/mcp' },
-      { label: 'Pricing', to: '/pricing' },
       { label: 'Compare', to: '/compare' },
       { label: 'Best LLMOps platforms', to: '/best-open-source-llmops-platforms' },
+    ],
+  },
+  {
+    title: 'Embeddable agents',
+    links: [
+      { label: 'Website assistant', to: '/website-assistant' },
+      { label: 'RAG agents', to: '/features/agents' },
+      { label: 'Pricing', to: '/pricing' },
       { label: 'FAQ', to: '/faq' },
     ],
   },
@@ -637,44 +643,102 @@ function FooterAnchor({ link }: { link: FooterLink }): ReactNode {
   );
 }
 
+/** One entry in a nav menu: where it goes, and a few words on what is there. */
+interface NavMenuItem {
+  label: string;
+  to: string;
+  blurb: string;
+}
+
+/** A top-level nav item that opens a panel of links instead of going somewhere. */
+interface NavMenu {
+  id: 'platform' | 'agents';
+  label: string;
+  /** The overview link, shown first and larger than the rest. */
+  lead?: NavMenuItem;
+  items: NavMenuItem[];
+}
+
+/**
+ * The two products, as the nav presents them.
+ *
+ * The LLMOps platform is the main product and comes first; the embeddable agent
+ * is the second (cross-cutting FAQ Q169). The part slugs are written out here
+ * rather than read from `FEATURE_LIST`, because `features.tsx` imports this
+ * file. `nav-menus.test.ts` fails if a part is missing from the menu.
+ */
+export const NAV_MENUS: NavMenu[] = [
+  {
+    id: 'platform',
+    label: 'LLMOps platform',
+    lead: { label: 'Platform overview', to: '/platform', blurb: 'The seven parts and how they connect.' },
+    items: [
+      { label: 'Prompts', to: '/features/prompts', blurb: 'Versions, aliases and diffs' },
+      { label: 'Gateway', to: '/features/gateway', blurb: 'One endpoint for every provider' },
+      { label: 'Tracing', to: '/features/tracing', blurb: 'Tokens, latency and cost per call' },
+      { label: 'Tools', to: '/features/tools', blurb: 'A versioned tool catalog' },
+      { label: 'Evaluation', to: '/features/evaluation', blurb: 'Score versions, judge live traffic' },
+      { label: 'Audit', to: '/features/audit', blurb: 'Every change, with a name on it' },
+      { label: 'MCP server', to: '/features/mcp', blurb: 'Prompts from Claude Code and Cursor' },
+      { label: 'SDKs', to: '/sdk', blurb: 'TypeScript and Python clients' },
+    ],
+  },
+  {
+    id: 'agents',
+    label: 'Embeddable agents',
+    items: [
+      { label: 'Website assistant', to: '/website-assistant', blurb: 'Built from your website’s address, with no code' },
+      { label: 'RAG agents', to: '/features/agents', blurb: 'Built from your own files, with tools and SQL' },
+    ],
+  },
+];
+
 /**
  * Sticky top navigation shared by every public marketing page.
  *
- * The primary section anchors (`Features`, `How it works`, `SDK`) point at
- * in-page ids on the landing route. On the landing page itself they are bare
- * hashes (`#pillars`) for smooth same-page scroll; on any other marketing page
- * they are prefixed with `/` (`/#pillars`) so the browser navigates home first.
+ * The two products open a panel of links: "LLMOps platform" lists the overview
+ * and the seven parts, and "Embeddable agents" lists the two ways to build one.
+ * Each is a button with `aria-expanded`, so it works from the keyboard, and it
+ * closes on Escape, on a click outside it, and on a route change. Below 900px
+ * the same links move into the burger panel, grouped under the two names.
  *
- * @param onLanding - True when rendered on the landing route, so section anchors
- *   stay same-page.
  * @returns The rendered `<header>`.
  */
-export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }): ReactNode {
+export function MarketingHeader(): ReactNode {
   const [theme, setThemeState] = useState<Theme>(() => getTheme());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<NavMenu['id'] | null>(null);
   const flipTheme = (): void => setThemeState(toggleTheme());
   const { pathname } = useLocation();
   // null outside an AuthProvider (the static prerender build) — treated as signed out.
   const isAuthenticated = Boolean(useOptionalAuth()?.isAuthenticated);
 
-  // A route change means the visitor followed a link out of the mobile panel —
-  // leaving it open would cover the page they just asked for.
-  useEffect(() => setMenuOpen(false), [pathname]);
+  // A route change means the visitor followed a link out of a panel — leaving it
+  // open would cover the page they just asked for.
+  useEffect(() => {
+    setMenuOpen(false);
+    setOpenMenu(null);
+  }, [pathname]);
 
-  // Section anchors are same-page on the landing route and root-relative elsewhere.
-  const home = onLanding ? '' : '/';
-  // `RootRoute` re-evaluates on *any* navigation targeting "/" — even a hash-only
-  // one on a route that's already there, since `useLocation()` still reports a new
-  // location object with its own (unset) state. Without `fromLogo` on every one of
-  // these, a signed-in visitor clicking "Features" while already on the landing
-  // page gets bounced into the app exactly like the off-landing case does.
-  const toRoot = { state: { fromLogo: true } };
-  const navItems: (FooterLink & { state?: { fromLogo: boolean } })[] = [
-    { label: 'Features', to: `${home}#pillars`, ...toRoot },
-    // The no-code path gets its own nav item: a site owner who reads only the nav
-    // should find it, and "How it works" only scrolled to the developer setup.
-    { label: 'Website assistant', to: '/website-assistant' },
-    { label: 'Agents', to: '/features/agents' },
+  // An open desktop menu closes on Escape and on a press anywhere outside it.
+  useEffect(() => {
+    if (openMenu === null) return undefined;
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpenMenu(null);
+    };
+    const onPress = (event: MouseEvent): void => {
+      if (!(event.target instanceof Element) || !event.target.closest('.acx-menu')) setOpenMenu(null);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPress);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPress);
+    };
+  }, [openMenu]);
+
+  const navItems: FooterLink[] = [
+    { label: 'Compare', to: '/compare' },
     { label: 'Pricing', to: '/pricing' },
     { label: 'Docs', href: DOCS_URL, external: true },
     // Same domain as the marketing site (Q129), so it opens in the same tab. It is a
@@ -688,16 +752,9 @@ export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }):
   const githubNavItem: FooterLink = { label: 'GitHub', href: GITHUB_URL, external: true, icon: <GitHubIcon size={14} /> };
   const navLinkStyle = cssToStyle('display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);font-weight:500;');
 
-  const navLink = (item: FooterLink & { state?: { fromLogo: boolean } }, onClick?: () => void): ReactNode =>
+  const navLink = (item: FooterLink, onClick?: () => void): ReactNode =>
     item.to ? (
-      <Link
-        key={item.label}
-        to={item.to}
-        state={item.state}
-        onClick={onClick}
-        className="acx-hover-muted"
-        style={navLinkStyle}
-      >
+      <Link key={item.label} to={item.to} onClick={onClick} className="acx-hover-muted" style={navLinkStyle}>
         {item.icon}
         {item.label}
       </Link>
@@ -714,6 +771,85 @@ export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }):
         {item.label}
       </a>
     );
+
+  /** One link inside a desktop menu panel: the name, then a line on what is there. */
+  const menuLink = (item: NavMenuItem): ReactNode => (
+    <Link key={item.to} to={item.to} className="acx-menu-item" onClick={() => setOpenMenu(null)}>
+      <span style={cssToStyle('display:block;font-size:14.5px;font-weight:650;color:var(--ink);')}>{item.label}</span>
+      <span style={cssToStyle('display:block;margin-top:2px;font-size:13px;line-height:1.45;color:var(--muted);')}>
+        {item.blurb}
+      </span>
+    </Link>
+  );
+
+  const desktopMenu = (menu: NavMenu): ReactNode => {
+    const open = openMenu === menu.id;
+    return (
+      <div key={menu.id} className="acx-menu">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`acx-menu-${menu.id}`}
+          onClick={() => setOpenMenu(open ? null : menu.id)}
+          className="acx-menu-button"
+          style={cssToStyle(
+            'display:inline-flex;align-items:center;gap:5px;height:34px;padding:0;border:0;background:none;cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:650;color:var(--ink);',
+          )}
+        >
+          {menu.label}
+          <span aria-hidden="true" style={cssToStyle(`display:inline-flex;transition:transform .15s;${open ? 'transform:rotate(180deg);' : ''}`)}>
+            <Ic size={13} sw={2.4}>
+              <path d="m6 9 6 6 6-6" />
+            </Ic>
+          </span>
+        </button>
+        {open ? (
+          <div
+            id={`acx-menu-${menu.id}`}
+            className="acx-menu-panel"
+            style={cssToStyle(`width:${menu.lead ? 'min(600px,calc(100vw - 48px))' : 'min(340px,calc(100vw - 48px))'};`)}
+          >
+            {menu.lead ? (
+              <Link
+                to={menu.lead.to}
+                className="acx-menu-item"
+                onClick={() => setOpenMenu(null)}
+                style={cssToStyle('margin-bottom:8px;background:var(--elevated);border:1px solid var(--line-soft);')}
+              >
+                <span style={cssToStyle('display:block;font-size:15px;font-weight:700;color:var(--ink);')}>{menu.lead.label}</span>
+                <span style={cssToStyle('display:block;margin-top:2px;font-size:13px;line-height:1.45;color:var(--muted);')}>
+                  {menu.lead.blurb}
+                </span>
+              </Link>
+            ) : null}
+            <div style={cssToStyle(`display:grid;gap:2px 8px;grid-template-columns:repeat(${menu.lead ? 2 : 1},minmax(0,1fr));`)}>
+              {menu.items.map(menuLink)}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  /** One product's links inside the burger panel, under the product's name. */
+  const panelGroup = (menu: NavMenu): ReactNode => (
+    <div key={menu.id} role="group" aria-label={menu.label} style={cssToStyle('display:flex;flex-direction:column;gap:10px;')}>
+      <span style={cssToStyle('font-size:13.5px;font-weight:700;color:var(--ink);')}>{menu.label}</span>
+      <div style={cssToStyle('display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;padding-left:2px;')}>
+        {[...(menu.lead ? [menu.lead] : []), ...menu.items].map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            onClick={() => setMenuOpen(false)}
+            className="acx-hover-muted"
+            style={cssToStyle('display:flex;align-items:center;min-height:36px;font-size:13.5px;color:var(--muted);font-weight:500;')}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <header
@@ -737,8 +873,10 @@ export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }):
 
         <div
           className="acx-nav-links"
-          style={cssToStyle('display:flex;align-items:center;gap:26px;flex:1;justify-content:center;')}
+          style={cssToStyle('display:flex;align-items:center;gap:22px;flex:1;justify-content:center;')}
         >
+          {NAV_MENUS.map(desktopMenu)}
+          <span aria-hidden="true" style={cssToStyle('width:1px;height:18px;background:var(--line);')} />
           {navItems.map((item) => navLink(item))}
         </div>
 
@@ -828,6 +966,7 @@ export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }):
             'border-top:1px solid var(--line-soft);background:var(--surface);padding:14px 24px 20px;flex-direction:column;gap:16px;',
           )}
         >
+          {NAV_MENUS.map(panelGroup)}
           {navItems.map((item) => navLink(item, () => setMenuOpen(false)))}
           {navLink(githubNavItem, () => setMenuOpen(false))}
           {isAuthenticated ? null : (
@@ -847,8 +986,8 @@ export function MarketingHeader({ onLanding = false }: { onLanding?: boolean }):
 }
 
 /**
- * Shared footer for every public marketing page: brand blurb, three link
- * columns (Product / Developers / Company), and the legal bottom bar.
+ * Shared footer for every public marketing page: brand blurb, the link
+ * columns (the two products, Developers, Company, Follow Us), and the legal bottom bar.
  *
  * @returns The rendered `<footer>`.
  */
@@ -1036,6 +1175,66 @@ export const MARKETING_CSS = `
   .acx-landing .acx-nav > div:last-child{gap:6px !important;}
   .acx-landing .acx-nav-wordmark{height:16px !important;}
   .acx-landing .acx-nav-cta{padding:0 8px !important;}
+}
+
+/* ── nav product menus ── */
+/* The panel hangs under its button. Its width is set inline, capped to the viewport. */
+.acx-landing .acx-menu{position:relative;display:inline-flex;}
+.acx-landing .acx-menu-button:hover{color:var(--accent) !important;}
+.acx-landing .acx-menu-panel{position:absolute;top:calc(100% + 14px);left:-18px;z-index:60;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 24px 48px -24px rgba(0,0,0,.5);}
+.acx-landing .acx-menu-item{display:block;padding:9px 12px;border-radius:8px;}
+.acx-landing .acx-menu-item:hover{background:var(--elevated);}
+@media (pointer:coarse){
+  .acx-landing .acx-menu-button{height:44px !important;}
+}
+
+/* ── home page: two-column blocks ── */
+/* One column on phones and tablets, two from 860px. The grid minimum is 0, not a
+   pixel width, so a narrow phone cannot be pushed wider than its viewport. */
+.acx-landing .acx-split{display:grid;gap:clamp(28px,4vw,56px);align-items:center;grid-template-columns:minmax(0,1fr);}
+@media (min-width:860px){
+  .acx-landing .acx-split{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);}
+  .acx-landing .acx-split-text-wide{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);}
+}
+
+/* ── home page: the seven parts as tabs ── */
+/* A row that scrolls sideways on phones, a column beside the screenshot from 860px. */
+/* The home page's at-a-glance spec sheet: heading beside the rows on a laptop,
+   above them on a phone, where each label also moves above its value. */
+.acx-landing .acx-glance{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);}
+.acx-landing .acx-glance-row{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);}
+@media (min-width:620px){
+  .acx-landing .acx-glance-row{grid-template-columns:150px minmax(0,1fr);gap:24px;}
+}
+@media (min-width:980px){
+  .acx-landing .acx-glance{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:64px;align-items:start;}
+}
+/* A screenshot with a light and a dark file (ThemedImage). Both are in the HTML and
+   one is shown. The tokens above are dark unless the root says light, so the dark
+   file is the one shown by default here too. */
+.acx-landing .acx-shot,.acx-landing .acx-shot-dark{display:block;}
+.acx-landing .acx-shot-light{display:none;}
+:root[data-theme='light'] .acx-landing .acx-shot-light{display:block;}
+:root[data-theme='light'] .acx-landing .acx-shot-dark{display:none;}
+.acx-landing .acx-showcase{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);}
+.acx-landing .acx-showcase-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;}
+.acx-landing .acx-showcase-tab:hover{color:var(--ink) !important;}
+@media (min-width:860px){
+  .acx-landing .acx-showcase{grid-template-columns:210px minmax(0,1fr);gap:32px;align-items:start;}
+  .acx-landing .acx-showcase-tabs{flex-direction:column;overflow:visible;padding-bottom:0;}
+}
+
+/* ── home page: comparison table ── */
+/* Five columns do not fit a phone, and a sideways scroll hides the tools being
+   compared. Below 760px the picker appears and only the picked tool's column
+   stays beside AcruxCore's. !important because the table's widths are inline. */
+.acx-landing .acx-cmp-picker{display:none;}
+@media (max-width:760px){
+  .acx-landing .acx-cmp-picker{display:flex;}
+  .acx-landing .acx-cmp-table{min-width:0 !important;}
+  .acx-landing .acx-cmp-col[data-picked='false']{display:none;}
+  .acx-landing .acx-cmp-table th,
+  .acx-landing .acx-cmp-table td{padding-left:12px !important;padding-right:12px !important;width:auto !important;}
 }
 
 /* ── landing pillar grid ── */

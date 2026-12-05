@@ -66,12 +66,17 @@ export interface FeatureSection {
 }
 
 /**
- * The one real product screenshot each page carries, from the same set the docs
- * site uses — never a mockup. Width/height are the file's true pixel dimensions,
- * so the browser reserves the right box and the page does not shift on load.
+ * The one picture each page carries: a real product screenshot, never a mockup.
+ * The MCP page is the exception, because the dashboard has no page that lists
+ * the MCP tools; its picture is drawn from the server's source by
+ * `scripts/mcp-tools-image.mjs`. Width/height are the file's true pixel
+ * dimensions, so the browser reserves the right box and the page does not shift
+ * on load.
  */
 interface FeatureShot {
   src: string;
+  /** The same screen in the dark theme, when one was captured. Same pixel size as `src`. */
+  darkSrc?: string;
   /** What the screenshot shows, written for a reader who cannot see it. */
   alt: string;
   caption: string;
@@ -561,7 +566,8 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     shot: {
       src: '/img/features/prompt-editor.png',
-      alt: 'The AcruxCore prompt editor showing the support-reply prompt with production and staging aliases on v2, a default model, and system and user messages containing template variables.',
+      darkSrc: '/img/features/prompt-editor-dark.png',
+      alt: 'The AcruxCore prompt editor showing the support-reply prompt, with the production alias on v2 and the staging alias on v1, a system message, and a user message that holds the template variable message.',
       caption: 'The prompt editor: aliases on the left, message set below, and a commit that mints the next version.',
       width: 1280,
       height: 800,
@@ -683,9 +689,10 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       },
     ],
     shot: {
-      src: '/img/features/gateway-playground.png',
-      alt: 'The AcruxCore Playground sending a streaming completion, with a gateway telemetry strip showing provider, model, cost, cache status and latency below the request form.',
-      caption: 'The Playground sends a real gateway call and shows the telemetry it returns — provider, cost, cache, latency.',
+      src: '/img/features/gateway-models.png',
+      darkSrc: '/img/features/gateway-models-dark.png',
+      alt: 'The Models page of the AcruxCore gateway with nine models on six providers: Gemini, OpenRouter, Jina, Cohere, OpenAI and Anthropic. Each row shows the kind of model (chat, embedding, rerank or decision), the name your code calls, the provider model behind it and its price. Two chat models name a fallback on another provider.',
+      caption: 'One list of models across providers. Your code calls the name on the left. The gateway sends the call to the provider model beside it and costs the call at the price on that row.',
       width: 1280,
       height: 800,
     },
@@ -806,8 +813,9 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     shot: {
       src: '/img/features/trace-detail.png',
-      alt: 'An AcruxCore trace detail page showing a runToolLoop trace with three spans — an LLM span, a get_weather tool span beneath it and a second LLM span — each with duration, plus a feedback panel.',
-      caption: 'One trace, three spans: the model call, the tool it called, and the model call that used the result.',
+      darkSrc: '/img/features/trace-detail-dark.png',
+      alt: 'An AcruxCore trace detail page for one answer of an agent named Help desk: 9 spans, 2,751 tokens and $0.00716. Under the first model call are a SQL query over the orders table, a search of the policy documents with its embedding, rerank and decision spans, and a convert_currency tool call. A second model call writes the answer, and a feedback panel sits below.',
+      caption: 'One agent answer as one trace: two model calls, a SQL query, an HTTP tool, and a document search with its embedding, rerank and decision steps.',
       width: 1280,
       height: 800,
     },
@@ -921,10 +929,11 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     shot: {
       src: '/img/features/tool-binding.png',
-      alt: 'The Tools tab of an AcruxCore prompt, showing a get_weather tool bound to production v3 as the default, with two aliases inheriting that default.',
+      darkSrc: '/img/features/tool-binding-dark.png',
+      alt: 'The Tools tab of the weather-brief prompt. By default the get_weather tool follows its production alias, v2, and two prompt aliases inherit that. The staging alias has a column of its own, which follows the staging alias of the tool, v1.',
       caption: 'The Tools tab of a prompt: one default binding, and a column only for an alias that needs something different.',
-      width: 1400,
-      height: 900,
+      width: 1280,
+      height: 800,
     },
     dashboard: [
       'Define a tool and its JSON-schema parameters without writing boilerplate.',
@@ -1150,7 +1159,8 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     shot: {
       src: '/img/features/agent-chat.png',
-      alt: 'The AcruxCore agent chat page for a Trip planner agent. The user asks for a winter trip with snow, and the Steps panel shows two tool calls: a search_trip_itineraries search for "winter trip with snow" and its result.',
+      darkSrc: '/img/features/agent-chat-dark.png',
+      alt: 'The AcruxCore agent chat page for a Help desk agent. The user asks when order 20303 shipped, how long delivery to Sweden takes and what the total is in Swedish krona. The Steps panel shows three tool calls: a SQL query over the orders table, a search of the policy documents and a convert_currency call, each with what came back.',
       caption: 'The chat page: each step shows the tool the model called, its arguments and what came back.',
       width: 1280,
       height: 800,
@@ -1308,8 +1318,9 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     shot: {
       src: '/img/features/evaluation-report.png',
-      alt: 'An AcruxCore run report comparing two variants on one model, with a leaderboard scoring v1 at 80 and production at 70, and a matrix marking the production row as the baseline.',
-      caption: 'A run report: the leaderboard, then the grid, with production marked as the baseline everything is measured against.',
+      darkSrc: '/img/features/evaluation-report-dark.png',
+      alt: 'An AcruxCore run report comparing two prompt versions on four models. The leaderboard ranks the eight pairs from 96.6, for v2 on deepseek-v4.1-flash, down to 86.3, for v1 on qwen3.7-flash, and the matrix below it has one column per model.',
+      caption: 'A run report: the leaderboard, then the grid. The version that production serves is labelled, so every score has a baseline beside it.',
       width: 1280,
       height: 800,
     },
@@ -1453,7 +1464,8 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     shot: {
       src: '/img/features/team-audit.png',
-      alt: 'The AcruxCore team audit trail filtered to the gateway area, showing 157 matching events — gateway models created and deleted, a budget, and virtual keys — each with its detail and the email of the person who did it.',
+      darkSrc: '/img/features/team-audit-dark.png',
+      alt: 'The AcruxCore team audit trail filtered to the Gateway area, showing 284 matching events. The rows are provider credentials and gateway models being deleted, each with its detail and the email of the person who did it.',
       caption: 'The trail filtered to one area: the count follows the filter, and the filter is in the URL.',
       width: 1280,
       height: 800,
@@ -1576,6 +1588,14 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
             ['gateway', 'run_prompt, chat_completion, list_models, get_gateway_usage, get_spending_limits'],
             ['tools', 'list_catalog_tools, get_catalog_tool, sync_catalog_tool, execute_catalog_tool'],
             [
+              'knowledge',
+              'list_knowledge_bases, get_knowledge_base, create_knowledge_base, update_knowledge_base, add_knowledge_document, get_knowledge_document, search_knowledge_base, query_knowledge_table, set_knowledge_sitemap, crawl_knowledge_sitemap',
+            ],
+            [
+              'agents',
+              'list_agents, get_agent, create_agent, update_agent, run_agent, list_agent_runs, get_agent_run',
+            ],
+            [
               'traces',
               'search_traces, get_trace, get_trace_analytics, list_sessions, get_session, submit_trace_feedback',
             ],
@@ -1589,10 +1609,14 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
         links: [{ label: 'Reference: MCP endpoint', href: DOCS.mcpApi }],
       },
     ],
+    // Drawn, not captured: the dashboard has no page that lists the MCP tools. Redraw it with
+    // scripts/mcp-tools-image.mjs after the server's tools change; mcp-toolsets.test.ts fails
+    // when the counts below no longer match the server's source.
     shot: {
-      src: '/img/features/mcp-trace.png',
-      alt: 'An AcruxCore trace named "Say hello to Sara and mention MCP." with status OK, 1 span, 46 tokens and $0.0000141, and one LLM span on openai/gpt-4o-mini that took 1.18s.',
-      caption: 'The trace of a run that Claude Code started through the MCP server. The trace sits in the same Traces list as every other call.',
+      src: '/img/features/mcp-tools.png',
+      darkSrc: '/img/features/mcp-tools-dark.png',
+      alt: 'The 49 tools of the AcruxCore MCP server, version 0.5.0, listed by toolset: 7 for prompts, 5 for the gateway, 4 for the tool catalog, 10 for knowledge bases, 7 for agents, 6 for traces and 10 for evaluations. A mark shows the 22 tools that write data or start a call, which the read-only option leaves out. The other 27 tools only read.',
+      caption: 'The 49 tools an assistant gets, by toolset. The list is drawn from what the server returns to an MCP client.',
       width: 1280,
       height: 800,
     },

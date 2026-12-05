@@ -18,6 +18,8 @@ export const WEBSITE_ASSISTANT_PATH = '/website-assistant';
  */
 export interface ProductShot {
   src: string;
+  /** The same screen in the dark theme, when one was captured. Same pixel size as `src`. */
+  darkSrc?: string;
   /** What the image shows, for a reader who cannot see it. */
   alt: string;
   width: number;

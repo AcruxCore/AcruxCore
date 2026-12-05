@@ -1,4 +1,5 @@
 import { DEMO_VIDEO } from './demo-video';
+import { PLATFORM_PATH } from './platform-parts';
 import { FEATURE_LIST } from './features';
 
 /**
@@ -30,11 +31,11 @@ export const SOFTWARE_ID = `${SITE_ORIGIN}/#software`;
  */
 export const LOGO_URL = `${SITE_ORIGIN}/brand/logo-512.png`;
 
-/** `@id` of the landing page's intro video. */
-const INTRO_VIDEO_ID = `${SITE_ORIGIN}/#intro-video`;
+/** `@id` of the intro video, on the platform overview page that plays it. */
+const INTRO_VIDEO_ID = `${SITE_ORIGIN}${PLATFORM_PATH}#intro-video`;
 
 /**
- * The landing page's intro video as a VideoObject, so Google can list it in
+ * The platform overview's intro video as a VideoObject, so Google can list it in
  * video results. `null` while {@link DEMO_VIDEO} has no URL, matching the
  * player, which is not rendered then either.
  */
@@ -73,6 +74,7 @@ const BREADCRUMB_NAMES: Record<string, string> = {
   '/pricing': 'Pricing',
   '/sdk': 'SDKs',
   '/website-assistant': 'Website assistant',
+  '/platform': 'Platform overview',
   '/compare': 'Compare',
   '/faq': 'FAQ',
   '/best-open-source-llmops-platforms': 'Best open-source LLMOps platforms',
@@ -118,8 +120,10 @@ function breadcrumbName(path: string): string {
  * Holds a WebPage for the page's own canonical URL, joined to the site-wide
  * entities by `@id` (`isPartOf` the WebSite, `about` the product, published by
  * the Organization), and — below the home page — a two-step BreadcrumbList,
- * Home then the page. The home page carries the intro VideoObject instead. There is no deeper level: `/features` has no page of its
- * own (it redirects to `/#pillars`), so a pillar page is Home > pillar.
+ * Home then the page. The platform overview also carries the intro VideoObject,
+ * because it is the page that plays the video. There is no deeper level:
+ * `/features` has no page of its own (it redirects to `/platform`), so a pillar
+ * page is Home > pillar.
  *
  * @param route - The route's path, title, description and, when known, change date.
  * @returns The graph as a JSON string, ready to drop into a
@@ -148,7 +152,7 @@ export function pageStructuredData(route: StructuredDataRoute): string {
   if (route.dateModified) webPage.dateModified = route.dateModified;
 
   const graph: Record<string, unknown>[] = [webPage];
-  const video = isHome ? introVideo() : null;
+  const video = route.path === PLATFORM_PATH ? introVideo() : null;
   if (video) {
     webPage.video = { '@id': INTRO_VIDEO_ID };
     graph.push(video);

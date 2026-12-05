@@ -52,7 +52,7 @@ export function QuerySettingsFields({ idPrefix, value, onChange, models, rerankM
         hint={
           rerankModels.length === 0 && value.rerankModelId === null
             ? noModelsOfKindHint('rerank')
-            : 'Reorders the closest chunks by relevance, billed to your Jina key.'
+            : 'Reorders the closest chunks by relevance, billed to the key its model is registered on.'
         }
       >
         <Select id={`${idPrefix}-rerank`} disabled={locked} value={value.rerankModelId ?? ''} onChange={(e) => set({ rerankModelId: e.target.value || null })}>

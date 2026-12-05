@@ -70,6 +70,19 @@ describe('modelPriceText by kind', () => {
     expect(w.warning).not.toMatch(/output/);
   });
 
+  it('shows the per-search price of a rerank model that is billed by the search, with no warning', () => {
+    // Cohere rerank-v3.5 is billed per search, so its model has a search price and no input price.
+    expect(modelPriceText(null, null, null, 'rerank', 2)).toEqual({ text: '$2 per 1K searches', warning: null });
+    expect(modelPriceText(0.02, null, null, 'rerank', 2)).toEqual({
+      text: 'in $0.02 per 1M / $2 per 1K searches',
+      warning: null,
+    });
+  });
+
+  it('reads the per-search price only for a rerank model, as the gateway does', () => {
+    expect(modelPriceText(null, null, null, 'embedding', 2).text).toBe('no price set');
+  });
+
   it("shows a decision model's prices when both are set, and the provider's cost otherwise, never warning", () => {
     expect(modelPriceText(0.042, 0, null, 'decision')).toEqual({ text: 'in $0.042 / out $0 per 1M', warning: null });
     expect(modelPriceText(null, null, null, 'decision')).toEqual({ text: 'cost reported by the provider', warning: null });

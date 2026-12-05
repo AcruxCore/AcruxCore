@@ -2,9 +2,11 @@ import { type ReactNode } from 'react';
 import { cssToStyle } from './marketing-chrome';
 import { type Point, type ProductShot, type SetupStep } from './website-assistant';
 import { type DemoVideo } from './demo-video';
+import { ThemedImage } from './ThemedImage';
 
 /**
- * A product screenshot in a bordered frame.
+ * A product screenshot in a bordered frame. A screenshot with a dark file
+ * follows the site theme (see {@link ThemedImage}).
  *
  * The width and height attributes are the file's own pixels, so the browser
  * reserves the right box before the file arrives. `lazy` is for every image
@@ -21,15 +23,7 @@ export function ShotFrame({ shot, eager = false }: { shot: ProductShot; eager?: 
         'border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);box-shadow:0 18px 40px -24px rgba(0,0,0,.35);',
       )}
     >
-      <img
-        src={shot.src}
-        alt={shot.alt}
-        width={shot.width}
-        height={shot.height}
-        loading={eager ? 'eager' : 'lazy'}
-        decoding="async"
-        style={cssToStyle('display:block;width:100%;height:auto;')}
-      />
+      <ThemedImage shot={shot} eager={eager} />
     </div>
   );
 }
