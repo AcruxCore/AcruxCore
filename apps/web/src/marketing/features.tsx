@@ -931,7 +931,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     lead: 'An agent searches your documents and your website’s pages, queries your spreadsheets with SQL, and calls your HTTP tools. AcruxCore runs the whole loop on the server, so your app sends one message and gets the answer back.',
     metaTitle: 'AI agents with a knowledge base, traced — AcruxCore',
     metaDescription:
-      'AI agents with a knowledge base: search your documents and website, query spreadsheets with SQL, call HTTP tools, and read every step and its cost in one trace.',
+      'AI agents with a knowledge base that search your documents and website, query spreadsheets with SQL and trace every step. Or use the base as RAG as a service.',
     icon: (
       <Ic>
         <rect x={4} y={8} width={16} height={12} rx={2} />
@@ -969,10 +969,10 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     sections: [
       {
         eyebrow: 'Knowledge bases',
-        title: 'Documents for questions, tables for numbers.',
-        lead: 'A search returns the closest passages, not a total. A documents base gives the agent a search tool, and a tables base gives it a SQL tool for counts, sums and filters.',
+        title: 'RAG as a service: documents for questions, tables for numbers.',
+        lead: 'A search returns the closest passages, not a total. A documents base gives the agent a search tool, and a tables base gives it a SQL tool for counts, sums and filters. Your own code can search a documents base too, without an agent.',
         table: {
-          head: ['Source', 'What the agent gets'],
+          head: ['Source', 'What you get'],
           rows: [
             [
               'Files and text',
@@ -986,10 +986,14 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
               'Spreadsheets',
               'Upload CSV files and Excel workbooks. Each CSV file and each workbook sheet is a table, and the agent writes a SELECT over it.',
             ],
+            [
+              'Search from your code',
+              'Send a query to a documents base from the SDK or the API, and get the closest passages back with their scores. A reranker and a decision model can reorder and filter them first.',
+            ],
           ],
         },
         shot: AGENT_BUILDER_SHOT,
-        note: 'The crawler does not run JavaScript, so a page that builds its text in the browser needs its text sent through the API. Self-hosting needs Postgres with the pgvector extension.',
+        note: 'The crawler does not run JavaScript, so a page that builds its text in the browser needs its text sent through the API. A search from your own code needs an embedding model on your own provider key. Self-hosting needs Postgres with the pgvector extension.',
         links: [
           { label: 'Guide: run an agent with a knowledge base', href: DOCS.agentGuide },
           { label: 'Guide: add a website to a knowledge base', href: DOCS.agentWebsite },
