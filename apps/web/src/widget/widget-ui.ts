@@ -1,7 +1,8 @@
 import { textOn } from './accent';
 import { renderAnswer } from './render-answer';
 import { feedbackBar } from './widget-feedback';
-import { WidgetRequestError, type WidgetApi, type WidgetConfig } from './widget-api';
+import { WidgetRequestError, type LiveMember, type LiveMode, type WidgetApi, type WidgetConfig, type WidgetTurn } from './widget-api';
+import { LiveChannel, SeenRows, type LiveRow } from './widget-live';
 import { saveState, type WidgetState } from './widget-storage';
 import { WIDGET_CSS } from './widget-styles';
 
@@ -26,6 +27,11 @@ export class ChatWidget {
   private readonly launcher: HTMLButtonElement;
   private busy = false;
   private restored = false;
+  private mode: LiveMode = 'agent';
+  private waitingLine: HTMLElement | null = null;
+  private waitingTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly seen = new SeenRows();
+  private readonly channel: LiveChannel;
 
   /**
    * @param host - The element the shadow root is attached to (appended to `body` by the caller).
@@ -41,6 +47,7 @@ export class ChatWidget {
     private readonly publicId: string,
     private readonly state: WidgetState,
   ) {
+    this.channel = new LiveChannel(api, this.seen, { onMode: (m, member) => this.setMode(m, member), onRow: (r) => this.addLiveRow(r), onClosed: () => this.setMode('agent', null) });
     this.root = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = WIDGET_CSS;
@@ -117,8 +124,12 @@ export class ChatWidget {
     this.busy = true;
     this.sendButton.disabled = true;
     try {
-      const turns = await this.api.conversation(this.state.conversationId);
-      for (const t of turns) this.addMessage(t.role, t.content, t.role === 'assistant' ? { runId: t.runId, rating: t.rating } : undefined);
+      const conv = await this.api.conversation(this.state.conversationId);
+      for (const t of conv.messages) this.addTurn(t);
+      if (conv.mode !== 'agent') {
+        this.setMode(conv.mode, conv.member, conv.waitingSince ? Date.parse(conv.waitingSince) : undefined);
+        this.channel.open(this.state.conversationId);
+      }
     } catch {
       // Deleted by the team, or from an older token: start a new conversation silently.
       this.setConversation(null);
@@ -130,6 +141,9 @@ export class ChatWidget {
 
   private startOver(): void {
     if (this.busy) return;
+    this.channel.close();
+    this.seen.clear();
+    this.setMode('agent', null);
     this.setConversation(null);
     this.log.replaceChildren();
     this.showGreeting();
@@ -144,20 +158,24 @@ export class ChatWidget {
     this.input.value = '';
     this.grow();
     this.addMessage('user', text);
-    const typing = this.addTyping();
+    // A teammate (or the queue for one) answers in a live chat: no agent is working.
+    const typing = this.mode === 'agent' ? this.addTyping() : null;
     try {
       let ended = false;
       await this.api.send(text, this.state.conversationId, (e) => {
         if (e.event === 'reply.started' && e.data.conversationId) this.setConversation(e.data.conversationId);
+        else if (e.event === 'message.stored') ended = true;
         else if (e.event === 'reply.completed') {
           ended = true;
-          typing.remove();
+          typing?.remove();
           if (e.data.conversationId) this.setConversation(e.data.conversationId);
           this.addMessage('assistant', e.data.answer, e.data.runId ? { runId: e.data.runId, rating: null } : undefined);
+          this.afterReply(e.data.mode);
         } else if (e.event === 'reply.failed') {
           ended = true;
-          typing.remove();
+          typing?.remove();
           this.addNotice(e.data.message);
+          this.afterReply(e.data.mode);
         }
       });
       // The stream closed with neither an answer nor an error: the connection dropped mid-reply.
@@ -165,7 +183,7 @@ export class ChatWidget {
       // reloaded page show the stored answer.
       if (!ended) this.addNotice('The connection was lost. Reload the page to see the answer.');
     } catch (err) {
-      typing.remove();
+      typing?.remove();
       if (err instanceof WidgetRequestError && err.status === 404 && this.state.conversationId) {
         // The conversation is gone: the next message starts a new one.
         this.setConversation(null);
@@ -174,11 +192,97 @@ export class ChatWidget {
         this.addNotice(err instanceof WidgetRequestError ? err.message : 'Could not reach the assistant. Check your connection and try again.');
       }
     } finally {
-      typing.remove();
+      typing?.remove();
       this.busy = false;
       this.sendButton.disabled = false;
       this.input.focus();
     }
+  }
+
+  /** Opens the live channel when a reply says a teammate is, or is being, asked for. */
+  private afterReply(mode: LiveMode | undefined): void {
+    if (!mode || mode === 'agent' || !this.state.conversationId) return;
+    this.setMode(mode, null);
+    this.channel.open(this.state.conversationId);
+  }
+
+  /**
+   * Shows the state of the chat: the waiting line while nobody has joined, nothing extra otherwise.
+   *
+   * @param waitingSince - Epoch ms the wait started (a restored chat); the timer counts from it.
+   *   Left out, it counts from now, which is when a live wait has just started.
+   */
+  private setMode(mode: LiveMode, _member: LiveMember | null, waitingSince?: number): void {
+    this.mode = mode;
+    if (mode === 'waiting') this.showWaiting(waitingSince);
+    else this.hideWaiting();
+  }
+
+  private showWaiting(waitingSince?: number): void {
+    if (this.waitingLine) return;
+    const el = document.createElement('div');
+    el.className = 'waiting';
+    el.setAttribute('role', 'status');
+    // A clock skewed ahead of the server would count from the future; the draw clamps that to 0:00.
+    const since = waitingSince !== undefined && Number.isFinite(waitingSince) ? Math.min(waitingSince, Date.now()) : Date.now();
+    const draw = (): void => {
+      const s = Math.max(0, Math.floor((Date.now() - since) / 1000));
+      el.textContent = `Waiting for the team… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+    draw();
+    this.waitingTimer = setInterval(draw, 1000);
+    this.waitingLine = el;
+    this.log.appendChild(el);
+    this.log.scrollTop = this.log.scrollHeight;
+  }
+
+  private hideWaiting(): void {
+    if (this.waitingTimer) clearInterval(this.waitingTimer);
+    this.waitingTimer = null;
+    this.waitingLine?.remove();
+    this.waitingLine = null;
+  }
+
+  /** Draws one restored turn; teammate rows are remembered so the live stream does not repeat them. */
+  private addTurn(t: WidgetTurn): void {
+    if (t.role === 'member' || t.role === 'event') {
+      if (!this.seen.add(t.id)) return;
+      this.addLiveRow(t.role === 'member' ? { id: t.id, kind: 'member', content: t.content, name: t.name } : { id: t.id, kind: 'event', content: t.content });
+    } else {
+      this.addMessage(t.role, t.content, t.role === 'assistant' ? { runId: t.runId, rating: t.rating } : undefined);
+    }
+  }
+
+  /** A teammate's message (name above, initial in a circle) or a centred event line; always plain text. */
+  private addLiveRow(row: LiveRow): void {
+    const el = document.createElement('div');
+    if (row.kind === 'event') {
+      el.className = 'event';
+      el.textContent = row.content;
+    } else {
+      const name = row.name ?? 'Team';
+      el.className = 'msg member';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = (Array.from(name)[0] ?? '?').toUpperCase();
+      const body = document.createElement('div');
+      const mname = document.createElement('div');
+      mname.className = 'mname';
+      mname.textContent = name;
+      const mtext = document.createElement('div');
+      mtext.className = 'mtext';
+      mtext.textContent = row.content;
+      body.append(mname, mtext);
+      el.append(avatar, body);
+    }
+    this.append(el);
+  }
+
+  /** Adds a row to the log, above the waiting line while it shows, so that line stays last. */
+  private append(el: HTMLElement): void {
+    this.log.insertBefore(el, this.waitingLine);
+    this.log.scrollTop = this.log.scrollHeight;
   }
 
   private setConversation(id: string | null): void {
@@ -199,12 +303,11 @@ export class ChatWidget {
     el.className = `msg ${role === 'user' ? 'user' : 'bot'}`;
     if (role === 'user') el.textContent = text;
     else el.appendChild(renderAnswer(text, document));
-    this.log.appendChild(el);
+    this.append(el);
     if (rate) {
       const { runId } = rate;
-      this.log.appendChild(feedbackBar(document, rate.rating, (rating, comment) => this.api.feedback(runId, rating, comment)));
+      this.append(feedbackBar(document, rate.rating, (rating, comment) => this.api.feedback(runId, rating, comment)));
     }
-    this.log.scrollTop = this.log.scrollHeight;
   }
 
   private addNotice(text: string): void {
@@ -212,8 +315,7 @@ export class ChatWidget {
     el.className = 'notice';
     el.setAttribute('role', 'status');
     el.textContent = text;
-    this.log.appendChild(el);
-    this.log.scrollTop = this.log.scrollHeight;
+    this.append(el);
   }
 
   private addTyping(): HTMLElement {
@@ -221,8 +323,7 @@ export class ChatWidget {
     el.className = 'typing';
     el.setAttribute('aria-label', 'The assistant is writing');
     el.append(document.createElement('span'), document.createElement('span'), document.createElement('span'));
-    this.log.appendChild(el);
-    this.log.scrollTop = this.log.scrollHeight;
+    this.append(el);
     return el;
   }
 

@@ -294,6 +294,9 @@ describe('the Leads tab routes', () => {
     const next = await agent.get(`/api/v1/agents/${agentId}/leads?limit=1&cursor=${encodeURIComponent(page.body.nextCursor)}`).expect(200);
     expect(next.body.data.map((l: { id: string }) => l.id)).toEqual([a!.id]);
     await agent.get(`/api/v1/agents/${agentId}/leads?cursor=${a!.id}`).expect(400);
+    // Well formed but past the range Postgres timestamps hold.
+    const huge = Buffer.from(`9999999999999999999.${randomUUID()}`, 'utf8').toString('base64url');
+    await agent.get(`/api/v1/agents/${agentId}/leads?cursor=${huge}`).expect(400);
 
     await agent.delete(`/api/v1/agents/${agentId}/leads/${b!.id}`).expect(204);
     expect(await prisma.agentLead.findUnique({ where: { id: b!.id } })).toBeNull();

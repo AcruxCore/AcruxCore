@@ -32,6 +32,8 @@ const INTENTIONALLY_UNGATED = new Map<string, string>([
   ['POST /api/v1/trace-views', 'shared team furniture — see ViewsService'],
   ['PATCH /api/v1/trace-views/:id', 'shared team furniture — see ViewsService'],
   ['DELETE /api/v1/trace-views/:id', 'shared team furniture — see ViewsService'],
+  // Every member's open tab reports it; only owner, admin and editor ever count as Available.
+  ['POST /api/v1/live-chat/presence/heartbeat', 'any member reports activity; PresenceRepository filters roles'],
 ]);
 
 /** The domains this policy covers. Everything writable under them needs a gate. */
@@ -42,6 +44,7 @@ const COVERED = [
   '/api/v1/optimize',
   '/api/v1/eval-rules',
   '/api/v1/trace-views',
+  '/api/v1/live-chat',
 ];
 
 describe('route policy', () => {
@@ -113,6 +116,15 @@ describe('route policy', () => {
       'DELETE /api/v1/eval-rules/:id': 'requireRole(owner|admin)',
       'POST /api/v1/eval-rules/:id/preview': 'requireRole(owner|admin|editor)',
       'POST /api/v1/eval-rules/:id/to-dataset': 'requireRole(owner|admin|editor)',
+
+      // Live chat: going Available and acting on a chat is answering visitors, editor work.
+      // The heartbeat is every member's tab reporting activity; a viewer never counts.
+      'POST /api/v1/live-chat/presence': 'requireRole(owner|admin|editor)',
+      'POST /api/v1/live-chat/presence/heartbeat': 'ungated',
+      'POST /api/v1/live-chat/chats/:handoverId/take': 'requireRole(owner|admin|editor)',
+      'POST /api/v1/live-chat/chats/:handoverId/return': 'requireRole(owner|admin|editor)',
+      'POST /api/v1/live-chat/chats/:handoverId/close': 'requireRole(owner|admin|editor)',
+      'POST /api/v1/live-chat/chats/:handoverId/messages': 'requireRole(owner|admin|editor)',
     });
   });
 

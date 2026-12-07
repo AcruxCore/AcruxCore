@@ -5,6 +5,7 @@ import { closeRateLimitRedis } from '../shared/auth/rate-limit.storage';
 import { settleAuditWrites } from '../shared/audit';
 import { closeKbIngestQueue } from '../knowledge/ingest/ingest.queue';
 import { closeKbCrawlQueue } from '../knowledge/website/crawl.queue';
+import { closeLiveChatBus } from '../live-chat/events/live-chat-bus';
 import prisma from '../shared/db/client';
 
 /**
@@ -47,6 +48,7 @@ afterAll(async () => {
   await closeDigestQueue();
   await closeKbIngestQueue();
   await closeKbCrawlQueue();
+  await closeLiveChatBus();
   await closeRedisConnection();
   await closeRateLimitRedis();
   await prisma.$disconnect();

@@ -16,3 +16,4 @@ embedPublicRouter.get('/embed/:publicId/config', controller.config);
 embedPublicRouter.post('/embed/:publicId/messages', controller.message);
 embedPublicRouter.post('/embed/:publicId/feedback', controller.feedback);
 embedPublicRouter.get('/embed/:publicId/conversations/:cid', validateUuidParam('cid'), controller.conversation);
+embedPublicRouter.get('/embed/:publicId/conversations/:cid/events', validateUuidParam('cid'), controller.events);

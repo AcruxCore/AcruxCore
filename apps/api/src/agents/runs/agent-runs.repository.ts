@@ -1,6 +1,9 @@
 import { Prisma, type AgentConversation, type AgentRun } from '@prisma/client';
 import prisma from '../../shared/db/client';
 import type { ChatMessage } from '../../gateway/providers/types';
+import { HandoversRepository } from '../../live-chat/handovers/handovers.repository';
+import { firstName } from '../../live-chat/member-name';
+import { teamLine } from '../../live-chat/team-lines';
 
 /**
  * Most runs `historyFor` looks at. Far more than a replay budget can hold, so it only
@@ -8,8 +11,13 @@ import type { ChatMessage } from '../../gateway/providers/types';
  */
 const HISTORY_RUN_LIMIT = 200;
 
+/** Most live chat lines `historyFor` loads; the byte cap makes the exact cut. */
+const HISTORY_LIVE_LIMIT = 500;
+
 /** The only file that queries `agent_runs` and `agent_conversations`. */
 export class AgentRunsRepository {
+  constructor(private readonly handovers = new HandoversRepository()) {}
+
   /** @returns The new run, `running`. */
   async createRun(data: Prisma.AgentRunUncheckedCreateInput): Promise<AgentRun> {
     return prisma.agentRun.create({ data });
@@ -65,12 +73,34 @@ export class AgentRunsRepository {
    * side. The result is about `2 * maxBytes` at most; `capConversationHistory` makes the
    * exact cut.
    *
+   * The conversation's live chat lines are interleaved by time (a run's messages sit at its
+   * `started_at`, a line at its `created_at`): a visitor line is a `user` turn, a teammate line an
+   * `assistant` turn written `[<FirstName> from the team]: …`, and a `timed_out` event an
+   * `assistant` turn with the text the visitor saw. Other events are left out.
+   *
    * @param conversationId - The conversation.
    * @param maxBytes - The replay budget the caller will cap the result to.
    * @returns The messages, oldest first.
    */
   async historyFor(conversationId: string, maxBytes: number): Promise<ChatMessage[]> {
-    const rows = await prisma.$queryRaw<Array<{ messages: unknown }>>(Prisma.sql`
+    const [rows, live] = await Promise.all([this.runRows(conversationId, maxBytes), this.handovers.replayLines(conversationId, HISTORY_LIVE_LIMIT)]);
+    const items: Array<{ at: number; messages: ChatMessage[] }> = [
+      ...rows.map((r) => ({ at: r.started_at.getTime(), messages: r.messages as ChatMessage[] })),
+      ...live.map((l): { at: number; messages: ChatMessage[] } => ({
+        at: l.createdAt.getTime(),
+        messages: [
+          l.kind === 'visitor'
+            ? { role: 'user', content: l.content }
+            : { role: 'assistant', content: l.kind === 'member' ? teamLine(firstName(l.userDisplayName), l.content) : l.content },
+        ],
+      })),
+    ];
+    // Array#sort is stable, so equal times keep runs before live lines.
+    return items.sort((x, y) => x.at - y.at).flatMap((i) => i.messages);
+  }
+
+  private async runRows(conversationId: string, maxBytes: number): Promise<Array<{ started_at: Date; messages: unknown }>> {
+    return prisma.$queryRaw<Array<{ started_at: Date; messages: unknown }>>(Prisma.sql`
       WITH recent AS (
         SELECT id, started_at, CASE WHEN jsonb_typeof(messages) = 'array' THEN messages ELSE '[]'::jsonb END AS messages
         FROM agent_runs
@@ -99,12 +129,11 @@ export class AgentRunsRepository {
         FROM sized
         WINDOW newer AS (ORDER BY started_at DESC, id DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
       )
-      SELECT CASE WHEN newer_full + full_bytes <= ${maxBytes} THEN messages ELSE short END AS messages
+      SELECT started_at, CASE WHEN newer_full + full_bytes <= ${maxBytes} THEN messages ELSE short END AS messages
       FROM ranked
       WHERE newer_short < ${maxBytes}
       ORDER BY started_at ASC, id ASC
     `);
-    return rows.flatMap((r) => r.messages as ChatMessage[]);
   }
 
   /** @returns The new conversation. */
@@ -117,9 +146,30 @@ export class AgentRunsRepository {
     return prisma.agentConversation.findFirst({ where: { id, teamId, agentId, deletedAt: null } });
   }
 
-  /** @returns The agent's active conversations, most recently used first. */
-  async listConversations(teamId: string, agentId: string): Promise<AgentConversation[]> {
-    return prisma.agentConversation.findMany({ where: { teamId, agentId, deletedAt: null }, orderBy: { updatedAt: 'desc' }, take: 200 });
+  /**
+   * @returns The agent's active conversations, most recently used first, each with whether any
+   *   handover row exists for it (read in the same query, not one per conversation).
+   */
+  async listConversations(teamId: string, agentId: string): Promise<Array<AgentConversation & { hasLiveChat: boolean }>> {
+    const rows = await prisma.agentConversation.findMany({
+      where: { teamId, agentId, deletedAt: null },
+      orderBy: { updatedAt: 'desc' },
+      take: 200,
+      include: { handovers: { select: { id: true }, take: 1 } },
+    });
+    return rows.map(({ handovers, ...conv }) => ({ ...conv, hasLiveChat: handovers.length > 0 }));
+  }
+
+  /** @returns Whether any handover row exists for the conversation. */
+  async hasHandover(conversationId: string): Promise<boolean> {
+    return (await prisma.agentHandover.count({ where: { conversationId }, take: 1 })) > 0;
+  }
+
+  /** @returns The assigned teammate of a conversation (display name, else email), or null. */
+  async assigneeOf(assignedUserId: string | null): Promise<{ id: string; name: string } | null> {
+    if (!assignedUserId) return null;
+    const u = await prisma.user.findUnique({ where: { id: assignedUserId }, select: { id: true, displayName: true, email: true } });
+    return u ? { id: u.id, name: u.displayName?.trim() || u.email } : null;
   }
 
   /** @returns The conversation's runs, oldest first. */

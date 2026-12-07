@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { RatingSchema } from '../../../traces/feedback/feedback.types';
 import { isStorableText } from '../../runs/storable-text';
+import type { LiveChatMemberRef, LiveChatMode } from '../../../live-chat/live-chat.types';
 
 /** The header that carries the visitor's token. */
 export const VISITOR_HEADER = 'x-acrux-visitor';
@@ -50,6 +51,30 @@ export type WidgetFeedbackDto = z.infer<typeof WidgetFeedbackSchema>;
 
 /** One turn of a widget conversation as the visitor sees it. */
 export type WidgetTurn =
-  | { role: 'user'; content: string }
+  /** The visitor's message: a run's input, or a message sent during a live chat (only the latter has the stored row `id`). */
+  | { role: 'user'; content: string; id?: string }
   /** `runId` is what the visitor rates; `rating` is their thumb on it, or null. */
-  | { role: 'assistant'; content: string; runId: string; rating: number | null };
+  | { role: 'assistant'; content: string; runId: string; rating: number | null }
+  /** A teammate's message; `name` is their first name. */
+  | { role: 'member'; content: string; name: string; id: string }
+  /** A centred line such as "Sara joined the chat". */
+  | { role: 'event'; content: string; id: string };
+
+/** Response of `GET /embed/:publicId/conversations/:cid`. */
+export interface WidgetConversationDto {
+  /** Who answers now; the widget reopens its events stream when this is not `agent`. */
+  mode: LiveChatMode;
+  /** The teammate in the chat while `mode` is `human`; null otherwise. */
+  member: LiveChatMemberRef | null;
+  /** ISO time the current wait started while `mode` is `waiting`, for the widget's timer; null otherwise. */
+  waitingSince: string | null;
+  /** Runs and live chat lines merged by time, oldest first. */
+  messages: WidgetTurn[];
+}
+
+/** What the widget events stream sends; the event name is `type`. */
+export type WidgetStreamEvent =
+  /** The current mode: first on every stream, then on each change. `agent` ends the stream. */
+  | { type: 'mode'; mode: LiveChatMode; member?: LiveChatMemberRef }
+  /** A teammate's message or an event line (never the visitor's own messages). */
+  | { type: 'message'; id: string; kind: string; content: string; event?: string; member?: LiveChatMemberRef; createdAt: string };

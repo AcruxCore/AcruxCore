@@ -27,6 +27,11 @@ export const WIDGET_CSS = `
 .msg a { color: inherit; text-decoration: underline; }
 .bot { align-self: flex-start; background: #fff; border: 1px solid #e3e6ea; }
 .user { align-self: flex-end; background: var(--acx-accent); color: var(--acx-on-accent); white-space: pre-wrap; }
+.member { align-self: flex-start; display: flex; gap: 8px; align-items: flex-start; background: #fff; border: 1px solid #e3e6ea; }
+.avatar { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--acx-accent); color: var(--acx-on-accent); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.mname { font-size: 12px; font-weight: 600; color: #57606a; }
+.mtext { white-space: pre-wrap; }
+.event, .waiting { align-self: center; text-align: center; font-size: 12.5px; color: #6e7781; max-width: 90%; overflow-wrap: anywhere; }
 .typing { align-self: flex-start; display: flex; gap: 4px; padding: 12px; background: #fff; border: 1px solid #e3e6ea; border-radius: 12px; }
 .typing span { width: 6px; height: 6px; border-radius: 50%; background: #8b949e; animation: acx-blink 1.2s infinite; }
 .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }

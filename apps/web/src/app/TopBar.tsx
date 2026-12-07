@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { getTheme, toggleTheme, type Theme } from '@/lib/theme';
 import { Button } from '@/ui';
+import { AvailabilitySwitch } from '@/live-chat/AvailabilitySwitch';
 import { TeamSwitcher } from './TeamSwitcher';
 
-/** Top bar: team switcher, theme toggle, current user, sign out. */
+/** Top bar: team switcher, the live chat Available switch, docs, theme toggle, current user, sign out. */
 export function TopBar() {
   const { me, signOut } = useAuth();
   const navigate = useNavigate();
@@ -15,7 +16,8 @@ export function TopBar() {
     <header className="flex h-[52px] flex-none items-center gap-4 border-b border-line bg-bg/80 px-5 backdrop-blur">
       <TeamSwitcher />
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-none items-center gap-2 whitespace-nowrap">
+        <AvailabilitySwitch />
         <a
           href="https://docs.acruxcore.com"
           target="_blank"
@@ -32,7 +34,8 @@ export function TopBar() {
         >
           {theme === 'dark' ? '◐ dark' : '◑ light'}
         </button>
-        <span className="hidden text-[13px] text-muted sm:inline">{me?.user.email}</span>
+        {/* Wide screens only: with the live chat switch the bar no longer fits it at 1280 px. */}
+        <span className="hidden text-[13px] text-muted 2xl:inline">{me?.user.email}</span>
         <Button
           size="sm"
           variant="ghost"

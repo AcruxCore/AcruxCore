@@ -1,3 +1,5 @@
+import { readOrQuiet, STREAM_QUIET_MS } from '../lib/read-or-quiet';
+
 /** What the widget draws before the first message. */
 export interface WidgetConfig {
   title: string;
@@ -9,13 +11,48 @@ export interface WidgetConfig {
 export type ReplyEvent =
   | { event: 'reply.started'; data: { conversationId: string | null } }
   | { event: 'reply.working'; data: { step: number } }
-  | { event: 'reply.completed'; data: { conversationId: string | null; runId: string; answer: string } }
-  | { event: 'reply.failed'; data: { code: string; message: string } };
+  | { event: 'reply.completed'; data: { conversationId: string | null; runId: string; answer: string; mode?: LiveMode } }
+  | { event: 'reply.failed'; data: { code: string; message: string; mode?: LiveMode } }
+  /** The visitor's message was stored for a teammate: no run, no reply follows on this stream. */
+  | { event: 'message.stored'; data: { id: string } };
+
+/** Who answers the conversation: the agent, nobody yet (waiting for a teammate), or a teammate. */
+export type LiveMode = 'agent' | 'waiting' | 'human';
+
+/** The teammate in the chat; only the first name is ever sent. */
+export interface LiveMember {
+  firstName: string;
+}
+
+/** A row from the live events stream: a teammate's message or an event line. */
+export interface LiveMessage {
+  id: string;
+  kind: string;
+  content: string;
+  member?: LiveMember;
+  createdAt: string;
+}
+
+/** One event on the live stream, `mode` first. */
+export type LiveStreamEvent =
+  | { event: 'mode'; data: { mode: LiveMode; member?: LiveMember } }
+  | { event: 'message'; data: LiveMessage };
+
+/** A restored conversation. */
+export interface WidgetConversation {
+  mode: LiveMode;
+  member: LiveMember | null;
+  /** ISO time the current wait started, in `waiting` mode; null otherwise (and from an older API). */
+  waitingSince?: string | null;
+  messages: WidgetTurn[];
+}
 
 /** One turn of a restored conversation. An answer carries the id the visitor rates it by. */
 export type WidgetTurn =
-  | { role: 'user'; content: string }
-  | { role: 'assistant'; content: string; runId: string; rating: number | null };
+  | { role: 'user'; content: string; id?: string }
+  | { role: 'assistant'; content: string; runId: string; rating: number | null }
+  | { role: 'member'; content: string; name: string; id: string }
+  | { role: 'event'; content: string; id: string };
 
 /** A refusal the API answered with a JSON error before any reply event. */
 export class WidgetRequestError extends Error {
@@ -83,12 +120,51 @@ export class WidgetApi {
 
   /**
    * @param conversationId - A conversation this visitor started.
-   * @returns Its turns, oldest first.
+   * @returns Its turns, oldest first, and who answers now (`agent` when the API sends no mode).
    * @throws {WidgetRequestError} 404 when it is gone or not this visitor's.
    */
-  async conversation(conversationId: string): Promise<WidgetTurn[]> {
+  async conversation(conversationId: string): Promise<WidgetConversation> {
     const res = await fetch(`${this.base}/conversations/${encodeURIComponent(conversationId)}`, { headers: { 'X-Acrux-Visitor': this.visitor } });
-    return ((await this.json(res)) as { messages: WidgetTurn[] }).messages;
+    const body = (await this.json(res)) as Partial<WidgetConversation>;
+    return { mode: body.mode ?? 'agent', member: body.member ?? null, waitingSince: body.waitingSince ?? null, messages: body.messages ?? [] };
+  }
+
+  /**
+   * Reads the live chat stream until the server ends it (after mode `agent`) or `signal` aborts.
+   *
+   * @param conversationId - The visitor's conversation.
+   * @param onEvent - Called for each `mode` and `message` event.
+   * @param signal - Aborts the read.
+   * @param quietMs - Longest wait for any byte before the stream counts as dead (the server
+   *   pings every 15 s); tests shorten it.
+   * @throws {WidgetRequestError} When the API refuses the stream (404, 429).
+   * @throws {StreamQuietError} When the stream sends nothing for `quietMs`; the caller reconnects.
+   * @throws Network errors, when the connection drops; the caller reconnects.
+   */
+  async events(
+    conversationId: string,
+    onEvent: (e: LiveStreamEvent) => void,
+    signal?: AbortSignal,
+    quietMs: number = STREAM_QUIET_MS,
+  ): Promise<void> {
+    const res = await fetch(`${this.base}/conversations/${encodeURIComponent(conversationId)}/events`, {
+      headers: { 'X-Acrux-Visitor': this.visitor },
+      signal,
+    });
+    if (!res.ok || !res.body) {
+      await this.json(res);
+      return;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let carry = '';
+    for (;;) {
+      const { done, value } = await readOrQuiet(reader, quietMs);
+      if (done) break;
+      const parsed = parseSse(decoder.decode(value, { stream: true }), carry);
+      carry = parsed.carry;
+      for (const e of parsed.events) onEvent(e as LiveStreamEvent);
+    }
   }
 
   /**

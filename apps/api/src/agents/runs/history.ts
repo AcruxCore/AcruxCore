@@ -11,13 +11,16 @@ import { sliceWhole } from './storable-text';
  * @param rendered - The prompt version rendered with the run's variables.
  * @param history - Earlier turns, oldest first (may be empty).
  * @param message - The new user turn, when given.
+ * @param notes - System notes from the platform, placed right after the prompt's own system
+ *   message(s) and before the history, so a history cut never drops them.
  * @returns The full message list.
  */
-export function buildRunMessages(rendered: ChatMessage[], history: ChatMessage[], message?: string): ChatMessage[] {
+export function buildRunMessages(rendered: ChatMessage[], history: ChatMessage[], message?: string, notes: string[] = []): ChatMessage[] {
   const replayable = history.length ? sanitizeForReplay(history) : [];
   const firstNonSystem = rendered.findIndex((m) => m.role !== 'system');
   const splitAt = firstNonSystem === -1 ? rendered.length : firstNonSystem;
-  const out = [...rendered.slice(0, splitAt), ...replayable, ...rendered.slice(splitAt)];
+  const system: ChatMessage[] = notes.map((content) => ({ role: 'system', content }));
+  const out = [...rendered.slice(0, splitAt), ...system, ...replayable, ...rendered.slice(splitAt)];
   if (message !== undefined) out.push({ role: 'user', content: message });
   return out;
 }

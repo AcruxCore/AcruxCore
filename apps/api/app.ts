@@ -46,6 +46,7 @@ import { freePlanRouter } from './src/free-plan';
 import { websiteSetupRouter } from './src/website-setup';
 import { knowledgeRouter, documentsRouter, websiteRouter } from './src/knowledge';
 import { agentsRouter, agentRunsRouter, agentConversationsRouter, agentEmbedRouter, agentLeadsRouter, embedPublicRouter } from './src/agents';
+import { liveChatRouter } from './src/live-chat';
 import { errorMiddleware } from './src/shared/middleware';
 
 /**
@@ -174,6 +175,7 @@ export function createApp(): express.Application {
   app.use('/api/v1', agentRunsRouter);
   app.use('/api/v1', agentConversationsRouter);
   app.use('/api/v1', agentLeadsRouter);
+  app.use('/api/v1', liveChatRouter);
   app.use('/api/v1', agentEmbedRouter);
   // "Add an assistant to your website": POST /api/v1/website-setup(/discover)
   app.use('/api/v1', websiteSetupRouter);

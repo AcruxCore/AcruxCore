@@ -23,3 +23,4 @@ export * from './knowledge';
 export * from './agents';
 export * from './plan';
 export * from './website-setup';
+export * from './live-chat';

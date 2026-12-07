@@ -1,3 +1,10 @@
+/**
+ * Visitor messages allowed per IP per embed per hour while a conversation is `waiting` or
+ * `human`. Fixed, and counted apart from the agent's `messages_per_hour`: a chat with a person
+ * easily passes the agent limit, and these messages call no model.
+ */
+export const LIVE_MESSAGES_PER_HOUR = 120;
+
 /** The sliding window the per-visitor message limit counts over (one hour). */
 const WINDOW_MS = 3_600_000;
 
@@ -12,7 +19,7 @@ let lastSweepAt = 0;
  * window, so the real ceiling is the limit times the instance count. Moving both limiters to
  * Redis is open question Q3. The daily spend cap is the hard bound either way.
  *
- * @param key - `<embed id>:<client ip>`.
+ * @param key - `<embed id>:<client ip>`, or `<embed id>:live:<client ip>` for live chat messages.
  * @param max - Messages allowed in the trailing hour (at least 1).
  * @param now - Current time in ms; tests pass a fixed value.
  * @returns `ok: true` and the message is recorded, or `ok: false` with the seconds until the

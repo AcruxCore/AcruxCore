@@ -26,10 +26,11 @@ export function encodeLeadCursor(cursor: LeadCursor): string {
 
 /**
  * @param raw - A string from {@link encodeLeadCursor}.
- * @returns The position, or null when `raw` is not a cursor this API issued.
+ * @returns The position, or null when `raw` is not a cursor this API issued. At most 16 digits
+ *   (past the year 2286), so the time stays inside what Postgres can add to the epoch.
  */
 export function decodeLeadCursor(raw: string): LeadCursor | null {
   const [micros, id, extra] = Buffer.from(raw, 'base64url').toString('utf8').split('.');
-  if (extra !== undefined || !micros || !id || !/^\d{1,19}$/.test(micros) || !UUID.test(id)) return null;
+  if (extra !== undefined || !micros || !id || !/^\d{1,16}$/.test(micros) || !UUID.test(id)) return null;
   return { micros, id: id.toLowerCase() };
 }

@@ -30,6 +30,7 @@ import { KnowledgeDetailPage } from '@/knowledge/KnowledgeDetailPage';
 import { AgentListPage } from '@/agents/AgentListPage';
 import { AgentEditorPage } from '@/agents/AgentEditorPage';
 import { AgentChatPage } from '@/agents/AgentChatPage';
+import { LiveChatPage } from '@/live-chat/LiveChatPage';
 import { SecretsPage } from '@/secrets/SecretsPage';
 import { WebsiteSetupPage } from '@/onboarding/website/WebsiteSetupPage';
 import {
@@ -149,6 +150,7 @@ export function App() {
         <Route path="/agents/new" element={<AgentEditorPage />} />
         <Route path="/agents/:id" element={<AgentEditorPage />} />
         <Route path="/agents/:id/chat" element={<AgentChatPage />} />
+        <Route path="/live-chat" element={<LiveChatPage />} />
         <Route path="/gateway/tools" element={<Navigate to="/tools" replace />} />
         <Route path="/gateway/tools/analytics" element={<Navigate to="/tools?tab=analytics" replace />} />
         <Route path="/gateway/tools/:id" element={<LegacyToolRedirect />} />

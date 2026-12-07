@@ -20,10 +20,13 @@ export class SseWriter {
   /**
    * @param res - The Express response.
    * @param heartbeatMs - Heartbeat interval; `AGENT_SSE_HEARTBEAT_MS` overrides the default.
+   * @param onHeartbeat - Called after each ping is written (the live chat stream refreshes the
+   *   visitor's online marker with it); must not throw.
    */
   constructor(
     private readonly res: Response,
     private readonly heartbeatMs = Number(process.env.AGENT_SSE_HEARTBEAT_MS ?? DEFAULT_HEARTBEAT_MS),
+    private readonly onHeartbeat?: () => void,
   ) {
     res.on('close', () => {
       this.closed = true;
@@ -64,7 +67,9 @@ export class SseWriter {
     this.res.setHeader('X-Accel-Buffering', 'no');
     this.res.flushHeaders();
     this.timer = setInterval(() => {
-      if (!this.closed) this.res.write(': ping\n\n');
+      if (this.closed) return;
+      this.res.write(': ping\n\n');
+      this.onHeartbeat?.();
     }, this.heartbeatMs);
   }
 

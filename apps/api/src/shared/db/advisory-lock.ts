@@ -11,6 +11,8 @@ export const LockNamespace = {
   PromptName: 4272,
   /** A conversation (or a conversation-less run) saving leads: the key is its id. */
   LeadScope: 4273,
+  /** A conversation's live chat state (handover open, take, return, end): the key is its id. */
+  LiveChat: 4274,
 } as const;
 
 /** One of the numbers in {@link LockNamespace}. */

@@ -15,7 +15,7 @@ const OWN_UNTESTED = { id: 'c-own', provider: 'openai', label: 'Mine', keyLastFo
 const OWN_VERIFIED = { ...OWN_UNTESTED, verifiedAt: '2026-12-04T10:00:00.000Z' };
 
 /** `pending` never answers the connections request; `error` answers it with a 500. */
-async function renderSidebar(connections: unknown[] | 'pending' | 'error') {
+async function renderSidebar(connections: unknown[] | 'pending' | 'error', liveChat: { enabled: boolean; waiting: number } = { enabled: false, waiting: 0 }) {
   const fetched = vi.fn(async (url: string) => {
     if (url === '/api/v1/auth/me') return res({ user: { id: 'u', email: 'a@b.c', displayName: 'A' }, team: { id: 't', name: 'T' }, role: 'owner' });
     if (url === '/api/v1/gateway/connections') {
@@ -23,6 +23,12 @@ async function renderSidebar(connections: unknown[] | 'pending' | 'error') {
       if (connections === 'error') return { status: 500, ok: false, text: async () => JSON.stringify({ error: { code: 'INTERNAL', message: 'boom' } }) } as unknown as Response;
       return res(connections);
     }
+    if (url === '/api/v1/agents') return res({ data: [{ id: 'a1', name: 'Help desk', liveChat: liveChat.enabled }] });
+    if (url === '/api/v1/live-chat/chats?view=waiting') {
+      return res({ data: Array.from({ length: liveChat.waiting }, (_, i) => ({ handoverId: `h${i}` })), nextCursor: null });
+    }
+    // The live chat stream stays open for as long as the sidebar is shown.
+    if (url === '/api/v1/live-chat/events') return new Promise<Response>(() => {});
     throw new Error(`Unexpected fetch: ${url}`);
   });
   vi.stubGlobal('fetch', fetched);
@@ -81,5 +87,21 @@ describe('Sidebar locks', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(playgroundLocked()).toBe(true);
     expect(screen.getByTestId('sidebar-lock-legend')).toBeTruthy();
+  });
+});
+
+describe('Sidebar live chat', () => {
+  it('links to the Live chat page with the number of waiting chats', async () => {
+    await renderSidebar([OWN_VERIFIED], { enabled: true, waiting: 3 });
+    const link = screen.getByText('Live chat').closest('a');
+    expect(link?.getAttribute('href')).toBe('/live-chat');
+    await waitFor(() => expect(screen.getByLabelText('3 chats waiting')).toBeTruthy());
+  });
+
+  it('shows no count when no agent has live chat on', async () => {
+    await renderSidebar([OWN_VERIFIED], { enabled: false, waiting: 0 });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Live chat')).toBeTruthy();
+    expect(screen.queryByLabelText(/chats waiting/)).toBeNull();
   });
 });

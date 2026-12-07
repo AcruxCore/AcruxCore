@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AgentRun } from '@prisma/client';
 import type { ChatMessage } from '../../gateway/providers/types';
 import type { GatewayCallContext } from '../../gateway/completions/completions.types';
+import type { LiveChatMode } from '../../live-chat/live-chat.types';
 import { holdsOnlyStorableText, isStorableText, sliceWhole } from './storable-text';
 
 /** Longest a run may take, start to finish (300 s). */
@@ -100,8 +101,19 @@ export type AgentRunEvent =
   | { type: 'run.started'; runId: string; traceId: string; conversationId: string | null }
   | { type: 'step.llm'; step: number; content: string | null; toolCalls: Array<{ name: string; arguments: string }> }
   | { type: 'step.tool'; step: number; name: string; ok: boolean; preview: string }
-  | { type: 'run.completed'; run: AgentRunDto }
-  | { type: 'run.failed'; run: AgentRunDto; error: { code: string; message: string } };
+  | {
+      type: 'run.completed';
+      run: AgentRunDto;
+      /** The conversation's live chat mode once the run ended (a `request_human` call may change it); null without a conversation. */
+      conversationMode: LiveChatMode | null;
+    }
+  | {
+      type: 'run.failed';
+      run: AgentRunDto;
+      error: { code: string; message: string };
+      /** As on `run.completed`: a `request_human` call may have opened a handover before the failure. */
+      conversationMode: LiveChatMode | null;
+    };
 
 const PREVIEW_CHARS = 300;
 

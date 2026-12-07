@@ -270,6 +270,40 @@ describe('AgentEditorPage lead capture', () => {
     expect(body['leadSettings']).toBeUndefined();
   });
 
+  it('saves the live chat switch and wait limit with the agent, and warns while lead capture is off', async () => {
+    const calls = setup();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Live chat with your team' }));
+    expect(screen.getByText("Visitors who miss your team can't leave their contact details.")).toBeTruthy();
+    fireEvent.click(screen.getByTestId('lead-capture-enabled'));
+    expect(screen.queryByText("Visitors who miss your team can't leave their contact details.")).toBeNull();
+    fireEvent.change(screen.getByLabelText('Wait limit (seconds)'), { target: { value: '90' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((x) => x.method === 'PATCH')).toBe(true));
+    const body = calls.find((x) => x.method === 'PATCH')!.body as Record<string, unknown>;
+    expect(body['liveChat']).toBe(true);
+    expect(body['liveChatWaitSeconds']).toBe(90);
+  });
+
+  it('lists request_human as a built-in tool while live chat is on', async () => {
+    setup({ agent: { ...AGENT, liveChat: true, liveChatWaitSeconds: 120 } });
+    expect(await screen.findByText('request_human')).toBeTruthy();
+    cleanup();
+    setup();
+    await screen.findByRole('switch', { name: 'Live chat with your team' });
+    expect(screen.queryByText('request_human')).toBeNull();
+  });
+
+  it('does not save a wait limit outside 30-600 and says why', async () => {
+    const calls = setup();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Live chat with your team' }));
+    fireEvent.change(screen.getByLabelText('Wait limit (seconds)'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Fix the wait limit under Live chat with your team.')).toBeTruthy();
+    expect(screen.getByText('Enter a whole number of seconds from 30 to 600.')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls.some((x) => x.method === 'PATCH')).toBe(false);
+  });
+
   it('keeps a saved field’s key when its label is corrected, and derives a new field’s key from its label', async () => {
     const calls = setup({ agent: LEAD_AGENT });
     fireEvent.change(await screen.findByLabelText('Label'), { target: { value: 'Company' } });

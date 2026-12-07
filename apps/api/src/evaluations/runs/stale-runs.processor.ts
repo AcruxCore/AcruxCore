@@ -1,7 +1,8 @@
 import { RunsRepository } from './runs.repository';
 import { reapStaleAgentRuns } from '../../agents/runs/stale-agent-runs';
 import { notifyRunFinished } from './finalize.processor';
-import { REAP_STALE_AGENT_RUNS_JOB, REAP_STALE_RUNS_JOB, type StaleRunsJobData } from './stale-runs.queue';
+import { processLiveChatSweep } from '../../live-chat/sweep/live-chat-sweep';
+import { LIVE_CHAT_SWEEP_JOB, REAP_STALE_AGENT_RUNS_JOB, REAP_STALE_RUNS_JOB, type StaleRunsJobData } from './stale-runs.queue';
 
 const runsRepo = new RunsRepository();
 
@@ -77,6 +78,14 @@ export async function processStaleRunsJob(
     // Server-side agent runs are not queue jobs, but a crash can strand them the same way.
     const agentRuns = await reapStaleAgentRuns(now);
     if (agentRuns > 0) console.warn(`[stale-runs] failed ${agentRuns} abandoned agent run(s)`);
+    return;
+  }
+
+  if (name === LIVE_CHAT_SWEEP_JOB) {
+    const r = await processLiveChatSweep(now);
+    if (r.timedOut + r.visitorLeft + r.idleClosed > 0) {
+      console.warn(`[live-chat-sweep] ended ${r.timedOut} timed out, ${r.visitorLeft} abandoned, ${r.idleClosed} idle chat(s)`);
+    }
     return;
   }
 

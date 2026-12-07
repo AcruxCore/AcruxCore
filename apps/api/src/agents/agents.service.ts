@@ -10,6 +10,10 @@ import { resolveAgentTools, type AgentBoundTool } from './agent-tools';
 import { baseToolName } from './kb-tool-name';
 import type { AgentDto, AgentWithRelations, CreateAgentDto, KnowledgeBaseRef, UpdateAgentDto } from './agents.types';
 import { LEAD_TOOL_NAME, parseLeadSettings } from './leads/leads.types';
+// Concrete files, not the live-chat barrel: this module is imported by the agent runner, which
+// apps/worker loads, so it must stay Express-free.
+import { HandoversService } from '../live-chat/handovers/handovers.service';
+import { REQUEST_HUMAN_TOOL_NAME } from '../live-chat/handovers/request-human-tool';
 
 /**
  * Agent definitions: a prompt alias, an optional model override, a step limit and up to
@@ -22,6 +26,7 @@ export class AgentsService {
     private readonly kbRepo = new KnowledgeRepository(),
     private readonly decisions = new DecisionService(),
     private readonly reranker = new RerankService(),
+    private readonly handovers = new HandoversService(),
   ) {}
 
   /**
@@ -82,6 +87,7 @@ export class AgentsService {
       knowledgeBases:
         dto.knowledgeBases ?? current.knowledgeBases.map(toRef),
       leadCapture: dto.leadCapture ?? current.leadCapture,
+      liveChat: dto.liveChat ?? current.liveChat,
     };
     await this.assertRefs(teamId, merged, dto.modelId !== undefined);
     if (dto.knowledgeBases) {
@@ -90,16 +96,24 @@ export class AgentsService {
     }
     const { knowledgeBases, ...fields } = dto;
     if (!(await this.repo.update(id, fields, knowledgeBases))) throw nameTaken(dto.name ?? current.name);
+    // After the save, so a `request_human` call still under way either committed first (and is
+    // ended here) or waits on the agent row and sees live chat off. Not only on a true→false
+    // change: if a previous save committed but its endings failed, sending `liveChat: false`
+    // again heals it. A no-op when nothing is active.
+    if (dto.liveChat === false) await this.handovers.endAllForAgent(teamId, id, 'closed_by_member');
     if (userId) void audit(prisma, { teamId, actorId: userId, event: 'agent_updated', metadata: { agentId: id, fields: Object.keys(dto) } });
     return this.get(teamId, id);
   }
 
   /**
+   * Soft-deletes the agent, then ends its open live chats (the handover rows are kept).
+   *
    * @throws {NotFoundError} Absent, deleted or another team's.
    */
   async remove(teamId: string, userId: string | null, id: string): Promise<void> {
     const current = await this.load(teamId, id);
     await this.repo.softDelete(id);
+    await this.handovers.endAllForAgent(teamId, id, 'closed_by_member');
     if (userId) void audit(prisma, { teamId, actorId: userId, event: 'agent_deleted', metadata: { agentId: id, name: current.name } });
   }
 
@@ -120,7 +134,14 @@ export class AgentsService {
    */
   private async assertRefs(
     teamId: string,
-    ref: { promptId: string; promptAlias: string; modelId: string | null; knowledgeBases: KnowledgeBaseRef[]; leadCapture: boolean },
+    ref: {
+      promptId: string;
+      promptAlias: string;
+      modelId: string | null;
+      knowledgeBases: KnowledgeBaseRef[];
+      leadCapture: boolean;
+      liveChat: boolean;
+    },
     checkModelKind: boolean,
   ): Promise<void> {
     if (!(await this.repo.findPrompt(teamId, ref.promptId))) throw new NotFoundError('Prompt not found.');
@@ -147,7 +168,7 @@ export class AgentsService {
       ids.map((id) => kbs.find((k) => k.id === id)!),
       bound.map((t) => t.function.name),
     );
-    if (ref.leadCapture) assertNoLeadToolClash(bound.map((t) => t.function.name));
+    assertNoReservedToolClash(bound.map((t) => t.function.name), ref);
   }
 
   /**
@@ -217,6 +238,11 @@ export class AgentsService {
         `A tool bound to this prompt is named ${LEAD_TOOL_NAME}, the name of the lead capture tool, so every run of this agent fails. Rename that tool or turn Collect leads off.`,
       );
     }
+    if (row.liveChat && tools.some((t) => t.function.name === REQUEST_HUMAN_TOOL_NAME)) {
+      warnings.push(
+        `A tool bound to this prompt is named ${REQUEST_HUMAN_TOOL_NAME}, the name of the live chat tool, so every website widget message fails. Rename that tool or turn live chat off.`,
+      );
+    }
     return {
       id: row.id,
       name: row.name,
@@ -240,6 +266,8 @@ export class AgentsService {
       tools: tools.map((t) => ({ name: t.function.name, executorType: t.executorType, versionNumber: t.versionNumber })),
       leadCapture: row.leadCapture,
       leadSettings: parseLeadSettings(row.leadSettings),
+      liveChat: row.liveChat,
+      liveChatWaitSeconds: row.liveChatWaitSeconds,
       warnings,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -288,18 +316,27 @@ export function assertNoToolNameClash(bases: Array<{ name: string; kind: 'docume
 }
 
 /**
- * Refuses lead capture while the prompt binds its own tool named `capture_lead`: the model
- * would be offered two tools with one name. Knowledge-base tool names (`search_`/`query_`)
- * can never be that name.
+ * Refuses a built-in tool the agent switches on while the prompt binds its own tool of that
+ * name (`capture_lead` for lead capture, `request_human` for live chat): the model would be
+ * offered two tools with one name. Knowledge-base tool names (`search_`/`query_`) can never be
+ * either name.
  *
  * @param boundToolNames - Function names of the prompt's bound tools.
- * @throws {ConflictError} 409 `AGENT_TOOL_NAME_CLASH`.
+ * @param on - Which built-in tools apply. The runner passes `liveChat` true only for runs that
+ *   are offered `request_human` (widget runs); saving an agent passes its switch.
+ * @throws {ConflictError} 409 `AGENT_TOOL_NAME_CLASH` naming the clashing tool.
  */
-export function assertNoLeadToolClash(boundToolNames: string[]): void {
-  if (boundToolNames.includes(LEAD_TOOL_NAME)) {
+export function assertNoReservedToolClash(boundToolNames: string[], on: { leadCapture: boolean; liveChat: boolean }): void {
+  if (on.leadCapture && boundToolNames.includes(LEAD_TOOL_NAME)) {
     throw new ConflictError(
       'AGENT_TOOL_NAME_CLASH',
       `Lead capture adds a tool named ${LEAD_TOOL_NAME}, which is already the name of a tool bound to the prompt. Rename that tool or turn lead capture off.`,
+    );
+  }
+  if (on.liveChat && boundToolNames.includes(REQUEST_HUMAN_TOOL_NAME)) {
+    throw new ConflictError(
+      'AGENT_TOOL_NAME_CLASH',
+      `Live chat adds a tool named ${REQUEST_HUMAN_TOOL_NAME}, which is already the name of a tool bound to the prompt. Rename that tool or turn live chat off.`,
     );
   }
 }

@@ -14,6 +14,8 @@ import { AgentEmbedTab } from './AgentEmbedTab';
 import { KnowledgeSection } from './builder/KnowledgeSection';
 import { AgentLeadsTab } from './leads/AgentLeadsTab';
 import { LeadCaptureSection } from './leads/LeadCaptureSection';
+import { LiveChatSection } from './live-chat/LiveChatSection';
+import { LIVE_CHAT_WAIT_DEFAULT, liveChatWaitError } from './live-chat/wait-limit';
 
 const TABS: TabItem[] = [
   { value: 'settings', label: 'Settings' },
@@ -24,7 +26,7 @@ const TABS: TabItem[] = [
 
 /**
  * `/agents/new` and `/agents/:id`: the agent builder (name, prompt, model and the knowledge
- * bases it searches or queries, lead capture), its tools, its runs, its leads and its website widget.
+ * bases it searches or queries, lead capture, live chat), its tools, its runs, its leads and its website widget.
  */
 export function AgentEditorPage() {
   const { id = '' } = useParams();
@@ -150,12 +152,21 @@ function ToolsPanel({ agent }: { agent: Agent }) {
           ))}
         </ul>
       )}
-      {agent.leadCapture && (
+      {(agent.leadCapture || agent.liveChat) && (
         <ul className="flex flex-col gap-1.5">
-          <li className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
-            <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">capture_lead</span>
-            <Badge tone="muted">built-in</Badge>
-          </li>
+          {agent.leadCapture && (
+            <li className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">capture_lead</span>
+              <Badge tone="muted">built-in</Badge>
+            </li>
+          )}
+          {/* Offered on website conversations only, like the switch says. */}
+          {agent.liveChat && (
+            <li className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">request_human</span>
+              <Badge tone="muted">built-in</Badge>
+            </li>
+          )}
         </ul>
       )}
       {agent.knowledgeBases.length > 0 && (
@@ -204,6 +215,8 @@ function AgentForm({ agent }: { agent?: Agent }) {
   );
   const [leadCapture, setLeadCapture] = useState(agent?.leadCapture ?? false);
   const [leadSettings, setLeadSettings] = useState<LeadSettings>(agent?.leadSettings ?? { contact: 'email', fields: [] });
+  const [liveChat, setLiveChat] = useState(agent?.liveChat ?? false);
+  const [liveChatWait, setLiveChatWait] = useState(String(agent?.liveChatWaitSeconds ?? LIVE_CHAT_WAIT_DEFAULT));
   const [error, setError] = useState<string | null>(null);
   const [cardErrors, setCardErrors] = useState<Record<string, CardErrors>>({});
   const aliases = useAliases(promptId);
@@ -216,6 +229,11 @@ function AgentForm({ agent }: { agent?: Agent }) {
     e.preventDefault();
     setError(null);
     setCardErrors({});
+    // The field already says what is wrong; the API would only answer 400.
+    if (liveChat && liveChatWaitError(liveChatWait)) {
+      setError('Fix the wait limit under Live chat with your team.');
+      return;
+    }
     const body = {
       name: name.trim(),
       description: description.trim(),
@@ -228,6 +246,9 @@ function AgentForm({ agent }: { agent?: Agent }) {
       // Only while the switch is on: its fields are hidden when off, so an unfinished one must
       // not block the save. The stored settings stay as they were.
       ...(leadCapture ? { leadSettings } : {}),
+      liveChat,
+      // Same rule: the wait limit is hidden while live chat is off.
+      ...(liveChat ? { liveChatWaitSeconds: Number(liveChatWait) } : {}),
     };
     try {
       if (agent) {
@@ -334,6 +355,14 @@ function AgentForm({ agent }: { agent?: Agent }) {
           onSettingsChange={setLeadSettings}
           savedKeys={(agent?.leadSettings?.fields ?? []).map((f) => f.key)}
           canWrite={canWrite}
+        />
+
+        <LiveChatSection
+          enabled={liveChat}
+          onEnabledChange={setLiveChat}
+          waitSeconds={liveChatWait}
+          onWaitSecondsChange={setLiveChatWait}
+          leadCapture={leadCapture}
         />
       </fieldset>
 

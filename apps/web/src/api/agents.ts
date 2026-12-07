@@ -86,6 +86,10 @@ export interface Agent {
   /** Whether runs offer the model the built-in `capture_lead` tool. */
   leadCapture: boolean;
   leadSettings: LeadSettings;
+  /** Whether the built-in `request_human` tool is offered (live handover to the team). */
+  liveChat: boolean;
+  /** Seconds a visitor waits for a teammate before the chat falls back (30-600). */
+  liveChatWaitSeconds: number;
   /** Why the agent cannot run as configured. */
   warnings: string[];
   createdAt: string;
@@ -104,6 +108,8 @@ export interface AgentInput {
   leadCapture?: boolean;
   /** Replaces the whole settings object. */
   leadSettings?: LeadSettings;
+  liveChat?: boolean;
+  liveChatWaitSeconds?: number;
 }
 
 /** One step of a run. */
@@ -143,6 +149,23 @@ export interface AgentConversation {
   source: 'website' | 'app';
   createdAt: string;
   updatedAt: string;
+  /** Whether a live chat handover was ever requested here; drives the "Website · Team" label. */
+  hasLiveChat: boolean;
+}
+
+/** Handover mode of a conversation. */
+export type LiveChatMode = 'agent' | 'waiting' | 'human';
+
+/** One stored live chat line: a visitor or teammate message, or an `event` row. */
+export interface LiveMessage {
+  id: string;
+  kind: 'visitor' | 'member' | 'event';
+  /** For `event` rows: what happened (`member_joined`, `timed_out`, ...); else null. */
+  event: string | null;
+  content: string;
+  /** The teammate's full display name; null when the row has none. */
+  name: string | null;
+  createdAt: string;
 }
 
 /** Events a streamed run sends, in order. */
@@ -211,11 +234,24 @@ export function useAgentConversations(id: string) {
   });
 }
 
-/** One conversation with its runs, oldest first. */
+/**
+ * One conversation with its runs, oldest first, and its live chat: mode, assignee, live rows, and
+ * `activeHandoverId`, the open or taken handover that take, return, close and messages act on
+ * (null when none).
+ */
 export function useAgentConversation(id: string, cid: string | null) {
   return useQuery({
     queryKey: keys.agentConversation(id, cid ?? ''),
-    queryFn: () => api<AgentConversation & { runs: AgentRun[] }>(`/agents/${id}/conversations/${cid}`),
+    queryFn: () =>
+      api<
+        AgentConversation & {
+          runs: AgentRun[];
+          mode: LiveChatMode;
+          assignee: { id: string; name: string } | null;
+          activeHandoverId: string | null;
+          liveMessages: LiveMessage[];
+        }
+      >(`/agents/${id}/conversations/${cid}`),
     enabled: !!id && !!cid,
   });
 }

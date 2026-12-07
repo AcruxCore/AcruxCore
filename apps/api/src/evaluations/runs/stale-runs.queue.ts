@@ -16,6 +16,12 @@ export const REAP_STALE_RUNS_JOB = 'reap-stale-runs';
 export const REAP_STALE_AGENT_RUNS_JOB = 'reap-stale-agent-runs';
 
 /**
+ * Job name of the repeatable sweep that ends live chats: waiting ones past their wait limit or
+ * whose visitor left, and taken ones idle for 30 minutes. Runs every 10 seconds, always.
+ */
+export const LIVE_CHAT_SWEEP_JOB = 'live-chat-sweep';
+
+/**
  * The sweep job's payload. Empty by design: the cutoff is computed from the moment
  * the job runs, so nothing can go stale while a job waits in the queue.
  */
@@ -54,7 +60,7 @@ export async function closeStaleRunsQueue(): Promise<void> {
 
 /**
  * Registers the stale-run sweep repeatable jobs: the eval-run sweep (or removes it), and
- * always the abandoned agent-run sweep, both on `config.cron`.
+ * always the abandoned agent-run sweep, both on `config.cron`, and always the live chat sweep (every 10 s).
  *
  * Existing entries for these job names are removed first, on every boot, for the
  * same reasons as `registerRetentionSchedule`: BullMQ keys a repeatable job by
@@ -70,13 +76,15 @@ export async function registerStaleRunSchedule(config: { enabled: boolean; cron:
   const queue = getStaleRunsQueue();
 
   for (const entry of await queue.getRepeatableJobs()) {
-    if (entry.name === REAP_STALE_RUNS_JOB || entry.name === REAP_STALE_AGENT_RUNS_JOB) {
+    if (entry.name === REAP_STALE_RUNS_JOB || entry.name === REAP_STALE_AGENT_RUNS_JOB || entry.name === LIVE_CHAT_SWEEP_JOB) {
       await queue.removeRepeatableByKey(entry.key);
     }
   }
 
   const repeat = { repeat: { pattern: config.cron, tz: 'UTC' }, removeOnComplete: 20, removeOnFail: 20 };
   await queue.add(REAP_STALE_AGENT_RUNS_JOB, {} as StaleRunsJobData, repeat);
+  // Not on `config.cron`: a visitor waits on this, so it runs every 10 seconds regardless.
+  await queue.add(LIVE_CHAT_SWEEP_JOB, {} as StaleRunsJobData, { repeat: { every: 10_000 }, removeOnComplete: 20, removeOnFail: 20 });
   if (!config.enabled) return false;
 
   await queue.add(REAP_STALE_RUNS_JOB, {} as StaleRunsJobData, repeat);

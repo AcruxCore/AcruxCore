@@ -17,6 +17,9 @@ const knowledgeBases = z
   .array(KnowledgeBaseRefSchema)
   .max(MAX_AGENT_KNOWLEDGE_BASES, `An agent can search at most ${MAX_AGENT_KNOWLEDGE_BASES} knowledge bases.`);
 
+/** Seconds a visitor may wait for a teammate: 30 to 600, whole numbers. */
+const LIVE_CHAT_WAIT = z.number().int().min(30).max(600);
+
 /** Body of `POST /agents`. */
 export const CreateAgentSchema = z.object({
   name: z.string().trim().min(1, 'name is required').max(100),
@@ -29,6 +32,10 @@ export const CreateAgentSchema = z.object({
   /** Adds the built-in `capture_lead` tool to every run (phase-6 FAQ Q21). */
   leadCapture: z.boolean().default(false),
   leadSettings: LeadSettingsSchema.optional(),
+  /** Adds the built-in `request_human` tool, so a visitor can be passed to a teammate. */
+  liveChat: z.boolean().default(false),
+  /** Seconds a visitor waits for a teammate before the handover times out. */
+  liveChatWaitSeconds: LIVE_CHAT_WAIT.default(120),
 });
 export type CreateAgentDto = z.infer<typeof CreateAgentSchema>;
 
@@ -44,6 +51,8 @@ export const UpdateAgentSchema = z.object({
   leadCapture: z.boolean().optional(),
   /** Replaces the whole settings object; may be saved while `leadCapture` is off. */
   leadSettings: LeadSettingsSchema.optional(),
+  liveChat: z.boolean().optional(),
+  liveChatWaitSeconds: LIVE_CHAT_WAIT.optional(),
 });
 export type UpdateAgentDto = z.infer<typeof UpdateAgentSchema>;
 
@@ -103,6 +112,10 @@ export interface AgentDto {
   leadCapture: boolean;
   /** The contact method and custom fields that shape `capture_lead`. */
   leadSettings: LeadSettings;
+  /** Whether runs offer the model the built-in `request_human` tool. */
+  liveChat: boolean;
+  /** Seconds a visitor waits for a teammate before the handover times out. */
+  liveChatWaitSeconds: number;
   /** Reasons the agent cannot run as configured (a `client` tool, a tool that no longer resolves). */
   warnings: string[];
   createdAt: string;

@@ -182,7 +182,7 @@ describe('POST /embed/:publicId/messages', () => {
     expect(events[0].event).toBe('reply.started');
     const done = events.find((e) => e.event === 'reply.completed')!;
     expect(done.data.answer).toBe(ANSWER);
-    expect(Object.keys(done.data).sort()).toEqual(['answer', 'conversationId', 'runId']);
+    expect(Object.keys(done.data).sort()).toEqual(['answer', 'conversationId', 'mode', 'runId']);
     expect(res.text).not.toContain('CHUNKTEXT');
     expect(res.text).not.toContain('SYSTEMTEXT');
     expect(res.text).not.toMatch(/traceId|costUsd|search_docs/);
@@ -225,7 +225,7 @@ describe('POST /embed/:publicId/messages', () => {
     const cid = events.find((e) => e.event === 'reply.completed')!.data.conversationId;
     const mine = await request(app).get(`/api/v1/embed/${publicId}/conversations/${cid}`).set('Origin', SITE).set('X-Acrux-Visitor', token).expect(200);
     const runId = events.find((e) => e.event === 'reply.completed')!.data.runId;
-    expect(mine.body).toEqual({ messages: [{ role: 'user', content: 'Refund?' }, { role: 'assistant', content: ANSWER, runId, rating: null }] });
+    expect(mine.body).toEqual({ mode: 'agent', member: null, waitingSince: null, messages: [{ role: 'user', content: 'Refund?' }, { role: 'assistant', content: ANSWER, runId, rating: null }] });
     await request(app).get(`/api/v1/embed/${publicId}/conversations/${cid}`).set('Origin', SITE).set('X-Acrux-Visitor', visitor()).expect(404);
   });
 

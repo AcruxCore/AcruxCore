@@ -77,6 +77,7 @@ interface Fixture {
   conversationId: string;
   agentRunId: string;
   leadId: string;
+  handoverId: string;
   teamId: string;
   userId: string;
 }
@@ -262,6 +263,20 @@ async function buildFixture(a: AuthedAgent, tag: string, upstreamUrl: string): P
     .expect(200);
   const leads = await a.agent.get(`/api/v1/agents/${agentRow.body.id}/leads`).expect(200);
   expect(leads.body.data).toHaveLength(1);
+  // A live chat handover: a widget visitor asks for a person while nobody is Available, which
+  // records a missed one (the upstream calls request_human for an "xt-human" message).
+  await a.agent.patch(`/api/v1/agents/${agentRow.body.id}`).send({ liveChat: true }).expect(200);
+  const embed = await a.agent
+    .put(`/api/v1/agents/${agentRow.body.id}/embed`)
+    .send({ enabled: true, allowedDomains: ['xt.example.com'] })
+    .expect(200);
+  await a.agent
+    .post(`/api/v1/embed/${embed.body.publicId}/messages`)
+    .set({ origin: 'https://xt.example.com', 'x-acrux-visitor': `v_${randomUUID().replace(/-/g, '')}` })
+    .send({ message: `xt-human ${tag}, a person please` })
+    .expect(200);
+  const missed = await a.agent.get('/api/v1/live-chat/chats?view=missed').expect(200);
+  expect(missed.body.data).toHaveLength(1);
 
   return {
     promptId: prompt.body.id,
@@ -294,6 +309,7 @@ async function buildFixture(a: AuthedAgent, tag: string, upstreamUrl: string): P
     conversationId: agentRun.body.conversationId,
     agentRunId: agentRun.body.id,
     leadId: leads.body.data[0].id,
+    handoverId: missed.body.data[0].handoverId,
     teamId: a.teamId,
     userId: a.userId,
   };
@@ -338,6 +354,11 @@ function probesFor(a: Fixture, b: Fixture): Record<string, Probe> {
     'GET /api/v1/agents/:id/leads': { url: `/api/v1/agents/${a.agentId}/leads` },
     'PATCH /api/v1/agents/:id/leads/:leadId': { url: `/api/v1/agents/${a.agentId}/leads/${a.leadId}`, body: { status: 'closed' } },
     'DELETE /api/v1/agents/:id/leads/:leadId': { url: `/api/v1/agents/${a.agentId}/leads/${a.leadId}` },
+
+    'POST /api/v1/live-chat/chats/:handoverId/take': { url: `/api/v1/live-chat/chats/${a.handoverId}/take` },
+    'POST /api/v1/live-chat/chats/:handoverId/return': { url: `/api/v1/live-chat/chats/${a.handoverId}/return` },
+    'POST /api/v1/live-chat/chats/:handoverId/close': { url: `/api/v1/live-chat/chats/${a.handoverId}/close` },
+    'POST /api/v1/live-chat/chats/:handoverId/messages': { url: `/api/v1/live-chat/chats/${a.handoverId}/messages`, body: { content: 'taken' } },
 
     'GET /api/v1/knowledge-bases/:id': { url: `/api/v1/knowledge-bases/${a.kbId}` },
     'PATCH /api/v1/knowledge-bases/:id': { url: `/api/v1/knowledge-bases/${a.kbId}`, body: { name: 'taken' } },
@@ -588,6 +609,10 @@ const NOT_AN_OBJECT_LOOKUP = new Map<string, string>([
     'public widget route: a conversation is returned only to the visitor token that started it — covered by embed-public.test.ts',
   ],
   [
+    'GET /api/v1/embed/:publicId/conversations/:cid/events',
+    'public widget route: the live chat stream is opened only for the visitor token that started the conversation — covered by widget-live.test.ts',
+  ],
+  [
     'POST /api/v1/embed/:publicId/feedback',
     'public widget route: feedback is accepted only on an answer this embed gave the same visitor token — covered by embed-public.test.ts',
   ],
@@ -646,6 +671,30 @@ describe('cross-tenant object access', () => {
       const body = (raw ? JSON.parse(raw) : {}) as { messages?: Array<{ role: string; content: unknown }> };
       const lastMsg = body.messages?.[body.messages.length - 1];
       const email = lastMsg?.role === 'user' ? /lead-[ab]@xt\.test/.exec(String(lastMsg.content))?.[0] : undefined;
+      const wantsHuman = lastMsg?.role === 'user' && String(lastMsg.content).includes('xt-human');
+      if (wantsHuman) {
+        res.end(
+          JSON.stringify({
+            id: 'chatcmpl-xt-human',
+            object: 'chat.completion',
+            created: Math.floor(Date.now() / 1000),
+            model: 'gpt-4o-mini',
+            choices: [
+              {
+                index: 0,
+                message: {
+                  role: 'assistant',
+                  content: null,
+                  tool_calls: [{ id: 'call_xt_human', type: 'function', function: { name: 'request_human', arguments: JSON.stringify({ reason: 'xt' }) } }],
+                },
+                finish_reason: 'tool_calls',
+              },
+            ],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          }),
+        );
+        return;
+      }
       if (email) {
         res.end(
           JSON.stringify({

@@ -18,38 +18,42 @@ datasource db {
 /// (see `shared/auth/better-auth.ts`), and the credential hash lives on
 /// `AuthAccount.password` — never on this row.
 model User {
-  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email               String                   @unique(map: "users_email_unique")
-  emailVerified       Boolean                  @default(false) @map("email_verified")
-  displayName         String?                  @map("display_name")
-  marketingConsent    Boolean                  @default(false) @map("marketing_consent")
-  termsAcceptedAt     DateTime?                @map("terms_accepted_at") @db.Timestamptz(6)
-  image               String?
-  defaultTeamId       String?                  @map("default_team_id") @db.Uuid
-  defaultTeam         Team?                    @relation("UserDefaultTeam", fields: [defaultTeamId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "users_default_team_id_teams_id_fk")
-  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  authSessions        AuthSession[]
-  authAccounts        AuthAccount[]
-  knownDevices        KnownDevice[]
-  apiKeys             ApiKey[]
-  teamMemberships     TeamMember[]
-  prompts             Prompt[]
-  auditLogs           AuditLog[]
-  promptVersions      PromptVersion[]
-  invitesSent         TeamInvite[]
-  providerConnections ProviderConnection[]
-  virtualKeysCreated  VirtualKey[]
-  budgets             Budget[]
-  evalRules           EvalRule[]
-  gatewayModels       GatewayModel[]
-  traceFeedback       TraceFeedback[]
-  datasets            Dataset[]
-  tools               Tool[]
-  toolVersions        ToolVersion[]
-  secrets             Secret[]
-  notificationPrefs   NotificationPreference[]
-  promptToolBindings  PromptToolBinding[]
+  id                    String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                 String                     @unique(map: "users_email_unique")
+  emailVerified         Boolean                    @default(false) @map("email_verified")
+  displayName           String?                    @map("display_name")
+  marketingConsent      Boolean                    @default(false) @map("marketing_consent")
+  termsAcceptedAt       DateTime?                  @map("terms_accepted_at") @db.Timestamptz(6)
+  image                 String?
+  defaultTeamId         String?                    @map("default_team_id") @db.Uuid
+  defaultTeam           Team?                      @relation("UserDefaultTeam", fields: [defaultTeamId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "users_default_team_id_teams_id_fk")
+  createdAt             DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  authSessions          AuthSession[]
+  authAccounts          AuthAccount[]
+  knownDevices          KnownDevice[]
+  apiKeys               ApiKey[]
+  teamMemberships       TeamMember[]
+  prompts               Prompt[]
+  auditLogs             AuditLog[]
+  promptVersions        PromptVersion[]
+  invitesSent           TeamInvite[]
+  providerConnections   ProviderConnection[]
+  virtualKeysCreated    VirtualKey[]
+  budgets               Budget[]
+  evalRules             EvalRule[]
+  gatewayModels         GatewayModel[]
+  traceFeedback         TraceFeedback[]
+  datasets              Dataset[]
+  tools                 Tool[]
+  toolVersions          ToolVersion[]
+  secrets               Secret[]
+  notificationPrefs     NotificationPreference[]
+  promptToolBindings    PromptToolBinding[]
+  memberPresence        TeamMemberPresence[]
+  assignedConversations AgentConversation[]        @relation("ConversationAssignee")
+  takenHandovers        AgentHandover[]            @relation("HandoverTakenBy")
+  liveChatMessages      AgentConversationMessage[]
 
   @@index([email], map: "idx_users_email")
   @@map("users")
@@ -58,47 +62,50 @@ model User {
 /// Tenancy unit. Every row is a team — no "type" field.
 /// The org layer (if added later) will be an additive parent table, not a type here.
 model Team {
-  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name                String
-  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  apiKeys             ApiKey[]
-  members             TeamMember[]
-  prompts             Prompt[]
-  auditLogs           AuditLog[]
-  invites             TeamInvite[]
-  providerConnections ProviderConnection[]
-  gatewayRequests     GatewayRequest[]
-  virtualKeys         VirtualKey[]
-  budgets             Budget[]
-  evalRules           EvalRule[]
-  evalRuleScores      EvalRuleScore[]
-  savedViews          SavedView[]
-  gatewayCache        GatewayCache[]
-  gatewayModels       GatewayModel[]
-  traces              Trace[]
-  spans               Span[]
-  spanPayloads        SpanPayload[]
-  traceToolSets       TraceToolSet[]
-  teamTraceSettings   TeamTraceSettings?
-  traceFeedback       TraceFeedback[]
-  defaultForUsers     User[]                   @relation("UserDefaultTeam")
-  datasets            Dataset[]
-  datasetExamples     DatasetExample[]
-  experiments         Experiment[]
-  experimentRuns      ExperimentRun[]
-  emailLogs           EmailLog[]
-  evalResults         EvalResult[]
-  promptCandidates    PromptCandidate[]
-  tools               Tool[]
-  secrets             Secret[]
-  notificationPrefs   NotificationPreference[]
-  knowledgeBases      KnowledgeBase[]
-  knowledgeSitemaps   KnowledgeSitemap[]
-  agents              Agent[]
-  agentConversations  AgentConversation[]
-  agentEmbeds         AgentEmbed[]
-  agentRuns           AgentRun[]
-  agentLeads          AgentLead[]
+  id                        String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                      String
+  createdAt                 DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  apiKeys                   ApiKey[]
+  members                   TeamMember[]
+  prompts                   Prompt[]
+  auditLogs                 AuditLog[]
+  invites                   TeamInvite[]
+  providerConnections       ProviderConnection[]
+  gatewayRequests           GatewayRequest[]
+  virtualKeys               VirtualKey[]
+  budgets                   Budget[]
+  evalRules                 EvalRule[]
+  evalRuleScores            EvalRuleScore[]
+  savedViews                SavedView[]
+  gatewayCache              GatewayCache[]
+  gatewayModels             GatewayModel[]
+  traces                    Trace[]
+  spans                     Span[]
+  spanPayloads              SpanPayload[]
+  traceToolSets             TraceToolSet[]
+  teamTraceSettings         TeamTraceSettings?
+  traceFeedback             TraceFeedback[]
+  defaultForUsers           User[]                     @relation("UserDefaultTeam")
+  datasets                  Dataset[]
+  datasetExamples           DatasetExample[]
+  experiments               Experiment[]
+  experimentRuns            ExperimentRun[]
+  emailLogs                 EmailLog[]
+  evalResults               EvalResult[]
+  promptCandidates          PromptCandidate[]
+  tools                     Tool[]
+  secrets                   Secret[]
+  notificationPrefs         NotificationPreference[]
+  knowledgeBases            KnowledgeBase[]
+  knowledgeSitemaps         KnowledgeSitemap[]
+  agents                    Agent[]
+  agentConversations        AgentConversation[]
+  agentEmbeds               AgentEmbed[]
+  agentRuns                 AgentRun[]
+  agentLeads                AgentLead[]
+  memberPresence            TeamMemberPresence[]
+  agentHandovers            AgentHandover[]
+  agentConversationMessages AgentConversationMessage[]
 
   @@map("teams")
 }
@@ -1663,24 +1670,28 @@ model KnowledgeChunk {
 /// and attached knowledge bases the run loop may call. Agents have no tool table of their
 /// own; tools come from the prompt's `prompt_tool_bindings`.
 model Agent {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  teamId       String    @map("team_id") @db.Uuid
-  name         String
-  description  String    @default("")
-  promptId     String    @map("prompt_id") @db.Uuid
-  promptAlias  String    @default("production") @map("prompt_alias")
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId              String    @map("team_id") @db.Uuid
+  name                String
+  description         String    @default("")
+  promptId            String    @map("prompt_id") @db.Uuid
+  promptAlias         String    @default("production") @map("prompt_alias")
   /// Null runs the prompt version's own default model.
-  modelId      String?   @map("model_id") @db.Uuid
-  maxSteps     Int       @default(8) @map("max_steps")
+  modelId             String?   @map("model_id") @db.Uuid
+  maxSteps            Int       @default(8) @map("max_steps")
   /// Lead capture switch. When true the runner adds the built-in `capture_lead` tool.
-  leadCapture  Boolean   @default(false) @map("lead_capture")
+  leadCapture         Boolean   @default(false) @map("lead_capture")
   /// `{ contact: 'email'|'phone'|'either', fields: [{ key, label, hint, required }] }`,
   /// validated by `LeadSettingsSchema` on every write. Shapes the `capture_lead` tool.
-  leadSettings Json      @default("{\"contact\":\"email\",\"fields\":[]}") @map("lead_settings")
-  createdBy    String?   @map("created_by") @db.Uuid
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  leadSettings        Json      @default("{\"contact\":\"email\",\"fields\":[]}") @map("lead_settings")
+  /// Live chat switch. When true the runner adds the built-in `request_human` tool.
+  liveChat            Boolean   @default(false) @map("live_chat")
+  /// Seconds a visitor waits for a teammate before the handover times out (30-600).
+  liveChatWaitSeconds Int       @default(120) @map("live_chat_wait_seconds")
+  createdBy           String?   @map("created_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   team           Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
   prompt         Prompt               @relation(fields: [promptId], references: [id], onDelete: Restrict)
@@ -1690,6 +1701,7 @@ model Agent {
   runs           AgentRun[]
   embed          AgentEmbed?
   leads          AgentLead[]
+  handovers      AgentHandover[]
 
   /// Names are unique per team among active agents, through the partial unique index
   /// `uq_agents_team_name` (raw SQL, migration `20261204110000_agent_name_unique_and_running_index`),
@@ -1721,22 +1733,31 @@ model AgentKnowledgeBase {
 
 /// A chat thread with an agent. Its id is the `sessionId` of every run's trace.
 model AgentConversation {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  teamId      String    @map("team_id") @db.Uuid
-  agentId     String    @map("agent_id") @db.Uuid
-  title       String    @default("")
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId            String                  @map("team_id") @db.Uuid
+  agentId           String                  @map("agent_id") @db.Uuid
+  title             String                  @default("")
   /// Null for an API-key caller, which has no acting user.
-  createdBy   String?   @map("created_by") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdBy         String?                 @map("created_by") @db.Uuid
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?               @map("deleted_at") @db.Timestamptz(6)
   /// sha256 of the website visitor's token; non-null only for a widget conversation.
-  visitorHash String?   @map("visitor_hash")
+  visitorHash       String?                 @map("visitor_hash")
+  /// Who answers the visitor: the agent, nobody yet (`waiting`), or a teammate (`human`).
+  mode              agent_conversation_mode @default(agent)
+  /// The teammate who has the conversation in `human` mode.
+  assignedUserId    String?                 @map("assigned_user_id") @db.Uuid
+  /// Last visitor or teammate message in live chat; drives the idle close.
+  lastLiveMessageAt DateTime?               @map("last_live_message_at") @db.Timestamptz(6)
 
-  team  Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  agent Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  runs  AgentRun[]
-  leads AgentLead[]
+  team         Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent        Agent                      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  assignedUser User?                      @relation("ConversationAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  runs         AgentRun[]
+  leads        AgentLead[]
+  handovers    AgentHandover[]
+  messages     AgentConversationMessage[]
 
   @@index([agentId, updatedAt], map: "idx_agent_conversations_agent")
   @@index([agentId, visitorHash], map: "idx_agent_conversations_visitor")
@@ -1800,6 +1821,7 @@ model AgentRun {
   agent        Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
   conversation AgentConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   leads        AgentLead[]
+  handovers    AgentHandover[]
 
   @@index([agentId, startedAt], map: "idx_agent_runs_agent")
   @@index([conversationId, startedAt], map: "idx_agent_runs_conversation")
@@ -1851,4 +1873,104 @@ model AgentLead {
   @@index([conversationId], map: "idx_agent_leads_conversation")
   @@index([runId], map: "idx_agent_leads_run")
   @@map("agent_leads")
+}
+
+enum agent_conversation_mode {
+  agent
+  waiting
+  human
+}
+
+enum agent_handover_status {
+  open
+  taken
+  ended
+}
+
+enum agent_handover_outcome {
+  no_one_available
+  timed_out
+  visitor_left
+  closed_by_member
+  idle_closed
+}
+
+enum agent_conversation_message_kind {
+  visitor
+  member
+  event
+}
+
+/// A teammate's live chat availability. `lastSeenAt` is the heartbeat; `lastInputAt` is the
+/// last real keyboard or pointer input, so an open but abandoned tab does not count as free.
+model TeamMemberPresence {
+  teamId      String   @map("team_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  available   Boolean  @default(false)
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  lastInputAt DateTime @default(now()) @map("last_input_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@map("team_member_presence")
+}
+
+/// One request to hand a conversation to a human. Holds the history and the numbers for the
+/// Missed list. At most one per conversation is `open` or `taken`, through the partial unique
+/// index `uniq_agent_handovers_active` (raw SQL, which Prisma cannot express).
+model AgentHandover {
+  id             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId         String                  @map("team_id") @db.Uuid
+  agentId        String                  @map("agent_id") @db.Uuid
+  conversationId String                  @map("conversation_id") @db.Uuid
+  /// The run whose tool call opened it.
+  runId          String?                 @map("run_id") @db.Uuid
+  /// From the tool, cut at 500 characters.
+  reason         String                  @default("")
+  status         agent_handover_status   @default(open)
+  /// Set when `status` is `ended`.
+  outcome        agent_handover_outcome?
+  takenBy        String?                 @map("taken_by") @db.Uuid
+  requestedAt    DateTime                @default(now()) @map("requested_at") @db.Timestamptz(6)
+  takenAt        DateTime?               @map("taken_at") @db.Timestamptz(6)
+  endedAt        DateTime?               @map("ended_at") @db.Timestamptz(6)
+
+  team         Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent        Agent                      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversation AgentConversation          @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  run          AgentRun?                  @relation(fields: [runId], references: [id], onDelete: SetNull)
+  taker        User?                      @relation("HandoverTakenBy", fields: [takenBy], references: [id], onDelete: SetNull)
+  messages     AgentConversationMessage[]
+
+  @@index([teamId, status, requestedAt], map: "idx_agent_handovers_inbox")
+  @@index([conversationId], map: "idx_agent_handovers_conversation")
+  @@map("agent_handovers")
+}
+
+/// Every line of a live conversation that is not an agent run: visitor and teammate messages
+/// and the events (joined, left, timed out) shown between them.
+model AgentConversationMessage {
+  id             String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId         String                          @map("team_id") @db.Uuid
+  conversationId String                          @map("conversation_id") @db.Uuid
+  handoverId     String?                         @map("handover_id") @db.Uuid
+  kind           agent_conversation_message_kind
+  /// The teammate, for `member` and some events.
+  userId         String?                         @map("user_id") @db.Uuid
+  /// 1-2000 characters for `visitor` and `member`.
+  content        String                          @default("")
+  /// `member_joined`, `member_left`, `returned_to_queue`, `no_one_available`, `timed_out`.
+  event          String?
+  createdAt      DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  team         Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  conversation AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  handover     AgentHandover?    @relation(fields: [handoverId], references: [id], onDelete: SetNull)
+  user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt], map: "idx_agent_conversation_messages_conversation")
+  @@map("agent_conversation_messages")
 }

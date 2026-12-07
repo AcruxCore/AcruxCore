@@ -4,11 +4,13 @@ import { cn } from '@/lib/cn';
 import { useAuth } from '@/auth/AuthContext';
 import { useConnections } from '@/api';
 import { BrandMark } from '@/marketing/brand';
+import { useLiveChatEnabled } from '@/live-chat/useLiveChatEnabled';
+import { useWaitingChats } from '@/live-chat/useWaitingChats';
 
 /** Hover text on a locked item; the legend under the nav says the same in words. */
 const LOCK_HINT = 'Needs a stored provider key of your own. Calls your app makes directly with its own key do not reach this page.';
 
-function Item({ to, icon, locked, children }: { to: string; icon: ReactNode; locked?: boolean; children: ReactNode }) {
+function Item({ to, icon, locked, badge, children }: { to: string; icon: ReactNode; locked?: boolean; badge?: ReactNode; children: ReactNode }) {
   return (
     <NavLink
       to={to}
@@ -25,6 +27,7 @@ function Item({ to, icon, locked, children }: { to: string; icon: ReactNode; loc
     >
       <span className="flex-none opacity-80">{icon}</span>
       {children}
+      {badge}
       {locked && <LockIcon />}
     </NavLink>
   );
@@ -43,6 +46,26 @@ function LockIcon() {
         <rect x="5" y="11" width="14" height="10" rx="2" />
         <path d="M8 11V7a4 4 0 0 1 8 0v4" />
       </svg>
+    </span>
+  );
+}
+
+/** The Live chat item's count of waiting chats; nothing until an agent has live chat on. */
+function LiveChatBadge() {
+  const enabled = useLiveChatEnabled();
+  return enabled ? <WaitingCount /> : null;
+}
+
+function WaitingCount() {
+  const { count, more } = useWaitingChats();
+  if (count === 0) return null;
+  return (
+    <span
+      aria-label={`${count}${more ? '+' : ''} chats waiting`}
+      className="ml-auto flex-none rounded-full bg-accent px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none text-accent-ink"
+    >
+      {count}
+      {more ? '+' : ''}
     </span>
   );
 }
@@ -99,6 +122,13 @@ export function Sidebar() {
       </Item>
       <Item to="/agents" icon={ic(<><rect x="5" y="8" width="14" height="11" rx="2" /><path d="M12 4v4" /><circle cx="12" cy="4" r="1" /><path d="M9 13h.01" /><path d="M15 13h.01" /></>)}>
         Agents
+      </Item>
+      <Item
+        to="/live-chat"
+        badge={<LiveChatBadge />}
+        icon={ic(<><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" /><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" /></>)}
+      >
+        Live chat
       </Item>
       <Item to="/knowledge" icon={ic(<><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2Z" /><path d="M4 19V5" /><path d="M8 7h6" /></>)}>
         Knowledge

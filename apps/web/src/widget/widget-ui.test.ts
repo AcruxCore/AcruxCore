@@ -140,3 +140,117 @@ describe('ChatWidget restore', () => {
     else expect(shown).toEqual(['Hi!']);
   });
 });
+
+describe('ChatWidget live chat', () => {
+  function liveFetch(opts: { events?: () => Response; conversation?: unknown } = {}) {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      if (url.endsWith('/messages')) {
+        return sse([
+          ['reply.started', { conversationId: 'c1' }],
+          ['reply.completed', { conversationId: 'c1', runId: RUN, answer: 'Let me get the team.', mode: 'waiting' }],
+        ]);
+      }
+      if (url.endsWith('/events')) return opts.events ? opts.events() : sse([['mode', { mode: 'waiting' }]]);
+      return json(opts.conversation ?? { mode: 'agent', member: null, messages: [] });
+    });
+    return calls;
+  }
+
+  it('opens the live channel when a reply leaves the chat waiting', async () => {
+    const calls = liveFetch();
+    const root = mount(null);
+    root.querySelector('textarea')!.value = 'Human please';
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(calls.some((u) => u.endsWith('/c1/events') || u.includes('/conversations/c1/events'))).toBe(true));
+    expect(root.querySelector('.waiting')!.textContent).toContain('Waiting for the team…');
+    expect(root.querySelector('.waiting')!.textContent).toMatch(/0:0\d/);
+  });
+
+  it('shows a member message with the first name, as plain text', async () => {
+    liveFetch({
+      events: () =>
+        sse([
+          ['mode', { mode: 'human', member: { firstName: 'Sara' } }],
+          ['message', { id: 'm1', kind: 'event', content: 'Sara joined the chat', createdAt: 'x' }],
+          ['message', { id: 'm2', kind: 'member', content: '<img src=x onerror=1>Hi', member: { firstName: 'Sara' }, createdAt: 'x' }],
+        ]),
+    });
+    const root = mount(null);
+    root.querySelector('textarea')!.value = 'Human please';
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(root.querySelector('.member')).not.toBeNull());
+    const m = root.querySelector('.member')!;
+    expect(m.querySelector('.mname')!.textContent).toBe('Sara');
+    expect(m.querySelector('.avatar')!.textContent).toBe('S');
+    expect(m.querySelector('.mtext')!.textContent).toBe('<img src=x onerror=1>Hi');
+    expect(m.querySelector('img')).toBeNull();
+    expect(root.querySelector('.event')!.textContent).toBe('Sara joined the chat');
+    expect(root.querySelector('.waiting')).toBeNull();
+    expect(root.querySelectorAll('.fb')).toHaveLength(1);
+  });
+
+  it('restores a waiting chat with the waiting line and member rows', async () => {
+    const calls = liveFetch({
+      conversation: { mode: 'waiting', member: null, messages: [{ role: 'user', content: 'Hi' }, { role: 'event', content: 'Waiting.', id: 'e1' }] },
+    });
+    const root = mount('c1');
+    await vi.waitFor(() => expect(root.querySelector('.waiting')).not.toBeNull());
+    expect(root.querySelector('.event')!.textContent).toBe('Waiting.');
+    await vi.waitFor(() => expect(calls.some((u) => u.endsWith('/events'))).toBe(true));
+  });
+
+  it('keeps the waiting line below a message the visitor sends while waiting', async () => {
+    // Event rows go above the waiting line; a visitor message below it would end up above a
+    // later event row it was sent before.
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('/messages')) return sse([['message.stored', { conversationId: 'c1' }]]);
+      if (url.endsWith('/events')) return sse([['mode', { mode: 'waiting' }]]);
+      return json({ mode: 'waiting', member: null, messages: [{ role: 'user', content: 'A person please' }] });
+    });
+    const root = mount('c1');
+    await vi.waitFor(() => expect(root.querySelector('.waiting')).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false));
+    ask(root, 'hello?');
+    await vi.waitFor(() => expect(root.querySelector('.log')!.textContent).toContain('hello?'));
+    const log = root.querySelector('.log')!;
+    expect(log.lastElementChild!.classList.contains('waiting')).toBe(true);
+  });
+
+  it('counts the restored waiting timer from when the wait started, not from the reload', async () => {
+    liveFetch({
+      conversation: { mode: 'waiting', member: null, waitingSince: new Date(Date.now() - 110_000).toISOString(), messages: [{ role: 'user', content: 'Hi' }] },
+    });
+    const root = mount('c1');
+    await vi.waitFor(() => expect(root.querySelector('.waiting')).not.toBeNull());
+    expect(root.querySelector('.waiting')!.textContent).toMatch(/1:5\d/);
+  });
+
+  it('removes the waiting line when the mode returns to agent', async () => {
+    liveFetch({ events: () => sse([['mode', { mode: 'waiting' }], ['mode', { mode: 'agent' }]]) });
+    const root = mount(null);
+    root.querySelector('textarea')!.value = 'Human please';
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    await flush();
+    await flush();
+    expect(root.querySelector('.waiting')).toBeNull();
+  });
+
+  it('removes the waiting line when the events stream is refused', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('/messages')) {
+        return sse([['reply.completed', { conversationId: 'c1', runId: RUN, answer: 'Asking.', mode: 'waiting' }]]);
+      }
+      if (url.endsWith('/events')) return json({ error: { message: 'gone', code: 'NOT_FOUND' } }, 404);
+      return json({ mode: 'agent', member: null, messages: [] });
+    });
+    const root = mount(null);
+    root.querySelector('textarea')!.value = 'Human please';
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(root.querySelector('.log')!.textContent).toContain('Asking.'));
+    await vi.waitFor(() => expect(root.querySelector('.waiting')).toBeNull());
+    expect(root.querySelector('.waiting')).toBeNull();
+  });
+});

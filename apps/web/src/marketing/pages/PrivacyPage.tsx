@@ -19,7 +19,7 @@ export function PrivacyPage(): ReactNode {
         eyebrow="Legal"
         title="Privacy Policy"
         lead="This policy explains what information AcruxCore collects, how we use it, and the choices you have. It applies to the AcruxCore hosted platform and website."
-        updated="December 4, 2026"
+        updated="December 7, 2026"
       />
       <div className="acx-prose">
         <h2>1. Who we are</h2>
@@ -50,8 +50,10 @@ export function PrivacyPage(): ReactNode {
           <li>
             <strong>Data your website visitors send</strong> — when your team puts an agent on its
             website, we store the messages visitors send it and, if your team turns on lead capture,
-            the contact details and answers a visitor chooses to give the agent. We process this
-            data on your team's behalf.
+            the contact details and answers a visitor chooses to give the agent. If your team turns
+            on live chat, we also store the messages your teammates and visitors exchange in the
+            widget, and we show the visitor the first name of the teammate who answers. We process
+            this data on your team's behalf.
           </li>
           <li>
             <strong>Operational data</strong> — trace metadata such as model, token counts, latency,
@@ -60,7 +62,8 @@ export function PrivacyPage(): ReactNode {
           </li>
           <li>
             <strong>Usage and device data</strong> — log data, IP address, and basic analytics needed
-            to operate and secure the service.
+            to operate and secure the service. For live chat, we record whether you are available
+            and when you last used the dashboard.
           </li>
         </ul>
 

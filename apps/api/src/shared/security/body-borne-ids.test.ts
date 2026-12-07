@@ -299,6 +299,11 @@ const UUID_FIELDS: Record<string, { verdict: Verdict; by: string }> = {
     by: 'Narrows rows already scoped to the team; a foreign id matches none of them.',
   },
 
+  'live-chat/handovers/handovers.types.ts:ListChatsQuerySchema.agentId': {
+    verdict: 'filter-only',
+    by: 'HandoversRepository.listChats ANDs it into a query already scoped by h.team_id; a foreign agent id lists nothing.',
+  },
+
   'traces/feedback/feedback.types.ts:FeedbackFilterSchema.prompt_id': {
     verdict: 'filter-only',
     by: 'Narrows the team\u2019s own feedback rows.',

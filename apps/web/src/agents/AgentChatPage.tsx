@@ -2,21 +2,29 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, notifyApiError, streamAgentRun, useAgent, useAgentConversation, useAgentConversations, useDeleteConversation } from '@/api';
+import type { LiveMessage } from '@/api';
 import { LockNotice } from '@/plan/LockNotice';
 import { isFreePlanError } from '@/plan/free-plan-errors';
 import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/evaluations/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
+import { LiveMessageRow } from '@/live-chat/LiveMessageRow';
+import { mergeThread } from '@/live-chat/thread-items';
 import { Button, Empty, IconButton, PageSpinner, Textarea, TrashIcon, useToast } from '@/ui';
 import { applyRunEvent, parseVariables, turnFromRun } from './agent-format';
 import type { ChatTurn } from './agent-format';
 import { ChatAnswer } from './ChatAnswer';
 import { RunSteps } from './RunSteps';
 
+/** One entry of the transcript: an agent turn, or a live chat row between turns. */
+type TranscriptItem = { kind: 'turn'; turn: ChatTurn } | { kind: 'live'; message: LiveMessage };
+
 /**
  * `/agents/:id/chat`: talk to an agent. Each message is one run, streamed so the steps
- * show up as they happen; the conversation keeps the history for the next message.
+ * show up as they happen; the conversation keeps the history for the next message. A website
+ * conversation that went to the team also shows its live chat rows (visitor and teammate
+ * messages, joined and ended lines) between the runs, by time.
  */
 export function AgentChatPage() {
   const { id = '' } = useParams();
@@ -60,17 +68,26 @@ export function AgentChatPage() {
     [agent.data?.knowledgeBases],
   );
 
-  // The stored runs, with the live one swapped in (or added) so its steps show as they stream.
-  const turns = useMemo(() => {
-    const stored = (cid ? (conversation.data?.runs ?? []) : []).map(turnFromRun);
-    if (!live) return stored;
-    const merged = stored.map((t) => (live.runId && t.runId === live.runId ? live : t));
-    return merged.some((t) => t === live) ? merged : [...merged, live];
-  }, [cid, conversation.data?.runs, live]);
+  // The stored runs and live chat rows by time, with the streaming run swapped in (or added) so
+  // its steps show as they stream.
+  const items = useMemo<TranscriptItem[]>(() => {
+    const stored = cid ? conversation.data : undefined;
+    const merged: TranscriptItem[] = mergeThread(stored?.runs ?? [], stored?.liveMessages ?? []).map((i) =>
+      i.kind === 'run' ? { kind: 'turn', turn: turnFromRun(i.run) } : { kind: 'live', message: i.message },
+    );
+    if (!live) return merged;
+    let found = false;
+    const swapped = merged.map((i): TranscriptItem => {
+      if (i.kind !== 'turn' || !live.runId || i.turn.runId !== live.runId) return i;
+      found = true;
+      return { kind: 'turn', turn: live };
+    });
+    return found ? swapped : [...swapped, { kind: 'turn', turn: live }];
+  }, [cid, conversation.data, live]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [turns]);
+  }, [items]);
 
   function openConversation(next: string | null) {
     stream.current?.ctrl.abort();
@@ -179,7 +196,7 @@ export function AgentChatPage() {
               >
                 <p className="truncate text-[13px] text-ink">{c.title || 'Untitled'}</p>
                 <p className="text-[11.5px] text-faint">
-                  {c.source === 'website' && <span className="mr-1.5 font-medium text-accent">Website</span>}
+                  {c.source === 'website' && <span className="mr-1.5 font-medium text-accent">{c.hasLiveChat ? 'Website · Team' : 'Website'}</span>}
                   {timeAgo(c.updatedAt)}
                 </p>
               </button>
@@ -196,13 +213,17 @@ export function AgentChatPage() {
           <div className="flex-1 overflow-y-auto px-4 py-4" data-testid="chat-transcript">
             {cid && conversation.isLoading ? (
               <PageSpinner />
-            ) : turns.length === 0 ? (
+            ) : items.length === 0 ? (
               <p className="mt-10 text-center text-[13px] text-faint">Ask {a.name} something.</p>
             ) : (
               <div className="flex flex-col gap-5">
-                {turns.map((t, i) => (
-                  <Turn key={t.runId ?? `live-${i}`} turn={t} searchTools={searchTools} />
-                ))}
+                {items.map((item, i) =>
+                  item.kind === 'turn' ? (
+                    <Turn key={item.turn.runId ?? `live-${i}`} turn={item.turn} searchTools={searchTools} />
+                  ) : (
+                    <LiveMessageRow key={item.message.id} message={item.message} />
+                  ),
+                )}
               </div>
             )}
             <div ref={endRef} />
@@ -229,7 +250,8 @@ export function AgentChatPage() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    // Not the Enter that confirms an IME composition; Safari reports it as keyCode 229.
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                       e.preventDefault();
                       e.currentTarget.form?.requestSubmit();
                     }

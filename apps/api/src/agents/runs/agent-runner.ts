@@ -22,14 +22,18 @@ import { TablesService } from '../../knowledge/tables/tables.service';
 import type { KbSearchResult, QuerySettings } from '../../knowledge/knowledge.types';
 import { AppError, ForbiddenError, NotFoundError } from '../../shared/errors';
 import { AgentsRepository } from '../agents.repository';
-import { assertNoLeadToolClash, assertNoToolNameClash } from '../agents.service';
+import { assertNoReservedToolClash, assertNoToolNameClash } from '../agents.service';
 import { LeadsService } from '../leads/leads.service';
 import { leadToolDefinition } from '../leads/lead-tool-definition';
 import { LEAD_TOOL_NAME, parseLeadSettings, type LeadCallContext, type LeadSettings } from '../leads/leads.types';
 import { resolveAgentTools, type AgentBoundTool } from '../agent-tools';
+import { HandoversService, type HumanRequestContext, type HumanRequestResult } from '../../live-chat/handovers/handovers.service';
+import { REQUEST_HUMAN_TOOL_NAME, requestHumanToolDefinition } from '../../live-chat/handovers/request-human-tool';
+import type { LiveChatMode } from '../../live-chat/live-chat.types';
 import { kbToolName, tableToolName } from '../kb-tool-name';
 import type { AgentWithRelations } from '../agents.types';
 import { AgentRunsRepository } from './agent-runs.repository';
+import { isTeamLine, TEAM_LINES_NOTE } from '../../live-chat/team-lines';
 import { buildRunMessages, capConversationHistory, capToolResult, MAX_CONVERSATION_HISTORY_BYTES, stripNul } from './history';
 import { sliceWhole } from './storable-text';
 import {
@@ -50,7 +54,8 @@ type RunTool =
   | { kind: 'kb'; definition: ToolDefinition; knowledgeBaseId: string; kbName: string; settings: QuerySettings }
   | { kind: 'sql'; definition: ToolDefinition; knowledgeBaseId: string; kbName: string }
   | { kind: 'http'; definition: ToolDefinition; bound: AgentBoundTool }
-  | { kind: 'lead'; definition: ToolDefinition; settings: LeadSettings };
+  | { kind: 'lead'; definition: ToolDefinition; settings: LeadSettings }
+  | { kind: 'human'; definition: ToolDefinition };
 
 /** What the SQL tool hands the model. */
 type SqlToolResult = { columns: unknown[]; rows: unknown[][]; rowCount: number; truncated: boolean };
@@ -165,6 +170,7 @@ export class AgentRunner {
     private readonly models = new ModelsRepository(),
     private readonly freePlan = new FreePlanService(new FreePlanRepository()),
     private readonly leads = new LeadsService(),
+    private readonly handovers = new HandoversService(),
   ) {}
 
   /**
@@ -179,7 +185,9 @@ export class AgentRunner {
    *   `MISSING_VARIABLES`, 422 `AGENT_CLIENT_TOOL_UNSUPPORTED`, 422
    *   `AGENT_TOOL_UNRESOLVED`, 409 `AGENT_TOOL_NAME_CLASH`, 403 `MODEL_NOT_ALLOWED`, 403
    *   `FREE_MODEL_NOT_ALLOWED` (a free model, and `opts.gateway` carries no free-model origin), 429
-   *   `FREE_PLAN_ANSWER_LIMIT` (a free model, and the team used its answers this month).
+   *   `FREE_PLAN_ANSWER_LIMIT` (a free model, and the team used its answers this month), 409
+   *   `HANDOVER_ACTIVE` (a run that is not the widget's continues a conversation a teammate
+   *   has or is about to take).
    */
   async run(teamId: string, agentRef: string, input: AgentRunInput, opts: AgentRunOptions): Promise<AgentRunDto> {
     const started = Date.now();
@@ -242,6 +250,20 @@ export class AgentRunner {
       source: opts.source,
       visitorMessages: prep.visitorMessages,
     };
+    // Only when the tool is offered, which needs a conversation.
+    const humanCtx: HumanRequestContext | null =
+      prep.tools.has(REQUEST_HUMAN_TOOL_NAME) && prep.conversationId
+        ? {
+            teamId,
+            agentId: agent.id,
+            agentName: agent.name,
+            conversationId: prep.conversationId,
+            runId: row.id,
+            leadCapture: agent.leadCapture,
+            leadContact: parseLeadSettings(agent.leadSettings).contact,
+            visitorMessage: input.message ?? null,
+          }
+        : null;
 
     const messages = prep.messages;
     const toolDefs = [...prep.tools.values()].map((t) => t.definition);
@@ -311,7 +333,7 @@ export class AgentRunner {
             const left = deadlineMs - (Date.now() - started);
             if (left <= 0) throw new RunTimeoutError(deadlineMs);
             raw = await withDeadline(
-              this.executeTool(teamId, opts.gateway, prep.tools, call, traceId, result.spanRef ?? agentSpanRef, capture, leadCtx, input.message),
+              this.executeTool(teamId, opts.gateway, prep.tools, call, traceId, result.spanRef ?? agentSpanRef, capture, leadCtx, humanCtx, input.message),
               left,
               deadlineMs,
             );
@@ -355,6 +377,11 @@ export class AgentRunner {
       // A widget visitor may continue only a conversation their own token started.
       if (!conv || (opts.visitorHash !== undefined && conv.visitorHash !== opts.visitorHash)) {
         throw new NotFoundError('Conversation not found.');
+      }
+      // Nothing may make the agent answer over a teammate. The widget's own messages in these
+      // modes are routed to the teammate before any run starts.
+      if (conv.mode !== 'agent' && opts.source !== 'widget') {
+        throw new AppError('A teammate is handling this conversation.', 409, 'HANDOVER_ACTIVE');
       }
       conversationId = conv.id;
       history = capConversationHistory(await this.runs.historyFor(conv.id, MAX_CONVERSATION_HISTORY_BYTES), MAX_CONVERSATION_HISTORY_BYTES);
@@ -450,11 +477,15 @@ export class AgentRunner {
       });
     }
 
+    // Only a website visitor can be handed to a person, and only inside a conversation. Eval
+    // runs never get the tool: there is nobody to connect them to.
+    const offerHuman = agent.liveChat && opts.source === 'widget' && (input.conversationId !== undefined || input.newConversation === true);
+    assertNoReservedToolClash(bound.map((t) => t.function.name), { leadCapture: agent.leadCapture, liveChat: offerHuman });
     if (agent.leadCapture) {
-      assertNoLeadToolClash(bound.map((t) => t.function.name));
       const settings = parseLeadSettings(agent.leadSettings);
-      tools.set(LEAD_TOOL_NAME, { kind: 'lead', settings, definition: leadToolDefinition(settings) });
+      tools.set(LEAD_TOOL_NAME, { kind: 'lead', settings, definition: leadToolDefinition(settings, { liveChat: offerHuman }) });
     }
+    if (offerHuman) tools.set(REQUEST_HUMAN_TOOL_NAME, { kind: 'human', definition: requestHumanToolDefinition() });
 
     if (input.newConversation) {
       const conv = await this.runs.createConversation({
@@ -468,7 +499,9 @@ export class AgentRunner {
       conversationId = conv.id;
     }
 
-    const all = buildRunMessages(rendered.messages as ChatMessage[], history, input.message);
+    // A teammate's labelled lines read like the model's own replies unless it is told otherwise.
+    const notes = history.some(isTeamLine) ? [TEAM_LINES_NOTE] : [];
+    const all = buildRunMessages(rendered.messages as ChatMessage[], history, input.message, notes);
     // The run stores what it adds: the user turn (when given) and everything after it.
     const appendedFrom = input.message !== undefined ? all.length - 1 : all.length;
     return {
@@ -502,6 +535,7 @@ export class AgentRunner {
     parentSpanRef: string,
     capture: boolean,
     leadCtx: LeadCallContext,
+    humanCtx: HumanRequestContext | null,
     userMessage?: string,
   ): Promise<string> {
     const tool = tools.get(call.function.name);
@@ -528,6 +562,10 @@ export class AgentRunner {
       }
       if (tool.kind === 'lead') {
         return JSON.stringify(await this.captureWithSpan(leadCtx, tool, args, parentSpanRef, capture));
+      }
+      if (tool.kind === 'human') {
+        if (!humanCtx) return JSON.stringify({ error: `${REQUEST_HUMAN_TOOL_NAME} needs a conversation.` });
+        return JSON.stringify(await this.requestWithSpan(humanCtx, traceId, args, parentSpanRef, capture));
       }
       const out = await this.toolExec.execute(
         tool.bound.toolId,
@@ -722,6 +760,69 @@ export class AgentRunner {
     }
   }
 
+  /**
+   * A `request_human` call as a `tool` span with the handover id and `connected` in its
+   * attributes. The model gets only `connected` and the instruction, never the id.
+   */
+  private async requestWithSpan(
+    ctx: HumanRequestContext,
+    traceId: string,
+    args: Record<string, unknown>,
+    parentSpanRef: string,
+    capture: boolean,
+  ): Promise<{ connected: boolean; message: string }> {
+    const spanRef = randomUUID();
+    const startedAt = new Date();
+    let out: HumanRequestResult | null = null;
+    let failure: string | null = null;
+    try {
+      out = await this.handovers.request(ctx, typeof args['reason'] === 'string' ? args['reason'] : '');
+      return { connected: out.connected, message: out.message };
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      try {
+        const span = await this.spans.appendSpan({
+          teamId: ctx.teamId,
+          traceId,
+          spanRef,
+          parentSpanRef,
+          kind: 'tool',
+          name: REQUEST_HUMAN_TOOL_NAME,
+          status: failure ? 'error' : 'ok',
+          startedAt,
+          endedAt: new Date(),
+          latencyMs: Date.now() - startedAt.getTime(),
+          errorMessage: failure,
+          attributes: out ? { handoverId: out.handoverId, connected: out.connected } : { error: failure },
+        });
+        if (capture) {
+          await this.spans.writePayload(span.id, ctx.teamId, {
+            input: args,
+            output: out ? { connected: out.connected, message: out.message } : { error: failure },
+          });
+        }
+      } catch (spanErr) {
+        console.error('[agent-runner] failed to record request_human span', spanErr);
+      }
+    }
+  }
+
+  /**
+   * The conversation's mode for the completed event. A failed read must not fail a finished
+   * run, so it is logged and reported as null.
+   */
+  private async modeAfterRun(conversationId: string | null): Promise<LiveChatMode | null> {
+    if (!conversationId) return null;
+    try {
+      return await this.handovers.conversationMode(conversationId);
+    } catch (err) {
+      console.error('[agent-runner] could not read the conversation mode', err);
+      return null;
+    }
+  }
+
   /** Closes the trace's root span, stores the run's final state and emits the last event. */
   private async finish(
     teamId: string,
@@ -799,8 +900,11 @@ export class AgentRunner {
     // Fire and forget: the email must not delay or fail the answer. It never rejects.
     if (prep.freeModel) void notifyAnswerThresholds(teamId);
     const dto = toRunDto(row);
-    if (r.status === 'failed') r.emit({ type: 'run.failed', run: dto, error: r.error! });
-    else r.emit({ type: 'run.completed', run: dto });
+    // Read for both endings: a run that fails after `request_human` opened a handover leaves the
+    // conversation `waiting`, and the widget must still learn it.
+    const conversationMode = await this.modeAfterRun(prep.conversationId);
+    if (r.status === 'failed') r.emit({ type: 'run.failed', run: dto, error: r.error!, conversationMode });
+    else r.emit({ type: 'run.completed', run: dto, conversationMode });
     return dto;
   }
 }

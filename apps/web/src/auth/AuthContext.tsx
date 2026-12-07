@@ -1,12 +1,30 @@
 import { useContext, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchMe, keys, setUnauthorizedHandler, switchTeam as apiSwitchTeam } from '@/api';
+import { api, fetchMe, keys, setUnauthorizedHandler, switchTeam as apiSwitchTeam } from '@/api';
 import type { Me, Role } from '@/api';
 import { authClient } from './authClient';
 import { AuthContext, type AuthValue } from './auth-context-core';
 
 export { useOptionalAuth } from './auth-context-core';
+
+/** Longest sign-out waits for the live chat presence-off request before going ahead without it. */
+const PRESENCE_OFF_WAIT_MS = 2000;
+
+/**
+ * Switches the caller's live chat availability off, best effort: a failure or a slow answer is
+ * ignored after {@link PRESENCE_OFF_WAIT_MS}, so it can never hold up signing out. Without it a
+ * teammate who signs out would stay Available for up to 90 s and could be handed a chat.
+ */
+async function switchPresenceOff(): Promise<void> {
+  const request = api('/live-chat/presence', { method: 'POST', body: { available: false } }).catch(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, PRESENCE_OFF_WAIT_MS);
+  });
+  await Promise.race([request, timeout]);
+  clearTimeout(timer);
+}
 export type { AuthValue } from './auth-context-core';
 
 /**
@@ -52,6 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       canManageTeam: is('owner', 'admin'),
       refresh: () => meQuery.refetch(),
       signOut: async () => {
+        // Before the session ends: afterwards the request would be refused. Only roles that can
+        // be Available have a switch to turn off.
+        if (is('owner', 'admin', 'editor')) await switchPresenceOff();
         try {
           await authClient.signOut();
         } finally {
