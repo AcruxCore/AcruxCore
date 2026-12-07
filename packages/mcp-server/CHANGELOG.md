@@ -7,6 +7,10 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- `set_knowledge_sitemap` takes `urls`, up to 10 sitemaps read in order, as well as one `url`.
+
 ## 0.5.0 — 2026-12-03
 
 ### Added

@@ -404,25 +404,35 @@ export const knowledgeTools: AnyToolDefinition[] = [
     toolset: 'knowledge',
     readOnlyHint: false,
     description:
-      'Set the sitemap a documents knowledge base reads web pages from. A new sitemap, or a ' +
-      'changed URL or page limit, queues a full crawl at once; each page becomes a document ' +
-      'with its URL. get_knowledge_base shows the crawl\'s progress.',
+      'Set the sitemaps a documents knowledge base reads web pages from: one as url, or several ' +
+      'as urls, read in that order under one page limit. A new sitemap, or changed URLs or page ' +
+      'limit, queues a full crawl at once; each page becomes a document with its URL. ' +
+      'get_knowledge_base shows the crawl\'s progress.',
     inputSchema: {
       knowledge_base: kbRef,
-      url: z.string().url().describe('Absolute URL of the sitemap, e.g. https://example.com/sitemap.xml.'),
+      url: z.string().url().optional().describe('Absolute URL of one sitemap, e.g. https://example.com/sitemap.xml. Send this or urls.'),
+      urls: z
+        .array(z.string().url())
+        .min(1)
+        .max(10)
+        .optional()
+        .describe('Up to 10 sitemap URLs, read in this order. Send this or url.'),
       max_pages: z.number().int().min(1).max(1000).optional().describe('Most pages one crawl reads. Default 200.'),
       refresh_hours: z
         .union([z.literal(24), z.literal(168), z.null()])
         .optional()
         .describe('Re-crawl daily (24), weekly (168), or only when asked (null).'),
     },
-    async handler({ knowledge_base, url, max_pages, refresh_hours }, { client, config }) {
+    async handler({ knowledge_base, url, urls, max_pages, refresh_hours }, { client, config }) {
       const id = await resolveKnowledgeBaseRef(client, knowledge_base);
-      const body: Record<string, unknown> = { url };
+      // The API refuses both or neither, with a message that says so.
+      const body: Record<string, unknown> = {};
+      if (url !== undefined) body.url = url;
+      if (urls !== undefined) body.urls = urls;
       if (max_pages !== undefined) body.maxPages = max_pages;
       if (refresh_hours !== undefined) body.refreshHours = refresh_hours;
       const sitemap = await client.put<{ status?: string }>(`/knowledge-bases/${id}/sitemap`, body);
-      return okResult(`Sitemap set to ${url}; crawl ${sitemap.status ?? 'state unknown'}.`, sitemap, config.maxTextBytes);
+      return okResult(`Sitemap set to ${(urls ?? [url]).join(', ')}; crawl ${sitemap.status ?? 'state unknown'}.`, sitemap, config.maxTextBytes);
     },
   }),
 

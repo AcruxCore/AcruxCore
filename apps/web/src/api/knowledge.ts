@@ -81,6 +81,9 @@ export interface CrawlSummary {
 /** A documents base's website sitemap. */
 export interface KnowledgeSitemap {
   knowledgeBaseId: string;
+  /** The sitemap URLs, read in this order. */
+  urls: string[];
+  /** The first of `urls`. */
   url: string;
   maxPages: number;
   /** 24, 168, or null for only when asked. */
@@ -349,11 +352,11 @@ export function useSitemap(kbId: string) {
   });
 }
 
-/** Save the base's sitemap (editor+). A new URL or page limit starts a full crawl. */
+/** Save the base's sitemaps (editor+). A changed URL list or page limit starts a full crawl. */
 export function useSaveSitemap(kbId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { url: string; maxPages: number; refreshHours: number | null }) =>
+    mutationFn: (body: { urls: string[]; maxPages: number; refreshHours: number | null }) =>
       api<KnowledgeSitemap>(`/knowledge-bases/${kbId}/sitemap`, { method: 'PUT', body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['knowledge'] }),
   });

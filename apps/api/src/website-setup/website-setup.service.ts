@@ -141,7 +141,7 @@ export class WebsiteSetupService {
       );
       undo.push({ what: `knowledge base ${kb.id}`, run: () => this.knowledge.remove(teamId, userId, kb.id) });
 
-      await this.website.put(teamId, userId, kb.id, { url: dto.sitemapUrl, maxPages, refreshHours: WEEKLY_REFRESH_HOURS }, ALLOWED_INDEXING_CALLER);
+      await this.website.put(teamId, userId, kb.id, { urls: [dto.sitemapUrl], maxPages, refreshHours: WEEKLY_REFRESH_HOURS }, ALLOWED_INDEXING_CALLER);
       undo.push({ what: `sitemap of ${kb.id}`, run: () => this.website.remove(teamId, userId, kb.id) });
 
       const prompt = await this.prompts.create(userId, teamId, { name: names.assistant });

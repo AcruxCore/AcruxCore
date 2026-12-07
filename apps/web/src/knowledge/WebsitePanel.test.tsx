@@ -16,7 +16,7 @@ function res(body: unknown, status = 200): Response {
 
 const SUMMARY = { listed: 120, withoutLastmod: 7, added: 3, updated: 2, unchanged: 110, skipped: 0, removed: 1, needsContent: 1, failed: 1 };
 const SITEMAP = {
-  knowledgeBaseId: 'kb1', url: 'https://shop.example/sitemap.xml', maxPages: 200, refreshHours: 24, status: 'idle',
+  knowledgeBaseId: 'kb1', urls: ['https://shop.example/sitemap.xml'], url: 'https://shop.example/sitemap.xml', maxPages: 200, refreshHours: 24, status: 'idle',
   requestedAt: null, startedAt: null, finishedAt: '2026-12-03T10:00:00Z', lastError: null, lastSummary: SUMMARY,
 };
 const page = (over: Record<string, unknown>) => ({
@@ -76,8 +76,35 @@ describe('the Website section of a documents base', () => {
     expect(calls[0]).toEqual({
       url: '/api/v1/knowledge-bases/kb1/sitemap',
       method: 'PUT',
-      body: { url: 'https://shop.example/sitemap.xml', maxPages: 50, refreshHours: 168 },
+      body: { urls: ['https://shop.example/sitemap.xml'], maxPages: 50, refreshHours: 168 },
     });
+  });
+
+  it('adds and removes sitemap fields, and saves every sitemap in order', async () => {
+    const calls = renderPage(SITEMAP);
+    const section = await screen.findByRole('region', { name: 'Website' });
+    // One sitemap: nothing to remove.
+    expect(within(section).queryByRole('button', { name: /Remove sitemap/ })).toBeNull();
+    fireEvent.click(within(section).getByRole('button', { name: '+ Add sitemap' }));
+    fireEvent.change(within(section).getByLabelText('Sitemap URL 2'), { target: { value: 'https://shop.example/sitemap-jobs.xml' } });
+    fireEvent.click(within(section).getByRole('button', { name: '+ Add sitemap' }));
+    fireEvent.change(within(section).getByLabelText('Sitemap URL 3'), { target: { value: 'https://shop.example/sitemap-blog.xml' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Remove sitemap 2' }));
+    expect((within(section).getByLabelText('Sitemap URL 2') as HTMLInputElement).value).toBe('https://shop.example/sitemap-blog.xml');
+    fireEvent.click(within(section).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toEqual({
+      urls: ['https://shop.example/sitemap.xml', 'https://shop.example/sitemap-blog.xml'],
+      maxPages: 200,
+      refreshHours: 24,
+    });
+  });
+
+  it('stops offering another sitemap field at the limit', async () => {
+    renderPage({ ...SITEMAP, urls: Array.from({ length: 10 }, (_, i) => `https://shop.example/s${i}.xml`) });
+    const section = await screen.findByRole('region', { name: 'Website' });
+    await within(section).findByLabelText('Sitemap URL 10');
+    expect(within(section).queryByRole('button', { name: '+ Add sitemap' })).toBeNull();
   });
 
   it('says how the refresh works, shows the last crawl, and warns about pages with no last-modified date', async () => {

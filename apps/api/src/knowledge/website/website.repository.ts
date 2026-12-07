@@ -23,14 +23,14 @@ export class WebsiteRepository {
   /**
    * Creates or updates the base's sitemap.
    *
-   * @returns The row and the URL and page limit it had before (null when it is new).
+   * @returns The row and the URLs and page limit it had before (null when it is new).
    */
   async upsert(
     teamId: string,
     knowledgeBaseId: string,
     userId: string | null,
-    data: { url: string; maxPages: number; refreshHours: number | null },
-  ): Promise<{ row: KnowledgeSitemap; before: { url: string; maxPages: number } | null }> {
+    data: { urls: string[]; maxPages: number; refreshHours: number | null },
+  ): Promise<{ row: KnowledgeSitemap; before: { urls: string[]; maxPages: number } | null }> {
     return prisma.$transaction(async (tx) => {
       const before = await tx.knowledgeSitemap.findUnique({ where: { knowledgeBaseId } });
       const row = await tx.knowledgeSitemap.upsert({
@@ -38,7 +38,7 @@ export class WebsiteRepository {
         create: { teamId, knowledgeBaseId, createdBy: userId, ...data },
         update: data,
       });
-      return { row, before: before ? { url: before.url, maxPages: before.maxPages } : null };
+      return { row, before: before ? { urls: before.urls, maxPages: before.maxPages } : null };
     });
   }
 
@@ -56,12 +56,12 @@ export class WebsiteRepository {
 
   /**
    * @param id - The sitemap a crawl is reading.
-   * @param url - The URL that crawl reads.
-   * @returns True while the sitemap exists and still has that URL; false once the team deleted
-   *   it (or its base) or saved another URL, so the crawl should stop.
+   * @param urls - The URLs that crawl reads, in order.
+   * @returns True while the sitemap exists and still has exactly those URLs in that order; false
+   *   once the team deleted it (or its base) or saved another list, so the crawl should stop.
    */
-  async isLive(id: string, url: string): Promise<boolean> {
-    return (await prisma.knowledgeSitemap.count({ where: { id, url } })) === 1;
+  async isLive(id: string, urls: string[]): Promise<boolean> {
+    return (await prisma.knowledgeSitemap.count({ where: { id, urls: { equals: urls } } })) === 1;
   }
 
   /**
@@ -155,23 +155,23 @@ export class WebsiteRepository {
   }
 
   /**
-   * Stores a new page for a running crawl, only while its sitemap still exists with the URL the
+   * Stores a new page for a running crawl, only while its sitemap still exists with the URLs the
    * crawl reads. The sitemap row is locked (`FOR SHARE`) while the page is stored, so a delete of
    * the sitemap cannot slip between the check and the insert (see {@link deleteWithPages}). A
    * document with the same URL created meanwhile (a push) wins.
    *
-   * @param sitemap - The crawl's sitemap id and URL.
+   * @param sitemap - The crawl's sitemap id and URLs.
    * @param data - The page; its `knowledgeBaseId` and `sourceUrl` must be set.
    * @returns The new document's id; `taken` when the URL was taken; `gone` when the sitemap was
-   *   deleted or its URL changed, so the crawl must stop.
+   *   deleted or its URLs changed, so the crawl must stop.
    */
   async createPage(
-    sitemap: { id: string; url: string },
+    sitemap: { id: string; urls: string[] },
     data: Prisma.KnowledgeDocumentUncheckedCreateInput & { sourceUrl: string },
   ): Promise<{ id: string } | 'taken' | 'gone'> {
     return prisma.$transaction(async (tx) => {
       const live = await tx.$queryRaw<Array<{ id: string }>>(
-        Prisma.sql`SELECT id FROM knowledge_sitemaps WHERE id = ${sitemap.id}::uuid AND url = ${sitemap.url} FOR SHARE`,
+        Prisma.sql`SELECT id FROM knowledge_sitemaps WHERE id = ${sitemap.id}::uuid AND urls = ${sitemap.urls}::text[] FOR SHARE`,
       );
       if (live.length === 0) return 'gone';
       // skipDuplicates, not a caught P2002: a failed insert would abort the whole transaction.

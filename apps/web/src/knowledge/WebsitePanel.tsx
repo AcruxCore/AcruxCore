@@ -7,10 +7,12 @@ import { usePlan } from '@/plan/usePlan';
 import { ConfirmDialog } from '@/evaluations/ConfirmDialog';
 import { timeAgo } from '@/lib/format';
 import { shellSingleQuote } from '@/lib/shell-quote';
-import { Badge, Button, CopyButton, Field, Input, MonoBlock, Select, useToast } from '@/ui';
+import { Badge, Button, CopyButton, Field, IconButton, Input, MonoBlock, Select, useToast } from '@/ui';
 import { crawlSummaryLine, lastmodNote } from './knowledge-format';
 
 const DEFAULT_PAGES = 200;
+/** Most sitemaps one base reads; the API refuses more. */
+export const MAX_SITEMAPS = 10;
 
 /** Why the daily refresh is off on the free plan, with the lock line. */
 export const DAILY_REFRESH_LOCK_REASON = 'Daily refresh is not on the free plan. Connect your own provider key to use this.';
@@ -70,23 +72,25 @@ function SitemapForm({
   const pagesLeft = free && pageLimit !== null && pageLimit !== undefined ? Math.max(0, pageLimit - plan!.usage.websitePages) : null;
   const toast = useToast();
   const save = useSaveSitemap(kbId);
-  const [url, setUrl] = useState(saved?.url ?? '');
+  const [urls, setUrls] = useState<string[]>(saved?.urls ?? ['']);
   const [pages, setPages] = useState(String(saved?.maxPages ?? DEFAULT_PAGES));
   const [refresh, setRefresh] = useState(saved?.refreshHours ? String(saved.refreshHours) : '');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!saved) return;
-    setUrl(saved.url);
+    setUrls(saved.urls);
     setPages(String(saved.maxPages));
     setRefresh(saved.refreshHours ? String(saved.refreshHours) : '');
-  }, [saved?.url, saved?.maxPages, saved?.refreshHours]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [saved?.urls.join('\n'), saved?.maxPages, saved?.refreshHours]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setUrlAt = (i: number, value: string) => setUrls((prev) => prev.map((u, j) => (j === i ? value : u)));
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      await save.mutateAsync({ url: url.trim(), maxPages: Number(pages), refreshHours: refresh ? Number(refresh) : null });
+      await save.mutateAsync({ urls: urls.map((u) => u.trim()), maxPages: Number(pages), refreshHours: refresh ? Number(refresh) : null });
       toast.success(saved ? 'Website settings saved' : 'Website saved; the crawl has started');
     } catch (err) {
       setError((err as Error).message);
@@ -96,15 +100,37 @@ function SitemapForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       <fieldset disabled={!canWrite} className="grid gap-3 sm:grid-cols-[1fr_140px_200px]">
-        <Field label="Sitemap URL" htmlFor="kb-sitemap-url" hint="Usually https://your-site.com/sitemap.xml. A sitemap index works too.">
-          <Input
-            id="kb-sitemap-url"
-            type="url"
-            required
-            placeholder="https://example.com/sitemap.xml"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
+        <Field
+          label="Sitemap URL"
+          htmlFor="kb-sitemap-url"
+          hint="Usually https://your-site.com/sitemap.xml. A sitemap index works too. Several sitemaps are read in the order shown."
+        >
+          <div className="flex flex-col gap-2">
+            {urls.map((u, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <Input
+                  id={i === 0 ? 'kb-sitemap-url' : undefined}
+                  aria-label={i === 0 ? undefined : `Sitemap URL ${i + 1}`}
+                  type="url"
+                  required
+                  placeholder="https://example.com/sitemap.xml"
+                  value={u}
+                  onChange={(e) => setUrlAt(i, e.target.value)}
+                  className="min-w-0 flex-1"
+                />
+                {urls.length > 1 && canWrite && (
+                  <IconButton tone="danger" aria-label={`Remove sitemap ${i + 1}`} onClick={() => setUrls((prev) => prev.filter((_, j) => j !== i))}>
+                    −
+                  </IconButton>
+                )}
+              </div>
+            ))}
+            {canWrite && urls.length < MAX_SITEMAPS && (
+              <Button size="sm" variant="ghost" className="self-start" onClick={() => setUrls((prev) => [...prev, ''])}>
+                + Add sitemap
+              </Button>
+            )}
+          </div>
         </Field>
         <Field
           label="Page limit"

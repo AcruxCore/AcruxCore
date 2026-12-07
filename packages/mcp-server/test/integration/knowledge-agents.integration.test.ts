@@ -111,6 +111,20 @@ async function arrangePrompt(): Promise<void> {
 const last = (req: FakeChatRequest) => req.messages[req.messages.length - 1]!;
 
 describe('knowledge tools', () => {
+  it('points a base at several sitemaps, or at one', async () => {
+    await arrangeBase();
+    const urls = ['https://shop.example/sitemap-pages.xml', 'https://shop.example/sitemap-jobs.xml'];
+    const set = await callTool(harness.client, 'set_knowledge_sitemap', { knowledge_base: 'Product docs', urls, max_pages: 50 });
+    expect(summaryOf(set)).toBe(`Sitemap set to ${urls.join(', ')}; crawl queued.`);
+    expect(payloadOf(set)).toMatchObject({ urls, url: urls[0], maxPages: 50 });
+
+    const one = await callTool(harness.client, 'set_knowledge_sitemap', { knowledge_base: 'Product docs', url: urls[1] });
+    expect(payloadOf(one)).toMatchObject({ urls: [urls[1]], maxPages: 50 });
+
+    const both = await callToolExpectingError(harness.client, 'set_knowledge_sitemap', { knowledge_base: 'Product docs', url: urls[0], urls });
+    expect(both).toMatch(/either url or urls/);
+  });
+
   it('stores a document, shows it ready, and finds it by meaning', async () => {
     const created = await callTool(harness.client, 'create_knowledge_base', {
       name: 'Product docs',

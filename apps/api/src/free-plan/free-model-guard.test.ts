@@ -449,7 +449,7 @@ describe('free models: indexing by API key', () => {
     expect(await prisma.knowledgeDocument.count({ where: { knowledgeBaseId: kbId } })).toBe(1);
     expect((await prisma.knowledgeChunk.findUniqueOrThrow({ where: { id: chunk.id } })).content).toBe(CHUNK);
     expect((await prisma.knowledgeBase.findUniqueOrThrow({ where: { id: kbId } })).chunkSize).not.toBe(300);
-    expect((await prisma.knowledgeSitemap.findFirstOrThrow({ where: { knowledgeBaseId: kbId } })).url).toBe(`${SITE}/sitemap.xml`);
+    expect((await prisma.knowledgeSitemap.findFirstOrThrow({ where: { knowledgeBaseId: kbId } })).urls).toEqual([`${SITE}/sitemap.xml`]);
 
     // What spends nothing on our key stays open to an API key: renaming the base.
     await byKey(request(app).patch(`/api/v1/knowledge-bases/${kbId}`)).send({ name: 'Renamed' }).expect(200);

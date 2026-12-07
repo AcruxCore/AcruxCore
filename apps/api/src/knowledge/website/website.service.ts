@@ -29,7 +29,8 @@ export class WebsiteService {
   }
 
   /**
-   * Sets the base's sitemap. A new sitemap, or a changed URL or page limit, queues a full crawl;
+   * Sets the base's sitemaps. A new sitemap, a changed list of URLs (a new order included, since
+   * the order decides which pages fit the page limit) or a changed page limit queues a full crawl;
    * a changed refresh interval alone does not.
    *
    * @param userId - The editor, or null for an API-key caller (no audit row then).
@@ -51,14 +52,14 @@ export class WebsiteService {
       throw new FreePlanLockedError();
     }
     const data = {
-      url: dto.url,
+      urls: dto.urls,
       maxPages: dto.maxPages ?? current?.maxPages ?? DEFAULT_SITEMAP_PAGES,
       refreshHours: dto.refreshHours === undefined ? (current?.refreshHours ?? null) : dto.refreshHours,
     };
     let { row, before } = await this.repo.upsert(teamId, kbId, userId, data);
-    if (!before || before.url !== data.url || before.maxPages !== data.maxPages) row = await this.request(row.id, true);
+    if (!before || !sameList(before.urls, data.urls) || before.maxPages !== data.maxPages) row = await this.request(row.id, true);
     if (userId) {
-      void audit(prisma, { teamId, actorId: userId, event: 'knowledge_sitemap_saved', metadata: { knowledgeBaseId: kbId, url: data.url } });
+      void audit(prisma, { teamId, actorId: userId, event: 'knowledge_sitemap_saved', metadata: { knowledgeBaseId: kbId, urls: data.urls } });
     }
     return toSitemapDto(row);
   }
@@ -94,7 +95,7 @@ export class WebsiteService {
     if (!current) throw new NotFoundError('This knowledge base has no sitemap.');
     await this.repo.deleteWithPages(current.id, kbId);
     if (userId) {
-      void audit(prisma, { teamId, actorId: userId, event: 'knowledge_sitemap_deleted', metadata: { knowledgeBaseId: kbId, url: current.url } });
+      void audit(prisma, { teamId, actorId: userId, event: 'knowledge_sitemap_deleted', metadata: { knowledgeBaseId: kbId, urls: current.urls } });
     }
   }
 
@@ -109,4 +110,9 @@ export class WebsiteService {
     if (!kb) throw new NotFoundError('Knowledge base not found.');
     return kb;
   }
+}
+
+// True when both lists hold the same URLs in the same order.
+function sameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((u, i) => u === b[i]);
 }

@@ -25,7 +25,7 @@ const EMBED = {
   keyActive: true,
 };
 const SITEMAP = {
-  knowledgeBaseId: 'kb1', url: 'https://shop.example/sitemap.xml', maxPages: 200, refreshHours: 168, status: 'running',
+  knowledgeBaseId: 'kb1', urls: ['https://shop.example/sitemap.xml'], url: 'https://shop.example/sitemap.xml', maxPages: 200, refreshHours: 168, status: 'running',
   requestedAt: null, startedAt: null, finishedAt: null, lastError: null, lastSummary: null, limitedBy: null,
 };
 

@@ -311,6 +311,65 @@ describe('a website in a knowledge base', () => {
     expect(await t.byUrl('/returns')).toMatchObject({ status: 'ready' });
   });
 
+  it('reads several sitemaps in order under one page limit, and a refresh keeps the pages of each', async () => {
+    const t = await arrange();
+    routes.set('/sitemap-pages.xml', { body: sitemap(['/about', '/contact']), type: 'application/xml' });
+    routes.set('/sitemap-jobs.xml', { body: sitemap(['/jobs/1', '/contact', '/jobs/2']), type: 'application/xml' });
+    for (const p of ['/about', '/contact', '/jobs/1', '/jobs/2']) routes.set(p, { body: page(`Page ${p}`, `Text of ${p}.`) });
+
+    const urls = [`${origin}/sitemap-pages.xml`, `${origin}/sitemap-jobs.xml`];
+    const saved = await t.agent.put(`${t.base}/sitemap`).send({ urls, maxPages: 3 }).expect(200);
+    expect(saved.body).toMatchObject({ urls, url: urls[0], maxPages: 3, status: 'queued' });
+
+    // The first sitemap's pages come first; /contact, listed twice, counts once; /jobs/2 is past the limit.
+    const first = await t.crawl();
+    expect(first).toMatchObject({ lastError: null, lastSummary: expect.objectContaining({ listed: 3, added: 3 }) });
+    expect((await t.docs()).map((d) => d.sourceUrl).sort()).toEqual([origin + '/about', origin + '/contact', origin + '/jobs/1']);
+
+    await t.agent.post(`${t.base}/sitemap/crawl`).send({}).expect(202);
+    const refresh = await t.crawl();
+    expect(refresh.lastSummary).toMatchObject({ listed: 3, skipped: 3, removed: 0 });
+
+    // Saving the same list again changes nothing; a new order is a new list and crawls in full.
+    const same = await t.agent.put(`${t.base}/sitemap`).send({ urls, maxPages: 3 }).expect(200);
+    expect(same.body.status).toBe('idle');
+    const swapped = await t.agent.put(`${t.base}/sitemap`).send({ urls: [...urls].reverse(), maxPages: 3 }).expect(200);
+    expect(swapped.body.status).toBe('queued');
+    const after = await t.crawl();
+    expect(after.lastSummary).toMatchObject({ listed: 3, removed: 1 });
+    expect((await t.docs()).map((d) => d.sourceUrl).sort()).toEqual([origin + '/contact', origin + '/jobs/1', origin + '/jobs/2']);
+
+    // The single-URL form still works, and is a one-item list.
+    const one = await t.agent.put(`${t.base}/sitemap`).send({ url: urls[0] }).expect(200);
+    expect(one.body).toMatchObject({ url: urls[0], urls: [urls[0]] });
+  });
+
+  it('keeps every page, and names the sitemap, when one of several sitemaps cannot be read', async () => {
+    const t = await arrange();
+    routes.set('/a.xml', { body: sitemap(['/a']), type: 'application/xml' });
+    routes.set('/b.xml', { body: sitemap(['/b']), type: 'application/xml' });
+    routes.set('/a', { body: page('Page A', 'Alpha.') });
+    routes.set('/b', { body: page('Page B', 'Bravo.') });
+    await t.agent.put(`${t.base}/sitemap`).send({ urls: [`${origin}/a.xml`, `${origin}/b.xml`] }).expect(200);
+    await t.crawl();
+
+    routes.set('/b.xml', { status: 500, body: 'oops' });
+    await t.agent.post(`${t.base}/sitemap/crawl`).send({ full: true }).expect(202);
+    const failed = await t.crawl();
+    expect(failed.lastError).toBe(`The sitemap ${origin}/b.xml answered HTTP 500.`);
+    expect(await t.byUrl('/a')).toMatchObject({ status: 'ready' });
+    expect(await t.byUrl('/b')).toMatchObject({ status: 'ready' });
+
+    // A sitemap with no page on its own site is named too, even when another sitemap has pages.
+    routes.set('/b.xml', { body: sitemap(['https://new-home.example/b']), type: 'application/xml' });
+    await t.agent.post(`${t.base}/sitemap/crawl`).send({ full: true }).expect(202);
+    const elsewhere = await t.crawl();
+    expect(elsewhere.lastError).toBe(
+      `The sitemap ${origin}/b.xml lists no pages on its own site (localhost). Its pages are on new-home.example: use that site's sitemap instead.`,
+    );
+    expect(await t.byUrl('/b')).toMatchObject({ status: 'ready' });
+  });
+
   it('keeps every page when the sitemap cannot be read', async () => {
     const t = await arrange();
     routes.set('/sitemap.xml', { body: sitemap(['/returns']), type: 'application/xml' });
@@ -360,6 +419,15 @@ describe('a website in a knowledge base', () => {
     await t.agent.put(`${t.base}/sitemap`).send({ url: 'ftp://shop.example/sitemap.xml' }).expect(400);
     await t.agent.put(`${t.base}/sitemap`).send({ url: 'https://shop.example/sitemap.xml', maxPages: 1001 }).expect(400);
     await t.agent.put(`${t.base}/sitemap`).send({ url: 'https://shop.example/sitemap.xml', refreshHours: 5 }).expect(400);
+    await t.agent.put(`${t.base}/sitemap`).send({}).expect(400);
+    await t.agent.put(`${t.base}/sitemap`).send({ urls: [] }).expect(400);
+    const both = await t.agent.put(`${t.base}/sitemap`).send({ url: 'https://shop.example/a.xml', urls: ['https://shop.example/b.xml'] }).expect(400);
+    expect(both.body.error.message).toMatch(/url or urls/i);
+    const dup = await t.agent.put(`${t.base}/sitemap`).send({ urls: ['https://shop.example/a.xml', ' https://shop.example/a.xml'] }).expect(400);
+    expect(dup.body.error.message).toMatch(/twice/i);
+    const many = Array.from({ length: 11 }, (_, i) => `https://shop.example/s${i}.xml`);
+    await t.agent.put(`${t.base}/sitemap`).send({ urls: many }).expect(400);
+    await t.agent.put(`${t.base}/sitemap`).send({ urls: ['https://shop.example/a.xml', 'http://10.0.0.7/b.xml'] }).expect(400);
     await t.agent.post(`${t.base}/sitemap/crawl`).send({}).expect(404);
     await t.agent.post(`${t.base}/documents`).send({ sourceUrl: 'not a url', text: 'x' }).expect(400);
 
@@ -376,7 +444,7 @@ describe('a website in a knowledge base', () => {
     const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
     const make = async (data: { refreshHours: number | null; status?: 'idle' | 'running' | 'queued'; finishedAt?: Date; startedAt?: Date; requestedAt?: Date }) => {
       const kb = await prisma.knowledgeBase.create({ data: { teamId: t.teamId, name: `kb ${Math.random()}`, kind: 'documents', dimensions: 32 } });
-      return prisma.knowledgeSitemap.create({ data: { teamId: t.teamId, knowledgeBaseId: kb.id, url: 'https://shop.example/sitemap.xml', ...data } });
+      return prisma.knowledgeSitemap.create({ data: { teamId: t.teamId, knowledgeBaseId: kb.id, urls: ['https://shop.example/sitemap.xml'], ...data } });
     };
     const due = await make({ refreshHours: 24, finishedAt: hoursAgo(25) });
     const notYet = await make({ refreshHours: 24, finishedAt: hoursAgo(2) });

@@ -1608,13 +1608,15 @@ model KnowledgeDocument {
   @@map("knowledge_documents")
 }
 
-/// The sitemap a documents base reads its website pages from: at most one per base.
+/// The sitemaps a documents base reads its website pages from: one row per base, holding one or
+/// more sitemap URLs that are crawled together.
 model KnowledgeSitemap {
   id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   teamId          String                 @map("team_id") @db.Uuid
   knowledgeBaseId String                 @unique @map("knowledge_base_id") @db.Uuid
-  url             String
-  /// Most pages one crawl reads, in sitemap order.
+  /// The sitemap URLs, read in this order; never empty.
+  urls            String[]
+  /// Most pages one crawl reads across all its sitemaps, in sitemap order.
   maxPages        Int                    @default(200) @map("max_pages")
   /// Hours between scheduled crawls; null means only on demand.
   refreshHours    Int?                   @map("refresh_hours")

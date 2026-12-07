@@ -18,16 +18,32 @@ export const WebUrlSchema = z
   .refine((u) => /^https?:\/\//i.test(u), 'Only http and https URLs can be crawled.')
   .refine((u) => !isBlockedUrlLiteral(u), 'This address is not allowed: private, loopback and link-local addresses cannot be crawled.');
 
-/** Body of `PUT /knowledge-bases/:id/sitemap`. */
-export const PutSitemapSchema = z.object({
-  url: WebUrlSchema,
-  maxPages: z.number().int().min(1).max(MAX_SITEMAP_PAGES, `At most ${MAX_SITEMAP_PAGES} pages.`).optional(),
-  refreshHours: z
-    .union([z.literal(REFRESH_HOURS[0]), z.literal(REFRESH_HOURS[1]), z.null()], {
-      errorMap: () => ({ message: 'Use 24 (daily), 168 (weekly) or null (only when you ask).' }),
-    })
-    .optional(),
-});
+/** Most sitemaps one base reads. */
+export const MAX_SITEMAPS = 10;
+
+/**
+ * Body of `PUT /knowledge-bases/:id/sitemap`. The sitemaps come as `urls` (a list, read in order)
+ * or as `url` (one sitemap, the form older clients send); exactly one of the two. The result
+ * always carries `urls`.
+ */
+export const PutSitemapSchema = z
+  .object({
+    url: WebUrlSchema.optional(),
+    urls: z
+      .array(WebUrlSchema)
+      .min(1, 'Send at least one sitemap URL.')
+      .max(MAX_SITEMAPS, `At most ${MAX_SITEMAPS} sitemaps.`)
+      .refine((urls) => new Set(urls).size === urls.length, 'The same sitemap URL is listed twice.')
+      .optional(),
+    maxPages: z.number().int().min(1).max(MAX_SITEMAP_PAGES, `At most ${MAX_SITEMAP_PAGES} pages.`).optional(),
+    refreshHours: z
+      .union([z.literal(REFRESH_HOURS[0]), z.literal(REFRESH_HOURS[1]), z.null()], {
+        errorMap: () => ({ message: 'Use 24 (daily), 168 (weekly) or null (only when you ask).' }),
+      })
+      .optional(),
+  })
+  .refine((b) => (b.url === undefined) !== (b.urls === undefined), { message: 'Send either url or urls, not both.', path: ['urls'] })
+  .transform(({ url, urls, ...rest }) => ({ ...rest, urls: urls ?? [url!] }));
 export type PutSitemapDto = z.infer<typeof PutSitemapSchema>;
 
 /** Body of `POST /knowledge-bases/:id/sitemap/crawl`. */
@@ -56,9 +72,12 @@ export interface CrawlSummary {
   limitedBy?: 'free_plan' | null;
 }
 
-/** A base's sitemap as the API returns it. */
+/** A base's sitemaps as the API returns them. */
 export interface SitemapDto {
   knowledgeBaseId: string;
+  /** The sitemap URLs, read in this order. */
+  urls: string[];
+  /** The first of {@link urls}, kept for clients that read one sitemap. */
   url: string;
   maxPages: number;
   refreshHours: number | null;
@@ -82,7 +101,8 @@ export function toSitemapDto(row: KnowledgeSitemap): SitemapDto {
   const summary = row.lastSummary as CrawlSummary | null; // written only by the crawl, as a CrawlSummary
   return {
     knowledgeBaseId: row.knowledgeBaseId,
-    url: row.url,
+    urls: row.urls,
+    url: row.urls[0]!, // the column is never empty: every write goes through PutSitemapSchema
     maxPages: row.maxPages,
     refreshHours: row.refreshHours,
     status: row.status,

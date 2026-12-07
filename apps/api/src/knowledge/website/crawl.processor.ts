@@ -8,6 +8,7 @@ import { extractText } from '../ingest/extract-text';
 import { freePdfPageCap, remainingAllowance } from '../../free-plan/content-allowance';
 import { holdsAllowance } from '../../free-plan/holds-allowance';
 import { MAX_DOCUMENT_BYTES } from '../documents/documents.types';
+import { ValidationError } from '../../shared/errors';
 import { extractPage, MIN_PAGE_WORDS } from './extract-page';
 import { fetchPage, PageFetchError } from './page-fetch';
 import { RobotsRules } from './robots-rules';
@@ -97,9 +98,10 @@ export async function finishCrawl(
  * Crawls one sitemap. Only a sitemap in `queued` is taken, so a second job for the same
  * sitemap does nothing.
  *
- * 1. The sitemap is read (a sitemap index one level deep), keeping same-site http(s) pages up to
- *    the page limit. If it cannot be read, or lists no page on the site, nothing changes and
- *    the error is stored.
+ * 1. Each sitemap is read in the saved order (a sitemap index one level deep), keeping http(s)
+ *    pages on that sitemap's site, each URL once, up to the page limit across all of them. If
+ *    any sitemap cannot be read, or lists no page on its site, nothing changes and the error is
+ *    stored.
  * 2. Each listed page is checked (two at a time):
  *    - a page the team pushed, or one being indexed, is skipped. A page left `pending` or
  *      `processing` for over {@link KB_INGEST_STALE_MINUTES} minutes is not being indexed: a
@@ -119,7 +121,7 @@ export async function finishCrawl(
  * not reach as its error. The next crawl adds the new ones among them; pages already stored are
  * re-read by a refresh only when their `<lastmod>` is newer, and by a full crawl.
  *
- * A crawl whose sitemap is deleted (or given another URL) while it runs stops at once and
+ * A crawl whose sitemap is deleted (or given other URLs) while it runs stops at once and
  * stores no more pages; see {@link WebsiteRepository.createPage}.
  *
  * @param data - The team and sitemap.
@@ -146,7 +148,7 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
 
   let listed: SitemapUrl[];
   try {
-    listed = await listPages(sitemap.url, sitemap.maxPages);
+    listed = await listPages(sitemap.urls, sitemap.maxPages);
   } catch (err) {
     await finishCrawl(sitemap.id, startedAt, { summary: null, error: messageOf(err) });
     return;
@@ -175,7 +177,7 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
     failed: 0,
   };
   const toIngest: string[] = [];
-  // Set when the team deleted the sitemap, or saved another URL, during this crawl.
+  // Set when the team deleted the sitemap, or saved other URLs, during this crawl.
   let gone = false;
   const stuckBefore = new Date(Date.now() - KB_INGEST_STALE_MINUTES * 60_000);
 
@@ -254,7 +256,7 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
       }
       break;
     }
-    if (!(await sites.isLive(sitemap.id, sitemap.url))) {
+    if (!(await sites.isLive(sitemap.id, sitemap.urls))) {
       gone = true;
       break;
     }
@@ -365,42 +367,63 @@ async function save(
   });
 }
 
-// The listed pages: same site, deduplicated, in sitemap order, up to the limit.
-async function listPages(sitemapUrl: string, maxPages: number): Promise<SitemapUrl[]> {
-  const top = await readSitemap(sitemapUrl);
-  const all: SitemapUrl[] = [];
-  if (top.kind === 'urls') all.push(...top.urls);
-  else {
-    for (const child of top.sitemaps.filter((s) => sameSite(s, sitemapUrl)).slice(0, MAX_CHILD_SITEMAPS)) {
-      if (all.length >= maxPages * 2) break;
-      const parsed = await readSitemap(child);
-      if (parsed.kind === 'urls') all.push(...parsed.urls);
-    }
-  }
+// The listed pages of every sitemap, read in the given order: each page on its own sitemap's site,
+// deduplicated across sitemaps, up to the limit. Sitemaps after the limit is reached are not read.
+// A sitemap that cannot be read, or lists no page on its site, fails the whole list: a page missing
+// from it would otherwise be deleted as no longer listed.
+async function listPages(sitemapUrls: string[], maxPages: number): Promise<SitemapUrl[]> {
   const seen = new Set<string>();
   const kept: SitemapUrl[] = [];
-  for (const u of all) {
+  const named = sitemapUrls.length > 1;
+  for (const sitemapUrl of sitemapUrls) {
     if (kept.length >= maxPages) break;
-    if (!sameSite(u.loc, sitemapUrl) || seen.has(u.loc)) continue;
-    seen.add(u.loc);
-    kept.push(u);
-  }
-  if (kept.length === 0) {
-    const own = new URL(sitemapUrl).hostname;
-    const elsewhere = all.map((u) => hostOf(u.loc)).find((h) => h !== null && h !== own);
-    throw new PageFetchError(
-      elsewhere
-        ? `The sitemap lists no pages on its own site (${own}). Its pages are on ${elsewhere}: use that site's sitemap instead.`
-        : `The sitemap lists no pages on its own site (${own}).`,
-    );
+    const all = await readListed(sitemapUrl, maxPages - kept.length, named);
+    const own = all.filter((u) => sameSite(u.loc, sitemapUrl));
+    if (own.length === 0) {
+      const host = new URL(sitemapUrl).hostname;
+      const elsewhere = all.map((u) => hostOf(u.loc)).find((h) => h !== null && h !== host);
+      const which = named ? `The sitemap ${sitemapUrl}` : 'The sitemap';
+      throw new PageFetchError(
+        elsewhere
+          ? `${which} lists no pages on its own site (${host}). Its pages are on ${elsewhere}: use that site's sitemap instead.`
+          : `${which} lists no pages on its own site (${host}).`,
+      );
+    }
+    for (const u of own) {
+      if (kept.length >= maxPages) break;
+      if (seen.has(u.loc)) continue;
+      seen.add(u.loc);
+      kept.push(u);
+    }
   }
   return kept;
 }
 
-async function readSitemap(url: string) {
+// Every page one sitemap lists, in order, reading a sitemap index one level deep. `wanted` stops
+// reading child sitemaps once twice that many pages are in hand.
+async function readListed(sitemapUrl: string, wanted: number, named: boolean): Promise<SitemapUrl[]> {
+  const top = await readSitemap(sitemapUrl, named);
+  if (top.kind === 'urls') return top.urls;
+  const all: SitemapUrl[] = [];
+  for (const child of top.sitemaps.filter((s) => sameSite(s, sitemapUrl)).slice(0, MAX_CHILD_SITEMAPS)) {
+    if (all.length >= wanted * 2) break;
+    const parsed = await readSitemap(child, true);
+    if (parsed.kind === 'urls') all.push(...parsed.urls);
+  }
+  return all;
+}
+
+// Fetches and parses one sitemap. A parse error names the sitemap when `named`, so a team with
+// several can tell which one is broken.
+async function readSitemap(url: string, named: boolean) {
   const res = await fetchPage(url, MAX_SITEMAP_BYTES);
   if (res.status !== 200) throw new PageFetchError(`The sitemap ${url} answered HTTP ${res.status}.`);
-  return parseSitemap(res.body);
+  try {
+    return parseSitemap(res.body);
+  } catch (err) {
+    if (named && err instanceof ValidationError) throw new PageFetchError(`${url}: ${err.message}`);
+    throw err;
+  }
 }
 
 function hostOf(url: string): string | null {
