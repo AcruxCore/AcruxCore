@@ -18,6 +18,19 @@ const modelInclude = {
 export type GatewayModelWithRelations = Prisma.GatewayModelGetPayload<{ include: typeof modelInclude }>;
 
 /**
+ * Whether `err` is a write refused by the `(team_id, public_name)` unique index: another
+ * model of the team already has the name.
+ *
+ * @param err - Anything a Prisma write threw.
+ * @returns `true` only for that clash; any other unique violation is a different fault.
+ */
+function isPublicNameClash(err: unknown): boolean {
+  if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') return false;
+  const target = err.meta?.target;
+  return Array.isArray(target) ? target.includes('public_name') : String(target).includes('public_name');
+}
+
+/**
  * Data access for `gateway_models` and its ordered fallback join. The only file
  * in this domain that touches Prisma. Every query is team-scoped.
  */
@@ -26,7 +39,9 @@ export class ModelsRepository {
    * Inserts a model and its ordered fallback rows in one transaction.
    *
    * @param params - Model fields plus an ordered `fallbackModelIds` list (may be empty).
-   * @returns The created row with credential + fallbacks.
+   * @returns The created row with credential + fallbacks, or `null` when the team already has
+   *   a model named `params.publicName` (nothing is written). The index decides, not a lookup
+   *   first, so two creates racing for one name cannot both succeed.
    */
   async create(params: {
     teamId: string;
@@ -40,7 +55,17 @@ export class ModelsRepository {
     kind: GatewayModelKind;
     createdBy: string;
     fallbackModelIds: string[];
-  }): Promise<GatewayModelWithRelations> {
+  }): Promise<GatewayModelWithRelations | null> {
+    try {
+      return await this.insert(params);
+    } catch (err) {
+      if (isPublicNameClash(err)) return null;
+      throw err;
+    }
+  }
+
+  /** The transaction behind {@link create}; a name clash propagates as Prisma's P2002. */
+  private insert(params: Parameters<ModelsRepository['create']>[0]): Promise<GatewayModelWithRelations> {
     return prisma.$transaction(async (tx) => {
       const created = await tx.gatewayModel.create({
         data: {
@@ -141,7 +166,8 @@ export class ModelsRepository {
    * @param id - Model UUID.
    * @param patch - Any subset of publicName/upstreamModel/credentialId/prices/kind.
    * @param fallbackModelIds - When provided, replaces the ordered fallback set.
-   * @returns The updated row with relations.
+   * @returns The updated row with relations, or `null` when `patch.publicName` is taken by
+   *   another model of the team (nothing is written).
    */
   async update(
     id: string,
@@ -155,6 +181,20 @@ export class ModelsRepository {
       searchPricePerK?: Prisma.Decimal | null;
       kind?: GatewayModelKind;
     },
+    fallbackModelIds?: string[],
+  ): Promise<GatewayModelWithRelations | null> {
+    try {
+      return await this.applyUpdate(id, patch, fallbackModelIds);
+    } catch (err) {
+      if (isPublicNameClash(err)) return null;
+      throw err;
+    }
+  }
+
+  /** The transaction behind {@link update}; a name clash propagates as Prisma's P2002. */
+  private applyUpdate(
+    id: string,
+    patch: Parameters<ModelsRepository['update']>[1],
     fallbackModelIds?: string[],
   ): Promise<GatewayModelWithRelations> {
     return prisma.$transaction(async (tx) => {

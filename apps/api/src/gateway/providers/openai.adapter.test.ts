@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Agent } from 'undici';
@@ -31,7 +32,7 @@ describe('OpenAiAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_OPENAI,
+      ...jsonBody(CANNED_OPENAI),
     } as unknown as Response);
 
     const res = await openaiAdapter.chatCompletion(req, { apiKey: 'sk-test' });
@@ -58,7 +59,7 @@ describe('OpenAiAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_OPENAI,
+      ...jsonBody(CANNED_OPENAI),
     } as unknown as Response);
 
     // Model-agnostic by design: legacy (gpt-4o-mini) and reasoning (o1, gpt-5) alike
@@ -74,7 +75,7 @@ describe('OpenAiAdapter.chatCompletion', () => {
 
   it('passes response_format through untranslated', async () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
-      ok: true, status: 200, json: async () => CANNED_OPENAI,
+      ok: true, status: 200, ...jsonBody(CANNED_OPENAI),
     } as unknown as Response);
     const reqWithFormat: NormalizedRequest = {
       ...req,
@@ -266,7 +267,7 @@ describe('cache_control on the OpenAI wire (issue #552)', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_OPENAI,
+      ...jsonBody(CANNED_OPENAI),
     } as unknown as Response);
 
     await openaiAdapter.chatCompletion(marked, { apiKey: 'sk-test' });
@@ -320,7 +321,7 @@ describe('Gemini extra_content on the OpenAI wire', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_OPENAI,
+      ...jsonBody(CANNED_OPENAI),
     } as unknown as Response);
     const call = { id: 'call_1', type: 'function' as const, function: { name: 'get_weather', arguments: '{}' } };
     await openaiAdapter.chatCompletion({

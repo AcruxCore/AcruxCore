@@ -125,11 +125,24 @@ export const PROVIDER_FAILURE_STATUS = 503;
  * 503 — Upstream provider returned an error, or could not be reached, and we surface it.
  * Call as `new ProviderFailedError(message)` or `new ProviderFailedError(code, message)`.
  * See {@link PROVIDER_FAILURE_STATUS} for why this is not a 502.
+ *
+ * `upstreamFault` is true when the provider (or the address a team's own base URL points
+ * at) answered, and its answer was the failure: an HTTP 5xx, a 200 with no completion. The
+ * gateway worked; the team sees the failure on its own error trace. False, the default,
+ * when the gateway could not reach the provider at all, which can mean the gateway's own
+ * network is down. Only the false case is worth an operator alert (Sentry).
  */
 export class ProviderFailedError extends AppError {
-  constructor(codeOrMessage = 'Upstream provider error.', message?: string) {
-    if (message === undefined) super(codeOrMessage, PROVIDER_FAILURE_STATUS, 'PROVIDER_ERROR');
-    else super(message, PROVIDER_FAILURE_STATUS, codeOrMessage);
+  public readonly upstreamFault: boolean;
+
+  constructor(codeOrMessage = 'Upstream provider error.', message?: string, upstreamFault = false) {
+    // One `super` call: TypeScript cannot initialize a field after a conditional one.
+    super(
+      message ?? codeOrMessage,
+      PROVIDER_FAILURE_STATUS,
+      message === undefined ? 'PROVIDER_ERROR' : codeOrMessage,
+    );
+    this.upstreamFault = upstreamFault;
   }
 }
 

@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../../../app';
@@ -188,15 +189,14 @@ describe('POST /api/v1/eval-rules/:id/preview', () => {
     jest.spyOn(global, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({
+      ...jsonBody(({
         id: 'chatcmpl-preview',
         object: 'chat.completion',
         created: 1751536800,
         model: 'gpt-4o-mini',
         choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify({ score: 88, passed: true, reason: 'preview verdict' }) }, finish_reason: 'stop' }],
         usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
-      }),
-      text: async () => '',
+      })),
     } as unknown as Response);
 
     const res = await agent.post(`/api/v1/eval-rules/${rule.id}/preview`).send({ limit: 10 }).expect(200);
@@ -288,7 +288,7 @@ describe('POST /api/v1/eval-rules/:id/preview', () => {
       return {
         ok: true,
         status: 200,
-        json: async () => ({
+        ...jsonBody(({
           id: 'chatcmpl-custom-judge',
           object: 'chat.completion',
           created: 1751536800,
@@ -301,8 +301,7 @@ describe('POST /api/v1/eval-rules/:id/preview', () => {
             },
           ],
           usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
-        }),
-        text: async () => '',
+        })),
       } as unknown as Response;
     });
 

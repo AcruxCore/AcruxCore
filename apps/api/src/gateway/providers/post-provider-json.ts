@@ -65,16 +65,42 @@ export async function postProviderJson(
         parseRetryAfter(res.headers),
       );
     }
-    const text = await readBody(res, label);
-    try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      // A 200 with an HTML page: a proxy, a captive portal, or a base_url pointing at a website.
-      throw new ProviderError(`${label} returned a response that is not JSON`, 502, 'BAD_RESPONSE', false);
-    }
+    return await readJsonBody(res, label);
   } finally {
     if (dispatcher) await dispatcher.close();
   }
+}
+
+/**
+ * Reads a 2xx provider body as JSON. Every buffered provider call reads its body through
+ * this, never `res.json()`: a `SyntaxError` from `res.json()` is not a {@link ProviderError},
+ * so the fallback chain rethrew it as a bug and the caller got a 500 (issue #896).
+ *
+ * @param res - A 2xx response whose body has not been read.
+ * @param label - Provider name used in error messages, e.g. `'OpenAI'`.
+ * @returns The parsed body. Its shape is not checked: the caller checks the fields it needs.
+ * @throws {ProviderError} 502 `BAD_RESPONSE`, not retriable, when the body is not JSON (an
+ *   HTML page from a proxy, a captive portal, or a base URL pointing at a website: the same
+ *   page comes back on every attempt). A read failure as {@link readBody} maps it.
+ */
+export async function readJsonBody(res: Response, label: string): Promise<unknown> {
+  const text = await readBody(res, label);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw badResponse(label, 'a response that is not JSON');
+  }
+}
+
+/**
+ * The error for a 2xx body the gateway cannot use.
+ *
+ * @param label - Provider name used in the message, e.g. `'Anthropic'`.
+ * @param what - What came back, completing "`<label>` returned ...".
+ * @returns A 502 `BAD_RESPONSE` {@link ProviderError}, not retriable.
+ */
+export function badResponse(label: string, what: string): ProviderError {
+  return new ProviderError(`${label} returned ${what}`, 502, 'BAD_RESPONSE', false);
 }
 
 /**

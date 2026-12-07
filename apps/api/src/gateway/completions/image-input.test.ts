@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
@@ -146,7 +147,7 @@ describe('image input on POST /gateway/chat/completions (issue #567)', () => {
       ok: true,
       status: 200,
       headers: new Headers(),
-      json: async () => ({
+      ...jsonBody(({
         id: 'msg_1',
         type: 'message',
         role: 'assistant',
@@ -154,7 +155,7 @@ describe('image input on POST /gateway/chat/completions (issue #567)', () => {
         content: [{ type: 'text', text: 'a red pixel' }],
         stop_reason: 'end_turn',
         usage: { input_tokens: 5, output_tokens: 2 },
-      }),
+      })),
     } as unknown as Response);
     try {
       const { agent } = await arrange('anthropic', 'claude-haiku-4-5');

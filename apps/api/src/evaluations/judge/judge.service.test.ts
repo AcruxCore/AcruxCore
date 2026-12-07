@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import request from 'supertest';
 import { createApp } from '../../../app';
 import prisma from '../../shared/db/client';
@@ -174,8 +175,7 @@ describe('JudgeService.scoreResult', () => {
       return {
         ok: true,
         status: 200,
-        json: async () => cannedJudge({ score: 70, passed: true, reason: 'ok' }),
-        text: async () => '',
+        ...jsonBody(cannedJudge({ score: 70, passed: true, reason: 'ok' })),
       } as unknown as Response;
     }) as unknown as typeof fetch);
 
@@ -204,8 +204,7 @@ describe('JudgeService.scoreResult', () => {
       return {
         ok: true,
         status: 200,
-        json: async () => cannedJudge({ score: 90, passed: true, reason: 'ok' }),
-        text: async () => '',
+        ...jsonBody(cannedJudge({ score: 90, passed: true, reason: 'ok' })),
       } as unknown as Response;
     }) as unknown as typeof fetch);
 
@@ -229,8 +228,7 @@ describe('JudgeService.scoreResult', () => {
       return {
         ok: true,
         status: 200,
-        json: async () => cannedJudge({ score: 90, passed: true, reason: 'ok' }),
-        text: async () => '',
+        ...jsonBody(cannedJudge({ score: 90, passed: true, reason: 'ok' })),
       } as unknown as Response;
     }) as unknown as typeof fetch);
 

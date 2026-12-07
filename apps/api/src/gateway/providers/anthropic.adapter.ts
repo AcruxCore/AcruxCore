@@ -13,6 +13,7 @@ import type {
 } from './types';
 import { parseSseStream } from './sse-parse';
 import { guardedFetch } from './guarded-fetch';
+import { badResponse, readJsonBody } from './post-provider-json';
 import { contentText, parseDataImageUrl } from './message-content';
 
 const ANTHROPIC_BASE_URL = 'https://api.anthropic.com/v1';
@@ -319,7 +320,7 @@ export class AnthropicAdapter implements ProviderAdapter {
       // in one place. Anthropic's base URL is hardcoded, so `usesCustomBaseUrl` is false
       // and this stays on global fetch — the SSRF dispatcher is for caller-supplied hosts.
       // The extra `AbortSignal.timeout` is the body deadline: guardedFetch's own clock
-      // stops at the headers, and res.json() below is read after it returns.
+      // stops at the headers, and readJsonBody below is read after it returns.
       ({ res } = await guardedFetch(
         `${ANTHROPIC_BASE_URL}/messages`,
         {
@@ -335,7 +336,7 @@ export class AnthropicAdapter implements ProviderAdapter {
         false,
         'Anthropic',
         GATEWAY_TIMEOUT_MS,
-        // Buffered: `res.json()` below reads the whole body into memory.
+        // Buffered: `readJsonBody` below reads the whole body into memory.
         true,
       ));
     } catch (err) {
@@ -364,7 +365,10 @@ export class AnthropicAdapter implements ProviderAdapter {
       );
     }
 
-    const data = (await res.json()) as AnthropicResponseBody;
+    const data = (await readJsonBody(res, 'Anthropic')) as AnthropicResponseBody;
+    // Every read below assumes a content list; without one, `data.content.find` threw a
+    // TypeError that the fallback chain rethrew as a bug.
+    if (!Array.isArray(data?.content)) throw badResponse('Anthropic', 'a response with no content');
 
     // When `response_format` forced a synthetic tool call, find that tool's block and
     // hand its arguments back as plain JSON message content — the mechanism (a forced

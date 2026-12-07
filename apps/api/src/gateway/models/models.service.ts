@@ -58,6 +58,8 @@ export class ModelsService {
    * @throws {AppError} 400 MODEL_KIND_MISMATCH if a fallback's kind is not the model's kind.
    * @throws {ManagedReadOnlyError} 403 MANAGED_READ_ONLY if the credential is the free plan's
    *   managed connection: its key is ours, so a team cannot register models on it.
+   * @throws {ConflictError} 409 MODEL_NAME_TAKEN if the team already has a model with this
+   *   `publicName` (callers route by that name, so it must be unique in the team).
    */
   async create(teamId: string, actorId: string, dto: CreateModelDto): Promise<GatewayModelDto> {
     assertModelNameNotReserved(dto.publicName);
@@ -79,6 +81,7 @@ export class ModelsService {
       createdBy: actorId,
       fallbackModelIds: this.dedupe(dto.fallbackModelIds),
     });
+    if (!row) throw modelNameTaken(dto.publicName);
 
     await audit(prisma, {
       teamId,
@@ -117,6 +120,8 @@ export class ModelsService {
    * @throws {NotFoundError} If missing or in another team.
    * @throws {ValidationError} If a new credential is not in the team.
    * @throws {AppError} 400 INVALID_FALLBACK on a bad fallback set.
+   * @throws {ConflictError} 409 MODEL_NAME_TAKEN when `publicName` changes to a name another
+   *   model of the team has.
    * @throws {ConflictError} 409 MODEL_KIND_IN_USE when `kind` changes while the model is used as
    *   its old kind (a base embeds with it, an agent runs on it, or an attachment decides or
    *   reranks with it). Checked before the provider fit below.
@@ -192,6 +197,7 @@ export class ModelsService {
       dto.fallbackModelIds !== undefined ? this.dedupe(dto.fallbackModelIds) : undefined;
 
     const row = await this.repo.update(id, patch, fallbacks);
+    if (!row) throw modelNameTaken(publicName);
 
     await audit(prisma, {
       teamId,
@@ -422,4 +428,14 @@ export class ModelsService {
       updatedAt: row.updatedAt,
     };
   }
+}
+
+/**
+ * The 409 for a public name another model of the team already has.
+ *
+ * @param publicName - The name that was asked for.
+ * @returns A `MODEL_NAME_TAKEN` {@link ConflictError} naming it.
+ */
+function modelNameTaken(publicName: string): ConflictError {
+  return new ConflictError('MODEL_NAME_TAKEN', `A model named "${publicName}" already exists.`);
 }

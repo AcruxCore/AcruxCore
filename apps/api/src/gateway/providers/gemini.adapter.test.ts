@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Agent } from 'undici';
@@ -20,7 +21,7 @@ describe('GeminiAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_GEMINI,
+      ...jsonBody(CANNED_GEMINI),
     } as unknown as Response);
 
     const req: NormalizedRequest = {
@@ -66,7 +67,7 @@ describe('GeminiAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_GEMINI,
+      ...jsonBody(CANNED_GEMINI),
     } as unknown as Response);
     const schema = {
       type: 'object',
@@ -92,10 +93,10 @@ describe('GeminiAdapter.chatCompletion', () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      ...jsonBody(({
         ...CANNED_GEMINI,
         candidates: [{ ...CANNED_GEMINI.candidates[0], finishReason: 'MAX_TOKENS' }],
-      }),
+      })),
     } as unknown as Response);
 
     const req: NormalizedRequest = {
@@ -140,7 +141,7 @@ describe('GeminiAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_GEMINI,
+      ...jsonBody(CANNED_GEMINI),
     } as unknown as Response);
 
     const req: NormalizedRequest = {
@@ -173,7 +174,7 @@ describe('GeminiAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_GEMINI,
+      ...jsonBody(CANNED_GEMINI),
     } as unknown as Response);
 
     const req: NormalizedRequest = {

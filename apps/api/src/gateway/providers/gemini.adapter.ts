@@ -16,7 +16,7 @@ import type {
 } from './types';
 import { parseSseStream } from './sse-parse';
 import { guardedFetch } from './guarded-fetch';
-import { postProviderJson } from './post-provider-json';
+import { postProviderJson, readJsonBody } from './post-provider-json';
 import { estimateTokens } from './token-estimate';
 import type { EmbedRequest, EmbedResponse } from './types';
 import { contentText, parseDataImageUrl } from './message-content';
@@ -369,7 +369,7 @@ export class GeminiAdapter implements ProviderAdapter {
         usesCustomBaseUrl,
         'Gemini',
         GATEWAY_TIMEOUT_MS,
-        // Buffered: `res.json()` below reads the whole body into memory.
+        // Buffered: `readJsonBody` below reads the whole body into memory.
         true,
       ));
     } catch (err) {
@@ -397,7 +397,7 @@ export class GeminiAdapter implements ProviderAdapter {
         );
       }
 
-      const data = (await res.json()) as GeminiResponseBody;
+      const data = (await readJsonBody(res, 'Gemini')) as GeminiResponseBody;
       const candidate = data.candidates?.[0];
       const parts = candidate?.content?.parts ?? [];
       const text = parts

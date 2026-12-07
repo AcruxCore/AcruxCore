@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../../../app';
@@ -168,15 +169,14 @@ describe('POST /api/v1/experiments — alias baseline + prompt-mismatch warning'
     jest.spyOn(global, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({
+      ...jsonBody(({
         id: 'chatcmpl-1',
         object: 'chat.completion',
         created: 1,
         model: 'gpt-4o-mini',
         choices: [{ index: 0, message: { role: 'assistant', content: 'Hi Al' }, finish_reason: 'stop' }],
         usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-      }),
-      text: async () => '',
+      })),
     } as unknown as Response);
     await agent
       .post('/api/v1/gateway/chat/completions')

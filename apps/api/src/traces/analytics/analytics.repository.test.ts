@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import request from 'supertest';
 import { createApp } from '../../../app';
 import prisma from '../../shared/db/client';
@@ -158,15 +159,14 @@ describe('AnalyticsRepository.bucket — model alias resolution', () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      ...jsonBody(({
         id: 'chatcmpl-analytics',
         object: 'chat.completion',
         created: 1751536800,
         model: 'gpt-4o-mini',
         choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
         usage: { prompt_tokens: 5, completion_tokens: 1, total_tokens: 6 },
-      }),
-      text: async () => '',
+      })),
     } as unknown as Response);
     await agent
       .post('/api/v1/gateway/chat/completions')

@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import { anthropicAdapter } from './anthropic.adapter';
 import { ProviderError } from './adapter';
 import type { NormalizedRequest } from './types';
@@ -19,7 +20,7 @@ describe('AnthropicAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_ANTHROPIC,
+      ...jsonBody(CANNED_ANTHROPIC),
     } as unknown as Response);
 
     const req: NormalizedRequest = {
@@ -54,7 +55,7 @@ describe('AnthropicAdapter.chatCompletion', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ ...CANNED_ANTHROPIC, stop_reason: 'max_tokens' }),
+      ...jsonBody(({ ...CANNED_ANTHROPIC, stop_reason: 'max_tokens' })),
     } as unknown as Response);
 
     const req: NormalizedRequest = {
@@ -73,11 +74,11 @@ describe('AnthropicAdapter.chatCompletion', () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      ...jsonBody(({
         ...CANNED_ANTHROPIC,
         content: [{ type: 'tool_use', id: 'toolu_1', name: 'get_weather', input: { city: 'Paris' } }],
         stop_reason: 'tool_use',
-      }),
+      })),
     } as unknown as Response);
 
     const req: NormalizedRequest = {
@@ -98,7 +99,7 @@ describe('AnthropicAdapter.chatCompletion', () => {
       const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => CANNED_ANTHROPIC,
+        ...jsonBody(CANNED_ANTHROPIC),
       } as unknown as Response);
       const req: NormalizedRequest = {
         model: 'claude-3-5-sonnet-latest',
@@ -139,11 +140,11 @@ describe('AnthropicAdapter.chatCompletion', () => {
       const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({
+        ...jsonBody(({
           ...CANNED_ANTHROPIC,
           content: [{ type: 'tool_use', id: 'toolu_1', name: 'answer', input: { ok: true } }],
           stop_reason: 'tool_use',
-        }),
+        })),
       } as unknown as Response);
 
       const req: NormalizedRequest = {
@@ -173,11 +174,11 @@ describe('AnthropicAdapter.chatCompletion', () => {
       const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({
+        ...jsonBody(({
           ...CANNED_ANTHROPIC,
           content: [{ type: 'tool_use', id: 'toolu_1', name: 'structured_output', input: { ok: true } }],
           stop_reason: 'tool_use',
-        }),
+        })),
       } as unknown as Response);
 
       const req: NormalizedRequest = {
@@ -200,11 +201,11 @@ describe('AnthropicAdapter.chatCompletion', () => {
       jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({
+        ...jsonBody(({
           ...CANNED_ANTHROPIC,
           content: [{ type: 'tool_use', id: 'toolu_1', name: 'answer', input: { ok: true } }],
           stop_reason: 'tool_use',
-        }),
+        })),
       } as unknown as Response);
 
       const req: NormalizedRequest = {
@@ -275,10 +276,10 @@ describe('AnthropicAdapter prompt caching (issue #552)', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      ...jsonBody(({
         ...CANNED_ANTHROPIC,
         usage: { input_tokens: 10, output_tokens: 2, cache_read_input_tokens: 700, cache_creation_input_tokens: 300 },
-      }),
+      })),
     } as unknown as Response);
 
     const res = await anthropicAdapter.chatCompletion(cachedReq, { apiKey: 'a-key' });
@@ -304,7 +305,7 @@ describe('AnthropicAdapter prompt caching (issue #552)', () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => CANNED_ANTHROPIC,
+      ...jsonBody(CANNED_ANTHROPIC),
     } as unknown as Response);
 
     await anthropicAdapter.chatCompletion(

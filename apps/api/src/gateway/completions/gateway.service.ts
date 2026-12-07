@@ -1846,13 +1846,16 @@ export function mapProviderError(err: ProviderError, chainRetriable: boolean): A
       'PROVIDER_BAD_REQUEST',
     );
   }
+  // Not reaching the provider at all may be the gateway's own network; anything else the
+  // provider, or the team's own base URL, answered with.
+  const upstreamFault = err.providerCode !== 'network_error' && err.providerCode !== OWN_TIMEOUT_CODE;
   const permanent = permanentFailure(err);
   if (permanent) {
     return chainRetriable
-      ? new ProviderFailedError(permanent.code, permanent.message)
+      ? new ProviderFailedError(permanent.code, permanent.message, upstreamFault)
       : new ProviderPermanentError(permanent.code, permanent.message);
   }
-  return new ProviderFailedError(`Provider error (${err.status}): ${err.message}`);
+  return new ProviderFailedError('PROVIDER_ERROR', `Provider error (${err.status}): ${err.message}`, upstreamFault);
 }
 
 /**

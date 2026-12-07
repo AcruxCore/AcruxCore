@@ -181,6 +181,54 @@ describe('PATCH /api/v1/gateway/models/:id', () => {
   });
 });
 
+describe('model names are unique within a team', () => {
+  function createModel(ctx: TestAuthContext, credentialId: string, publicName: string) {
+    return request(app)
+      .post('/api/v1/gateway/models')
+      .set(authHeaders(ctx))
+      .send({ kind: 'chat', publicName, upstreamModel: 'gpt-4o-mini', credentialId });
+  }
+
+  it('creating a second model with a taken name is 409 MODEL_NAME_TAKEN, and writes nothing', async () => {
+    const ctx = await signupTestUser(app);
+    const credentialId = await createCredential(ctx);
+    await createModel(ctx, credentialId, 'collector-test').expect(201);
+
+    const res = await createModel(ctx, credentialId, 'collector-test');
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({
+      code: 'MODEL_NAME_TAKEN',
+      message: 'A model named "collector-test" already exists.',
+    });
+    expect(await prisma.gatewayModel.count({ where: { teamId: ctx.teamId } })).toBe(1);
+  });
+
+  it('renaming a model to a taken name is 409 MODEL_NAME_TAKEN, and leaves both models unchanged', async () => {
+    const ctx = await signupTestUser(app);
+    const credentialId = await createCredential(ctx);
+    await createModel(ctx, credentialId, 'fast').expect(201);
+    const other = await createModel(ctx, credentialId, 'slow').expect(201);
+
+    const res = await request(app)
+      .patch(`/api/v1/gateway/models/${other.body.id}`)
+      .set(authHeaders(ctx))
+      .send({ publicName: 'fast' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('MODEL_NAME_TAKEN');
+    const names = await prisma.gatewayModel.findMany({ where: { teamId: ctx.teamId }, select: { publicName: true } });
+    expect(names.map((n) => n.publicName).sort()).toEqual(['fast', 'slow']);
+  });
+
+  it('another team may use the same name', async () => {
+    const a = await signupTestUser(app);
+    const b = await signupTestUser(app);
+    await createModel(a, await createCredential(a), 'shared').expect(201);
+    await createModel(b, await createCredential(b), 'shared').expect(201);
+  });
+});
+
 describe('reserved model names', () => {
   const RESERVED = { code: 'VALIDATION_ERROR', message: 'This name is reserved for the free models.' };
   let savedKey: string | undefined;

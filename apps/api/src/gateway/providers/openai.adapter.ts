@@ -3,7 +3,7 @@ import type { ProviderKind } from '../connections/connections.types';
 import { ProviderAdapter, ProviderError, GATEWAY_TIMEOUT_MS, summarizeProviderDetail, parseRetryAfter, OWN_TIMEOUT_CODE } from './adapter';
 import { providerCallSignal } from './timeout';
 import type { ChatMessage, EmbedRequest, EmbedResponse, NormalizedRequest, NormalizedResponse, ProviderCredentials, StreamChunk } from './types';
-import { postProviderJson } from './post-provider-json';
+import { postProviderJson, readJsonBody } from './post-provider-json';
 import { estimateTokens } from './token-estimate';
 import { isAnthropicModel } from './models';
 import { parseSseStream } from './sse-parse';
@@ -293,7 +293,7 @@ export class OpenAiAdapter implements ProviderAdapter {
         usesCustomBaseUrl,
         this.label,
         GATEWAY_TIMEOUT_MS,
-        // Buffered: `res.json()` below reads the whole body into memory.
+        // Buffered: `readJsonBody` below reads the whole body into memory.
         true,
       ));
     } catch (err) {
@@ -321,7 +321,7 @@ export class OpenAiAdapter implements ProviderAdapter {
         );
       }
 
-      const data = (await res.json()) as OpenAiResponseBody;
+      const data = (await readJsonBody(res, this.label)) as OpenAiResponseBody;
       if (!Array.isArray(data.choices)) throw errorFromSuccessBody(data, this.label);
       return {
         id: data.id,

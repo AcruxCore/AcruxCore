@@ -1,3 +1,4 @@
+import { jsonBody } from '../../test-utils';
 import { Prisma } from '@prisma/client';
 import { createApp } from '../../../app';
 import prisma from '../../shared/db/client';
@@ -46,8 +47,7 @@ function mockProvider(): void {
   jest.spyOn(global, 'fetch').mockResolvedValue({
     ok: true,
     status: 200,
-    json: async () => CANNED_OPENAI,
-    text: async () => JSON.stringify(CANNED_OPENAI),
+    ...jsonBody(CANNED_OPENAI),
   } as unknown as Response);
 }
 
@@ -364,7 +364,7 @@ describe('budget alerts', () => {
       choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 5, completion_tokens: 420, total_tokens: 425 },
     };
-    const mockedResponse = { ok: true, status: 200, json: async () => RACE_RESPONSE, text: async () => '' } as unknown as Response;
+    const mockedResponse = { ok: true, status: 200, ...jsonBody(RACE_RESPONSE)} as unknown as Response;
 
     // A request reaches fetch() only after its reservation has committed, so
     // the first fetch() call is held until the second one arrives: that is the
