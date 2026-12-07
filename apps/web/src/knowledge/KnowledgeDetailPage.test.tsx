@@ -49,6 +49,11 @@ afterEach(() => {
 });
 
 describe('KnowledgeDetailPage documents', () => {
+  it('shows how many documents the base holds beside the heading, by status', async () => {
+    renderPage('documents', [doc({}), doc({ id: 'd2', filename: 'b.md' }), doc({ id: 'd3', filename: 'c.md', status: 'pending' })]);
+    expect(await screen.findByText('3 documents: 2 ready, 1 indexing')).toBeTruthy();
+  });
+
   it('links a document to its page on a documents base', async () => {
     renderPage('documents', [doc({})]);
     const link = await screen.findByRole('link', { name: 'faq.md' });

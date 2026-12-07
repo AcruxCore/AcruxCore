@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { acceptedFileTypes, canReprocess, chunkStrategyLabel, crawlSummaryLine, formatCell, documentStatusView, formatBytes, hasSearchableDocuments, lastmodNote, partitionFiles } from './knowledge-format';
+import type { KnowledgeDocumentStatus } from '@/api';
+import { acceptedFileTypes, canReprocess, chunkStrategyLabel, crawlSummaryLine, documentCountLine, formatCell, documentStatusView, formatBytes, hasSearchableDocuments, lastmodNote, partitionFiles } from './knowledge-format';
 
 describe('formatBytes', () => {
   it('picks a unit', () => {
@@ -87,7 +88,14 @@ describe('website pages', () => {
     expect(crawlSummaryLine(summary)).toBe('120 pages listed: 3 added, 2 updated, 110 unchanged, 1 removed, 2 need text, 1 failed');
     expect(crawlSummaryLine({ ...summary, needsContent: 1 })).toBe('120 pages listed: 3 added, 2 updated, 110 unchanged, 1 removed, 1 needs text, 1 failed');
     expect(crawlSummaryLine({ ...summary, added: 0, updated: 0, removed: 0, needsContent: 0, failed: 0, unchanged: 0, skipped: 120 })).toBe(
-      '120 pages listed: 120 skipped',
+      '120 pages listed: 120 already in this knowledge base',
+    );
+  });
+
+  it('says a skipped page is already in the base, not left out', () => {
+    // The crawl a raised page limit starts: the first 200 pages were stored by the crawl before.
+    expect(crawlSummaryLine({ ...summary, listed: 277, added: 77, updated: 0, unchanged: 0, skipped: 199, removed: 0, needsContent: 1, failed: 0 })).toBe(
+      '277 pages listed: 77 added, 199 already in this knowledge base, 1 needs text',
     );
   });
 
@@ -102,5 +110,25 @@ describe('website pages', () => {
     expect(lastmodNote({ ...summary, withoutLastmod: 1 })).toBe(
       '1 of the 120 listed pages has no last-modified date (<lastmod>) in the sitemap, so the scheduled refresh never updates it. Click Re-crawl whole site to update it.',
     );
+  });
+});
+
+describe('documentCountLine', () => {
+  const docs = (...statuses: KnowledgeDocumentStatus[]) => statuses.map((status) => ({ status }));
+
+  it('counts every document and splits them by status, leaving out zero counts', () => {
+    expect(documentCountLine(docs('ready', 'ready', 'pending', 'processing', 'needs_content', 'failed'))).toBe(
+      '6 documents: 2 ready, 2 indexing, 1 needs text, 1 failed',
+    );
+    expect(documentCountLine(docs('ready', 'needs_content', 'needs_content'))).toBe('3 documents: 1 ready, 2 need text');
+  });
+
+  it('says so when every document is ready', () => {
+    expect(documentCountLine(docs('ready'))).toBe('1 document, ready');
+    expect(documentCountLine(docs('ready', 'ready'))).toBe('2 documents, all ready');
+  });
+
+  it('is null for an empty base, which shows its own empty state', () => {
+    expect(documentCountLine([])).toBeNull();
   });
 });

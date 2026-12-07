@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/evaluations/ConfirmDialog';
 import { timeAgo } from '@/lib/format';
 import { Badge, Button, Empty, IconButton, Input, PageSpinner, TrashIcon, useToast } from '@/ui';
 import { KnowledgeBaseDialog } from './KnowledgeBaseDialog';
-import { canReprocess, chunkStrategyLabel, documentStatusView, formatBytes, hasSearchableDocuments } from './knowledge-format';
+import { canReprocess, chunkStrategyLabel, documentCountLine, documentStatusView, formatBytes, hasSearchableDocuments } from './knowledge-format';
 import { SearchResults } from './SearchResults';
 import { TablesPanel } from './TablesPanel';
 import { UploadArea } from './UploadArea';
@@ -31,6 +31,7 @@ export function KnowledgeDetailPage() {
   const { canWrite } = useAuth();
   const kb = useKnowledgeBase(id);
   const docs = useKnowledgeDocuments(id);
+  const countLine = docs.data ? documentCountLine(docs.data) : null;
   const removeBase = useDeleteKnowledgeBase();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -72,7 +73,10 @@ export function KnowledgeDetailPage() {
           <WebsitePanel kbId={id} canWrite={canWrite} />
 
           <section className="flex flex-col gap-2">
-            <h2 className="text-[15px] font-semibold">Documents</h2>
+            <div className="flex items-baseline gap-3">
+              <h2 className="text-[15px] font-semibold">Documents</h2>
+              {countLine && <span className="text-[12.5px] text-muted">{countLine}</span>}
+            </div>
             {docs.isLoading ? (
               <PageSpinner />
             ) : (docs.data ?? []).length === 0 ? (

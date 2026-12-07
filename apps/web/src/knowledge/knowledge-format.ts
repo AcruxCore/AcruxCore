@@ -128,6 +128,9 @@ export function canReprocess(doc: { status: KnowledgeDocumentStatus; updatedAt: 
 /**
  * @param s - The last crawl's counts.
  * @returns One line, such as "120 pages listed: 3 added, 110 unchanged"; zero counts are left out.
+ *   A `skipped` page reads as "already in this knowledge base": the crawl skips only a URL the
+ *   base already holds (unchanged since the last crawl, still indexing, or pushed by the team),
+ *   so the bare word "skipped" read as pages left out of the base.
  */
 export function crawlSummaryLine(s: CrawlSummary): string {
   const parts = (
@@ -135,7 +138,7 @@ export function crawlSummaryLine(s: CrawlSummary): string {
       [s.added, 'added'],
       [s.updated, 'updated'],
       [s.unchanged, 'unchanged'],
-      [s.skipped, 'skipped'],
+      [s.skipped, 'already in this knowledge base'],
       [s.removed, 'removed'],
       [s.needsContent, s.needsContent === 1 ? 'needs text' : 'need text'],
       [s.failed, 'failed'],
@@ -159,4 +162,33 @@ export function lastmodNote(s: CrawlSummary): string | null {
   if (n === s.listed && n > 1) return `None of the ${n} listed pages has a last-modified date (<lastmod>) ${tail('them')}`;
   if (n === 1) return `1 of the ${s.listed} listed pages has no last-modified date (<lastmod>) ${tail('it')}`;
   return `${n} of the ${s.listed} listed pages have no last-modified date (<lastmod>) ${tail('them')}`;
+}
+
+/**
+ * The count shown beside the Documents heading, so the base's size is visible without counting
+ * rows: a crawl's summary only says what that one crawl did.
+ *
+ * @param docs - Every document of the base, as the documents list returns them (it is not paged).
+ * @returns "277 documents: 250 ready, 26 indexing, 1 needs text", with zero counts left out and
+ *   `pending` and `processing` counted together as indexing; "2 documents, all ready" when every
+ *   one is ready; null for an empty base, which shows its own empty state.
+ */
+export function documentCountLine(docs: ReadonlyArray<{ status: KnowledgeDocumentStatus }>): string | null {
+  if (docs.length === 0) return null;
+  const count = (...statuses: KnowledgeDocumentStatus[]) => docs.filter((d) => statuses.includes(d.status)).length;
+  const total = `${docs.length} ${docs.length === 1 ? 'document' : 'documents'}`;
+  const ready = count('ready');
+  if (ready === docs.length) return `${total}, ${docs.length === 1 ? 'ready' : 'all ready'}`;
+  const needsText = count('needs_content');
+  const parts = (
+    [
+      [ready, 'ready'],
+      [count('pending', 'processing'), 'indexing'],
+      [needsText, needsText === 1 ? 'needs text' : 'need text'],
+      [count('failed'), 'failed'],
+    ] as const
+  )
+    .filter(([n]) => n > 0)
+    .map(([n, label]) => `${n} ${label}`);
+  return `${total}: ${parts.join(', ')}`;
 }
