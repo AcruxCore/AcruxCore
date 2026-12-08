@@ -16,12 +16,14 @@ import { FaqPage } from './pages/FaqPage';
 import { BestLlmOpsPlatformsPage } from './pages/BestLlmOpsPlatformsPage';
 import { WebsiteAssistantPage, WEBSITE_ASSISTANT_TITLE } from './pages/WebsiteAssistantPage';
 import { websiteAssistantFaqStructuredData } from './website-assistant-faq';
+import { AgentsPage } from './pages/AgentsPage';
+import { agentsFaqStructuredData } from './agents-faq';
 import { PlatformPage } from './pages/PlatformPage';
 import { PLATFORM_PATH, PLATFORM_TITLE } from './platform-parts';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { faqStructuredData } from './faq';
 import { platformListStructuredData } from './comparisons';
-import { FEATURE_LIST } from './features';
+import { FEATURE_LIST, FEATURES } from './features';
 import { LANDING_TITLE } from './marketing-chrome';
 
 /**
@@ -233,9 +235,28 @@ export const ROUTES: PrerenderRoute[] = [
     changefreq: 'monthly',
     structuredData: websiteAssistantFaqStructuredData(),
   },
-  // One prerendered page per pillar, generated from the shared FEATURE_LIST so a
-  // route in the router always has matching static HTML for crawlers.
-  ...FEATURE_LIST.map((feature) => ({
+  {
+    // The agents pillar has its own landing page. Its meta still comes from the
+    // features.tsx entry, which llms.txt and the menus read too.
+    path: '/features/agents',
+    out: 'features/agents/index.html',
+    title: FEATURES.agents.metaTitle,
+    description: FEATURES.agents.metaDescription,
+    component: AgentsPage,
+    sourceFiles: [
+      'src/marketing/pages/AgentsPage.tsx',
+      'src/marketing/agent-run-demo.tsx',
+      'src/marketing/agent-tab-slider.tsx',
+      'src/marketing/agents-faq.ts',
+      'src/marketing/features.tsx',
+    ],
+    priority: 0.9,
+    changefreq: 'monthly',
+    structuredData: agentsFaqStructuredData(),
+  },
+  // One prerendered page per other pillar, generated from the shared FEATURE_LIST so
+  // a route in the router always has matching static HTML for crawlers.
+  ...FEATURE_LIST.filter((feature) => feature.slug !== 'agents').map((feature) => ({
     path: `/features/${feature.slug}`,
     out: `features/${feature.slug}/index.html`,
     title: feature.metaTitle,

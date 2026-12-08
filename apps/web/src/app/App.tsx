@@ -69,6 +69,7 @@ import {
   FaqPage,
   BestLlmOpsPlatformsPage,
   WebsiteAssistantPage,
+  AgentsPage,
 } from '@/marketing';
 
 /**
@@ -99,7 +100,9 @@ export function App() {
       <Route path="/platform" element={<PlatformPage />} />
       {/* One page per platform pillar, generated from the same list that drives the
           footer and the prerender manifest so the three cannot drift apart. */}
-      {FEATURE_LIST.map((feature) => (
+      {/* The agents pillar has its own landing page; every other pillar uses the template. */}
+      <Route path="/features/agents" element={<AgentsPage />} />
+      {FEATURE_LIST.filter((feature) => feature.slug !== 'agents').map((feature) => (
         <Route key={feature.slug} path={`/features/${feature.slug}`} element={<FeaturePage feature={feature} />} />
       ))}
       <Route path="/compare" element={<ComparePage />} />

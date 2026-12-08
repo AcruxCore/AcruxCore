@@ -17,10 +17,14 @@
   "src/marketing/pages/SdkPage.tsx": "2026-10-26",
   "src/marketing/pages/WebsiteAssistantPage.tsx": "2026-12-08",
   "src/marketing/website-assistant-faq.ts": "2026-12-08",
+  "src/marketing/pages/AgentsPage.tsx": "2026-12-08",
+  "src/marketing/agent-run-demo.tsx": "2026-12-08",
+  "src/marketing/agents-faq.ts": "2026-12-08",
   "src/marketing/pages/FeaturePage.tsx": "2026-12-05",
   "src/marketing/pages/ComparePage.tsx": "2026-10-25",
   "src/marketing/comparisons.tsx": "2026-12-04",
   "src/marketing/pages/FaqPage.tsx": "2026-10-25",
   "src/marketing/faq.tsx": "2026-12-08",
-  "src/marketing/pages/BestLlmOpsPlatformsPage.tsx": "2026-11-12"
+  "src/marketing/pages/BestLlmOpsPlatformsPage.tsx": "2026-11-12",
+  "src/marketing/agent-tab-slider.tsx": "2026-12-08"
 }

@@ -331,28 +331,6 @@ run = ${kw('await')} hub.agents.${fn('run')}(
 ${cm('# run.output, run.steps, run.cost_usd, run.trace_id')}
 ${cm('# next turn: pass conversation_id=run.conversation_id')}`;
 
-const AGENTS_CODE_JSON = `${cm('# or wait for the whole run as one JSON reply')}
-${fn('curl')} -X POST $ACRUX/agents/Help%20desk/runs \\
-  -H ${st('"Authorization: Bearer $API_KEY"')} \\
-  -H ${st('"Content-Type: application/json"')} \\
-  -d ${st(`'{ "message": "Can I return swimwear?" }'`)}
-
-${cm('# → output, steps, costUsd and traceId')}
-${cm('# nothing arrives until the run ends, and proxies')}
-${cm('# often close a silent request after 100 s, so')}
-${cm('# stream any run that may take longer')}`;
-
-const AGENTS_CODE_SQL = `${cm("# run a SELECT as the agent's query tool does")}
-${fn('curl')} -X POST $ACRUX/knowledge-bases/$KB/query \\
-  -H ${st('"Authorization: Bearer $API_KEY"')} \\
-  -H ${st('"Content-Type: application/json"')} \\
-  -d ${st(`'{
-    "sql": "SELECT count(*) FROM orders"
-  }'`)}
-
-${cm('# → columns, rows (200 at most) and rowCount')}
-${cm('# one SELECT only: a DELETE gets a 400')}`;
-
 // Every id in this sample is a UUID. The shortened literals below say so at a
 // glance, and `$EXP_ID` / `$RUN_ID` are read from the previous response — the
 // earlier version used `v7`/`v8` (rejected by the API, which validates
@@ -963,14 +941,12 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       { id: 'ts', filename: 'run-agent.ts', label: 'TS', lang: 'TypeScript', html: AGENTS_CODE_TS },
       { id: 'py', filename: 'run_agent.py', label: 'PY', lang: 'Python', html: AGENTS_CODE_PY },
       { id: 'run', filename: 'run-agent.sh', label: 'CURL', lang: 'curl: run an agent', html: AGENTS_CODE_RUN },
-      { id: 'json', filename: 'run-json.sh', label: 'JSON', lang: 'curl: one JSON reply', html: AGENTS_CODE_JSON },
-      { id: 'sql', filename: 'query-table.sh', label: 'SQL', lang: 'curl: query a table', html: AGENTS_CODE_SQL },
     ],
     sections: [
       {
         eyebrow: 'Knowledge bases',
         title: 'RAG as a service: documents for questions, tables for numbers.',
-        lead: 'A search returns the closest passages, not a total. A documents base gives the agent a search tool, and a tables base gives it a SQL tool for counts, sums and filters. Your own code can search a documents base too, without an agent.',
+        lead: 'A search returns the passages closest to the question, so it cannot count or sum. A documents base gives the agent a search tool, and a tables base gives it a SQL tool for counts, sums and filters. Your own code can search a documents base too, without an agent.',
         table: {
           head: ['Source', 'What you get'],
           rows: [
@@ -1058,7 +1034,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
     ],
     cta: {
       title: 'Build your first agent.',
-      body: 'Create a knowledge base, upload a few documents, and attach it to an agent. Then ask it a question on the chat page. No credit card required.',
+      body: 'Create a knowledge base, upload a few documents, and attach the base to an agent. Then ask the agent a question on the chat page. No credit card required.',
     },
   },
 

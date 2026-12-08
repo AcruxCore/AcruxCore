@@ -81,3 +81,24 @@ export const WEBSITE_ASSISTANT_VIDEO: DemoVideo = {
   description:
     'A visitor asks for a person, a teammate takes the chat from the dashboard and they talk in the same window. With nobody Available, the next visitor leaves an email, and the lead shows on the Leads tab.',
 };
+
+/**
+ * The agents demo on `/features/agents`, filmed in the dashboard on a local stack:
+ * the Help desk agent's settings, one question asked in its chat with the steps
+ * appearing as they run (a SQL query over the orders spreadsheet, a search of the
+ * policy documents and a convert_currency call), one step opened, and the run's
+ * trace. Narrated with the same voice and pipeline as {@link WEBSITE_ASSISTANT_VIDEO}.
+ *
+ * The MP4 is uploaded as `agents-help-desk-run-2026-12-08.mp4` in the media bucket. The
+ * source file and the scripts that made it are kept outside the repo, like the others.
+ */
+export const AGENTS_VIDEO: DemoVideo = {
+  url: 'https://media.acruxcore.com/agents-help-desk-run-2026-12-08.mp4',
+  poster: '/media/agents-help-desk-run-poster.jpg',
+  captions: '/media/agents-help-desk-run.vtt',
+  durationSeconds: 67,
+  uploadDate: '2026-12-08',
+  name: 'An agent from its settings to a chat on your website.',
+  description:
+    'Help desk answers the customers of an outdoor-gear web shop. In the dashboard it answers a question about a late order with SQL, a policy search and an HTTP tool, and the trace shows each step. Then one script tag puts the same agent on the shop’s website, where a visitor asks it a question.',
+};

@@ -1,0 +1,44 @@
+WEBVTT
+
+00:00:00.500 --> 00:00:05.794
+This is Help desk, an AI agent that answers the customers of an outdoor-gear web shop.
+
+00:00:05.844 --> 00:00:13.646
+It can search the shop's policies, look up orders in a spreadsheet with SQL, and call an HTTP tool to convert currency.
+
+00:00:13.696 --> 00:00:19.269
+In AcruxCore, you build it from a prompt, a chat model, and the tools it may call.
+
+00:00:19.319 --> 00:00:23.870
+The policies and the orders are two knowledge bases attached to the agent.
+
+00:00:23.920 --> 00:00:26.900
+Before it goes live, you test it in the dashboard.
+
+00:00:26.950 --> 00:00:30.329
+A customer asks why their order has not arrived.
+
+00:00:30.379 --> 00:00:35.925
+The agent queries the orders table, searches the shipping policy, and converts the total to krona.
+
+00:00:35.975 --> 00:00:38.227
+Then it answers.
+
+00:00:38.277 --> 00:00:43.292
+Each run is one trace, with the time and the cost of every step.
+
+00:00:43.342 --> 00:00:50.169
+To put the agent on your website, open Embed on website, add your domain, and copy the script tag.
+
+00:00:50.219 --> 00:00:54.770
+Paste the tag into your pages, and a chat button appears on your site.
+
+00:00:54.820 --> 00:00:56.465
+Visitors chat with the same agent.
+
+00:00:56.515 --> 00:01:00.346
+They see its answers, never the tool calls or the trace.
+
+00:01:00.396 --> 00:01:06.122
+Their chats show up under Runs, marked widget, next to the ones from the dashboard.
+

@@ -89,6 +89,16 @@ export const WEBSITE_ASSISTANT_FAQ: FaqItem[] = [
     ],
   },
   {
+    question: 'How is the website assistant connected to agents?',
+    answer: [
+      [
+        'The website assistant is an agent that the setup builds for you, with your pages in a knowledge base and the chat widget turned on. It is listed on the Agents page with every other agent. There you can give it documents, spreadsheets and HTTP tools, and read the trace of each answer. Once it runs on your own provider key, your own code can run it through the API too. ',
+        { text: 'What an agent can do', to: '/features/agents' },
+        '.',
+      ],
+    ],
+  },
+  {
     question: 'Can I host it myself?',
     answer: [
       [

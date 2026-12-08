@@ -134,6 +134,10 @@ export const DOCS = {
   agentTutorial: `${DOCS_URL}/docs/tutorials/build-a-help-desk-agent`,
   agentWebsite: `${DOCS_URL}/docs/guides/add-a-website-to-a-knowledge-base`,
   agentEmbed: `${DOCS_URL}/docs/guides/embed-an-agent-on-your-website`,
+  /** A tool your app ran itself, moved behind an HTTP endpoint so an agent can call it. */
+  agentBackend: `${DOCS_URL}/docs/guides/let-an-agent-call-your-own-backend`,
+  selfHost: `${DOCS_URL}/docs/getting-started/self-host-with-docker`,
+  moveToOwnKey: `${DOCS_URL}/docs/guides/add-an-ai-assistant-to-your-website#move-everything-to-your-key`,
   /** The no-code path: a website address in, an assistant and its script tag out. */
   websiteAssistant: `${DOCS_URL}/docs/guides/add-an-ai-assistant-to-your-website`,
   agentLeads: `${DOCS_URL}/docs/guides/collect-leads-from-your-website-agent`,
