@@ -34,6 +34,12 @@ process.env.NODE_ENV = 'test';
 process.env.AUTH_REQUIRE_EMAIL_VERIFICATION = 'false';
 process.env.BETTER_AUTH_SECRET ||= 'test-only-better-auth-secret-not-a-real-one';
 
+// The free plan registers managed models on every new team when this key is set, and the
+// `.env` loaded above may set it. Model-list assertions then count those extra models
+// ("2 registered model(s)", expected 0). No suite here exercises the free plan, so it is
+// off. An empty string, not `delete`: a value dotenv sees as set stays set.
+process.env.PLATFORM_OPENROUTER_API_KEY = '';
+
 // Forcing NODE_ENV=test above is also what points Prisma at TEST_DATABASE_URL rather
 // than the dev database — `apps/api/src/shared/db/client.ts` selects on it. That matters
 // here because these suites TRUNCATE tables.
