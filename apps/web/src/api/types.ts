@@ -1836,7 +1836,8 @@ export type PlanLimit = number | null;
  * Which plan the team is on.
  * - `none`: this server provides no free models.
  * - `free`: free models, with limits, until the team connects a working key of its own.
- * - `own_key`: the team has a working key of its own; the content limits and locks are off.
+ * - `own_key`: the team has a working key of its own; spreadsheet limits and locks are off, and page and
+ *   document limits apply only to knowledge bases still on the free embedding model.
  */
 export type PlanKind = 'none' | 'free' | 'own_key';
 
@@ -1886,6 +1887,8 @@ export interface PlanStatus {
   ownConnection: { id: string; provider: ProviderKind; label: string } | null;
   /** Agents still answering on the free chat model; their answers count on every plan. */
   agentsOnFreeModel: number;
+  /** Knowledge bases still embedding on the free model; their pages and documents count on every plan. */
+  basesOnFreeModel: number;
   baseLimits: BaseLimits;
 }
 
@@ -1895,12 +1898,29 @@ export interface MoveAssistantsInput {
   connectionId: string;
   /** The provider's model id, e.g. `deepseek/deepseek-v4-flash`. */
   upstreamModel: string;
+  /**
+   * On a key that is not OpenRouter: the provider's embedding model id the knowledge bases are
+   * re-indexed on. Left out, they stay on the free model.
+   */
+  embeddingModel?: string;
 }
+
+/** Response of `POST /plan/test-chat-model`: how long the answer took, or the provider's error. */
+export type TestChatModelResult = { ok: true; latencyMs: number } | { ok: false; error: string };
+
+/** Response of `POST /plan/test-embedding-model`: the vector size, or the provider's error. */
+export type TestEmbeddingModelResult = { ok: true; dimensions: number } | { ok: false; error: string };
 
 /** Response of `POST /plan/move-assistants`. */
 export interface MoveAssistantsResult {
-  /** The chat model created on the team's own key. */
-  model: { id: string; publicName: string; upstreamModel: string };
+  /** The chat model created on the team's own key; null when no assistant was on the free chat model. */
+  model: { id: string; publicName: string; upstreamModel: string } | null;
   /** The agents now on that model. */
   movedAgentIds: string[];
+  /** The embedding model made on the key (the free one's twin on OpenRouter); null when no knowledge base moved. */
+  embeddingModel: { id: string; publicName: string; upstreamModel: string } | null;
+  /** The knowledge bases now on that embedding model. */
+  movedKnowledgeBaseIds: string[];
+  /** True when the knowledge bases are being indexed again on a new model, so search finds nothing in them for a few minutes. */
+  reindexing: boolean;
 }

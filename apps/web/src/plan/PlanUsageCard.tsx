@@ -8,7 +8,8 @@ import { usageText } from './plan-format';
  *
  * - `free`: answers this month, website pages, documents and spreadsheets against the server's
  *   limits, and the unlock button.
- * - `own_key`: "Unlocked" with the team's own key, plus the answer count while any agent still
+ * - `own_key`: "Own key" with the team's key, plus the page and document counts while a base is
+ *   on the free embedding model, plus the answer count while any agent still
  *   runs on the free model, because those answers still count.
  * - `none`: nothing; this server has no free plan to report on.
  *
@@ -25,9 +26,21 @@ export function PlanUsageCard({ plan }: { plan: PlanStatus }) {
     return (
       <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-4 py-3.5" data-testid="plan-usage-card">
         <p className="text-[13.5px] font-medium text-ink">
-          Unlocked{own ? ` · ${own.label} (${PROVIDER_LABELS[own.provider] ?? own.provider})` : ''}
+          Own key{own ? ` · ${own.label} (${PROVIDER_LABELS[own.provider] ?? own.provider})` : ''}
         </p>
-        {plan.agentsOnFreeModel > 0 && <UsageRows rows={[answers]} />}
+        {(plan.agentsOnFreeModel > 0 || plan.basesOnFreeModel > 0) && (
+          <UsageRows
+            rows={[
+              ...(plan.agentsOnFreeModel > 0 ? [answers] : []),
+              ...(plan.basesOnFreeModel > 0
+                ? [
+                    { label: 'Website pages', value: usageText(usage.websitePages, limits.websitePages) },
+                    { label: 'Documents', value: usageText(usage.documents, limits.documents) },
+                  ]
+                : []),
+            ]}
+          />
+        )}
       </section>
     );
   }

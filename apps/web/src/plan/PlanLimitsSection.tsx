@@ -20,7 +20,8 @@ export interface PlanLimitsSectionProps {
  *
  * - Free plan: each free limit with this month's usage, the refresh rule, what is locked, and
  *   the unlock button.
- * - Own key: "Unlocked with your own key" and the key, plus the answer count while an agent
+ * - Own key: "Your own key" and the key, plus the page and document counts while a base is on
+ *   the free embedding model (FAQ Q27), plus the answer count while an agent
  *   still runs on the free model.
  * - No free models on this server: says so, and tells an owner or admin which setting turns
  *   them on.
@@ -76,7 +77,7 @@ function FreePlan({ plan }: { plan: PlanStatus }) {
       />
       <ul className="flex list-disc flex-col gap-1 pl-5 text-[12.5px] text-muted">
         <li>Answers start again from 0 on the first day of each month (UTC).</li>
-        <li>Websites refresh weekly or when you click. Daily refresh needs your own key.</li>
+        <li>Websites refresh weekly or when you click. Daily refresh needs a knowledge base on your own embedding model.</li>
         <li>Rerank, decision models and other chat models need your own key.</li>
       </ul>
       <div>
@@ -90,10 +91,11 @@ function OwnKey({ plan, canManageTeam }: { plan: PlanStatus; canManageTeam: bool
   const own = plan.ownConnection;
   const answersLimit = plan.limits?.answersPerMonth ?? null;
   const n = plan.agentsOnFreeModel;
+  const k = plan.basesOnFreeModel;
   return (
     <div className="flex flex-col gap-2 text-[13px]">
       <p className="text-ink">
-        <span className="font-medium">Unlocked with your own key</span>
+        <span className="font-medium">Your own key</span>
         {own && (
           <>
             : {own.label} ({PROVIDER_LABELS[own.provider] ?? own.provider})
@@ -111,6 +113,21 @@ function OwnKey({ plan, canManageTeam }: { plan: PlanStatus; canManageTeam: bool
           {canManageTeam && (
             <Link to={UNLOCK_PATH} className="text-accent hover:underline">
               Move my assistants to my own model
+            </Link>
+          )}
+        </div>
+      )}
+      {k > 0 && (
+        <div className="flex flex-col gap-2" data-testid="plan-free-bases">
+          <p className="text-muted">
+            {k === 1 ? '1 knowledge base still embeds' : `${formatCount(k)} knowledge bases still embed`} on our free model, so{' '}
+            {k === 1 ? 'its' : 'their'} pages and documents count toward the free limits:{' '}
+            <span className="tabular-nums text-ink">{usageText(plan.usage.websitePages, plan.limits?.websitePages ?? null)}</span> pages,{' '}
+            <span className="tabular-nums text-ink">{usageText(plan.usage.documents, plan.limits?.documents ?? null)}</span> documents.
+          </p>
+          {canManageTeam && (
+            <Link to={UNLOCK_PATH} className="text-accent hover:underline">
+              Move my knowledge bases
             </Link>
           )}
         </div>

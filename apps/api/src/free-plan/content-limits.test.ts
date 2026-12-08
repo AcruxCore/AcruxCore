@@ -252,7 +252,7 @@ describe('free plan: content limits', () => {
     await t.agent.post(`/api/v1/knowledge-bases/${a}/documents`).send({ sourceUrl: `${origin}/pushed`, text: filler('pushed') }).expect(201);
 
     const refused = await t.agent.post(`/api/v1/knowledge-bases/${a}/documents/${failed.id}/reprocess`).expect(403);
-    expect(refused.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '1 of 1 page used on the free plan. Connect your own provider key to add more.' });
+    expect(refused.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '1 of 1 page used on the free embedding model. Move this knowledge base to your own key, or create one on your own embedding model, to add more.' });
     expect((await prisma.knowledgeDocument.findUniqueOrThrow({ where: { id: failed.id } })).status).toBe('failed');
   });
 
@@ -266,7 +266,7 @@ describe('free plan: content limits', () => {
     expect(sitemap.limitedBy).toBe('free_plan');
     expect(await pageCount(a)).toBe(0);
     const pushed = await t.agent.post(`/api/v1/knowledge-bases/${a}/documents`).send({ sourceUrl: `${origin}/one`, text: filler('one') }).expect(403);
-    expect(pushed.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '0 of 0 pages used on the free plan. Connect your own provider key to add more.' });
+    expect(pushed.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '0 of 0 pages used on the free embedding model. Move this knowledge base to your own key, or create one on your own embedding model, to add more.' });
   });
 
   it('with FREE_PLAN_WEBSITE_PAGES=unlimited the crawl has no cap', async () => {
@@ -402,7 +402,7 @@ describe('free plan: content limits', () => {
     const push = (path: string) => t.agent.post(`/api/v1/knowledge-bases/${a}/documents`).send({ sourceUrl: `${origin}${path}`, text: filler(path) });
     await push('/one').expect(201);
     const refused = await push('/two').expect(403);
-    expect(refused.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '1 of 1 page used on the free plan. Connect your own provider key to add more.' });
+    expect(refused.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '1 of 1 page used on the free embedding model. Move this knowledge base to your own key, or create one on your own embedding model, to add more.' });
     expect(await pageCount(a)).toBe(1);
   });
 
@@ -411,12 +411,12 @@ describe('free plan: content limits', () => {
     const t = await arrange();
     const a = await docsBase(t, 'Docs', t.embedModelId);
     const res = await upload(t, a, [txt('one.txt'), txt('two.txt')]).expect(403);
-    expect(res.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '0 of 1 document used on the free plan. Connect your own provider key to add more.' });
+    expect(res.body.error).toMatchObject({ code: 'FREE_PLAN_LIMIT', message: '0 of 1 document used on the free embedding model. Move this knowledge base to your own key, or create one on your own embedding model, to add more.' });
     expect(await pageCount(a)).toBe(0);
 
     await upload(t, a, [txt('one.txt')]).expect(201);
     const next = await upload(t, a, [txt('two.txt')]).expect(403);
-    expect(next.body.error.message).toBe('1 of 1 document used on the free plan. Connect your own provider key to add more.');
+    expect(next.body.error.message).toBe('1 of 1 document used on the free embedding model. Move this knowledge base to your own key, or create one on your own embedding model, to add more.');
     expect(await pageCount(a)).toBe(1);
   });
 
@@ -429,6 +429,17 @@ describe('free plan: content limits', () => {
     expect(refused.body.error.message).toMatch(/it has 2 pages; at most 1 can be read/);
     expect(await pageCount(a)).toBe(0);
     await upload(t, a, [{ buffer: pdfWithPages(1), filename: 'one.pdf' }]).expect(201);
+  });
+
+  it('with an own key, a PDF over the cap in a base on the free model is refused, and the message names the free embedding model', async () => {
+    process.env.FREE_PLAN_PDF_PAGES = '1';
+    const t = await arrange();
+    await giveOwnKey(t);
+    const a = await docsBase(t, 'Docs', t.embedModelId);
+    const refused = await upload(t, a, [{ buffer: pdfWithPages(2), filename: 'two.pdf' }]).expect(403);
+    expect(refused.body.error.code).toBe('FREE_PLAN_LIMIT');
+    expect(refused.body.error.message).toContain('free embedding model');
+    expect(refused.body.error.message).not.toContain('Connect your own provider key');
   });
 
   it('an XLSX with two sheets counts as two tables', async () => {
@@ -457,7 +468,7 @@ describe('free plan: content limits', () => {
     const t = await arrange();
     const a = await docsBase(t, 'Site', t.embedModelId);
     const res = await t.agent.put(`/api/v1/knowledge-bases/${a}/sitemap`).send({ url: `${origin}/sitemap.xml`, refreshHours: 24 }).expect(403);
-    expect(res.body.error).toMatchObject({ code: 'FREE_PLAN_LOCKED', message: 'Connect your own provider key to use this.' });
+    expect(res.body.error).toMatchObject({ code: 'FREE_PLAN_LOCKED', message: 'Daily refresh needs this knowledge base on your own embedding model.' });
     expect(await prisma.knowledgeSitemap.count({ where: { knowledgeBaseId: a } })).toBe(0);
   });
 
@@ -469,31 +480,67 @@ describe('free plan: content limits', () => {
     await t.agent.put(`/api/v1/knowledge-bases/${a}/sitemap`).send({ url: `${origin}/sitemap.xml`, refreshHours: null }).expect(200);
   });
 
-  it('with a verified own key, all of the above are allowed', async () => {
-    process.env.FREE_PLAN_WEBSITE_PAGES = '1';
-    process.env.FREE_PLAN_DOCUMENTS = '1';
-    process.env.FREE_PLAN_PDF_PAGES = '1';
-    process.env.FREE_PLAN_SPREADSHEET_FILES = '1';
+  it('with an own key, a base on the free model keeps the shared page limit, and a new free base draws from the same pool', async () => {
+    process.env.FREE_PLAN_WEBSITE_PAGES = '2';
     serveSite(3);
     const t = await arrange();
     await giveOwnKey(t);
     const a = await docsBase(t, 'Site A', t.embedModelId);
+    const sitemap = await crawl(t, a);
+    expect(await pageCount(a)).toBe(2);
+    expect(sitemap.limitedBy).toBe('free_plan');
+
     const b = await docsBase(t, 'Site B', t.embedModelId);
+    await crawl(t, b);
+    expect(await pageCount(b)).toBe(0);
+    const pushed = await t.agent.post(`/api/v1/knowledge-bases/${b}/documents`).send({ sourceUrl: `${origin}/pushed`, text: filler('pushed') }).expect(403);
+    expect(pushed.body.error.code).toBe('FREE_PLAN_LIMIT');
+    expect(pushed.body.error.message).toContain('free embedding model');
+
+    const daily = await t.agent.put(`/api/v1/knowledge-bases/${a}/sitemap`).send({ url: `${origin}/sitemap.xml`, refreshHours: 24 }).expect(403);
+    expect(daily.body.error.code).toBe('FREE_PLAN_LOCKED');
+  });
+
+  it("a base on the team's own embedding model has no page, document or PDF limit, and may refresh daily", async () => {
+    process.env.FREE_PLAN_WEBSITE_PAGES = '1';
+    process.env.FREE_PLAN_DOCUMENTS = '1';
+    process.env.FREE_PLAN_PDF_PAGES = '1';
+    serveSite(3);
+    const t = await arrange();
+    const own = (await registerFakeModels(t.agent, fake)).embedModelId;
+    const a = await docsBase(t, 'Site A', own);
     const sitemap = await crawl(t, a);
     expect(await pageCount(a)).toBe(3);
     expect(sitemap.limitedBy).toBeNull();
-    await crawl(t, b);
-    expect(await pageCount(b)).toBe(3);
 
-    const docs = await docsBase(t, 'Docs', t.embedModelId);
+    const docs = await docsBase(t, 'Docs', own);
     await upload(t, docs, [txt('one.txt'), txt('two.txt')]).expect(201);
     await upload(t, docs, [{ buffer: pdfWithPages(2), filename: 'two.pdf' }]).expect(201);
 
-    const kb = await tablesBase(t);
-    await upload(t, kb, [{ buffer: await twoSheetWorkbook(), filename: 'book.xlsx' }]).expect(201);
-
     const daily = await t.agent.put(`/api/v1/knowledge-bases/${a}/sitemap`).send({ url: `${origin}/sitemap.xml`, refreshHours: 24 }).expect(200);
     expect(daily.body.refreshHours).toBe(24);
+    const usage = (await t.agent.get('/api/v1/plan').expect(200)).body.usage;
+    expect(usage.websitePages).toBe(0);
+    expect(usage.documents).toBe(0);
+  });
+
+  it('with an own key, spreadsheets are not limited', async () => {
+    process.env.FREE_PLAN_SPREADSHEET_FILES = '1';
+    const t = await arrange();
+    await giveOwnKey(t);
+    const kb = await tablesBase(t);
+    await upload(t, kb, [{ buffer: await twoSheetWorkbook(), filename: 'book.xlsx' }]).expect(201);
+  });
+
+  it('GET /plan counts the bases on the free model, and each base says whether it is on it', async () => {
+    const t = await arrange();
+    const own = (await registerFakeModels(t.agent, fake)).embedModelId;
+    const free = await docsBase(t, 'Free base', t.embedModelId);
+    const mine = await docsBase(t, 'Own base', own);
+    await tablesBase(t);
+    expect((await t.agent.get('/api/v1/plan').expect(200)).body.basesOnFreeModel).toBe(1);
+    expect((await t.agent.get(`/api/v1/knowledge-bases/${free}`).expect(200)).body.onFreeModel).toBe(true);
+    expect((await t.agent.get(`/api/v1/knowledge-bases/${mine}`).expect(200)).body.onFreeModel).toBe(false);
   });
 
   it('with the platform key unset, nothing is limited', async () => {

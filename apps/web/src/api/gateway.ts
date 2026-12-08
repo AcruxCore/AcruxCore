@@ -70,7 +70,7 @@ export function useUpdateConnection() {
 
 /**
  * Tests a saved key again with one real, minimal call to its provider (owner/admin). Only a
- * key that passes counts as the team's own and lifts the free plan's limits.
+ * key that passes counts as the team's own: assistants and knowledge bases on it have no free limits.
  */
 export function useVerifyConnection() {
   const qc = useQueryClient();

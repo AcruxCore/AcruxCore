@@ -62,7 +62,7 @@ async function extractInRunner(teamId: string, filename: string, format: Documen
     if (!(err instanceof SqlError)) throw err;
     switch (err.code) {
       case 'DOCUMENT_TOO_LONG':
-        throw new AppError(`Could not read ${what}: ${err.message}. Connect your own provider key to add longer PDFs.`, 403, 'FREE_PLAN_LIMIT');
+        throw new AppError(`Could not read ${what}: ${err.message}. This knowledge base uses the free embedding model. Move it to your own key, or create one on your own embedding model, to add longer PDFs.`, 403, 'FREE_PLAN_LIMIT');
       case 'DOCUMENT_UNREADABLE':
         throw new ValidationError(`Could not read ${what}: ${err.message}`);
       case 'SQL_TIMEOUT':

@@ -5,6 +5,8 @@ import type { ChunkStrategy, CreateKnowledgeBaseInput, KnowledgeBase, KnowledgeB
 import { cn } from '@/lib/cn';
 import { Button, Dialog, DialogFooter, Field, Input, Select, Textarea, useToast } from '@/ui';
 import { noModelsOfKindHint } from '@/gateway/model-kind';
+import { freeEmbeddingLabel } from '@/plan/free-embedding-label';
+import { usePlan } from '@/plan/usePlan';
 import { CHUNK_STRATEGY_OPTIONS } from './knowledge-format';
 
 export interface KnowledgeBaseDialogProps {
@@ -39,6 +41,7 @@ export function KnowledgeBaseDialog({ open, onOpenChange, base, onCreated }: Kno
   const navigate = useNavigate();
   const toast = useToast();
   const models = useModels('embedding');
+  const { plan } = usePlan();
   const create = useCreateKnowledgeBase();
   const update = useUpdateKnowledgeBase(base?.id ?? '');
   const [kind, setKind] = useState<KnowledgeBaseKind>('documents');
@@ -161,7 +164,7 @@ export function KnowledgeBaseDialog({ open, onOpenChange, base, onCreated }: Kno
                 </option>
                 {(models.data ?? []).map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.publicName}
+                    {m.managed ? freeEmbeddingLabel(m.publicName, plan) : m.publicName}
                   </option>
                 ))}
               </Select>

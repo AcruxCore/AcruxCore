@@ -700,7 +700,7 @@ function OwnKeyNote({ testId }: { testId: string }) {
   return (
     <p className="text-[12.5px] text-muted" data-testid={testId}>
       Calling models from code needs your own provider key.{' '}
-      <Link to={UNLOCK_PATH} className="text-accent hover:underline">Unlock with your own key</Link>
+      <Link to={UNLOCK_PATH} className="text-accent hover:underline">End limited quota</Link>
     </p>
   );
 }

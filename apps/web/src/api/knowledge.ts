@@ -19,6 +19,8 @@ export interface KnowledgeBase {
   embeddingModelId: string | null;
   /** The embedding model's public name; null for a tables base. */
   embeddingModel: string | null;
+  /** True when the base embeds on the free model, so the free page and document limits apply to it. Absent on older API builds. */
+  onFreeModel?: boolean;
   /** Null for a tables base. */
   dimensions: number | null;
   /** Absent on older API builds, read as `recursive`. */

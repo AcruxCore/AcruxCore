@@ -47,7 +47,7 @@ afterAll(async () => {
 
 const REFUSED = {
   code: 'FREE_MODEL_NOT_ALLOWED',
-  message: 'Free models work only in the dashboard and the website widget. Unlock with your own key to call models from code.',
+  message: 'Free models work only in the dashboard and the website widget. Click End limited quota in the dashboard and add your own key to call models from code.',
 };
 /** The 400 an evaluation save answers when it names the free chat model. */
 const FREE_IN_EVALS = "'free-chat' is a free model, and free models cannot grade or run evaluations. Pick a model on your own provider key.";

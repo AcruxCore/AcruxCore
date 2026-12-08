@@ -97,14 +97,69 @@ export class FreePlanRepository {
   }
 
   /**
-   * Sets one model on the given agents of the team. Their prompts are left alone.
-   *
-   * @param teamId - The team; an id from another team is not touched.
-   * @param agentIds - The agents to change.
-   * @param modelId - The chat model they run on from now.
+   * @param teamId - The team.
+   * @returns Ids of the team's active bases that embed on the provided (managed) model, oldest first.
    */
-  async setAgentsModel(teamId: string, agentIds: string[], modelId: string): Promise<void> {
-    await prisma.agent.updateMany({ where: { teamId, id: { in: agentIds }, deletedAt: null }, data: { modelId } });
+  async findBaseIdsOnFreeModel(teamId: string): Promise<string[]> {
+    const rows = await prisma.knowledgeBase.findMany({
+      where: { teamId, deletedAt: null, embeddingModel: { managed: true } },
+      select: { id: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * @param teamId - The team.
+   * @returns The team's provided embedding model: its provider id and prices; null when it has none.
+   */
+  async findManagedEmbeddingModel(
+    teamId: string,
+  ): Promise<{ upstreamModel: string; inputPricePerM: number | null; outputPricePerM: number | null } | null> {
+    const row = await prisma.gatewayModel.findFirst({
+      where: { teamId, managed: true, kind: 'embedding' },
+      select: { upstreamModel: true, inputPricePerM: true, outputPricePerM: true },
+    });
+    if (!row) return null;
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return { upstreamModel: row.upstreamModel, inputPricePerM: num(row.inputPricePerM), outputPricePerM: num(row.outputPricePerM) };
+  }
+
+  /**
+   * Moves agents and bases in one transaction, so a failure leaves both where they were. Prompts
+   * are left alone. Without `bases.dimensions` a base keeps its dimensions and chunks: the caller
+   * moves it only to a model that makes the same vectors. With it, the base is re-indexed: it
+   * takes the new size, its chunks are deleted and every document is set back to `pending` with
+   * no chunks, so a query embedded on the new model never meets an old vector.
+   *
+   * @param teamId - The team; rows of another team are not touched.
+   * @param agents - Agents to set on `chatModelId`; skipped when null.
+   * @param bases - Bases to set on `embeddingModelId`, with the new model's vector size when they
+   *   are re-indexed; skipped when null.
+   * @returns The documents to queue for the ingest job, oldest first; empty unless re-indexing.
+   */
+  async moveToOwnModels(
+    teamId: string,
+    agents: { ids: string[]; chatModelId: string } | null,
+    bases: { ids: string[]; embeddingModelId: string; dimensions?: number } | null,
+  ): Promise<string[]> {
+    return prisma.$transaction(async (tx) => {
+      if (agents) {
+        await tx.agent.updateMany({ where: { teamId, id: { in: agents.ids }, deletedAt: null }, data: { modelId: agents.chatModelId } });
+      }
+      if (!bases) return [];
+      const where = { teamId, id: { in: bases.ids }, deletedAt: null };
+      if (bases.dimensions === undefined) {
+        await tx.knowledgeBase.updateMany({ where, data: { embeddingModelId: bases.embeddingModelId } });
+        return [];
+      }
+      await tx.knowledgeBase.updateMany({ where, data: { embeddingModelId: bases.embeddingModelId, dimensions: bases.dimensions } });
+      const docWhere = { teamId, knowledgeBaseId: { in: bases.ids } };
+      await tx.knowledgeChunk.deleteMany({ where: docWhere });
+      await tx.knowledgeDocument.updateMany({ where: docWhere, data: { status: 'pending', error: null, chunkCount: 0 } });
+      const docs = await tx.knowledgeDocument.findMany({ where: docWhere, select: { id: true }, orderBy: { createdAt: 'asc' } });
+      return docs.map((d) => d.id);
+    });
   }
 
   /**
@@ -117,7 +172,9 @@ export class FreePlanRepository {
   }
 
   /**
-   * Counts the team's content in active (not soft-deleted) bases. A deleted base no longer
+   * Counts the team's content in active (not soft-deleted) bases. Pages and documents count only
+   * in bases whose embedding model is the free (managed) one: a base on the team's own model has
+   * no limit, so its content uses none of the pool (FAQ Q27). A deleted base no longer
    * counts, so deleting one frees its share. A page or document that failed with no chunks (a
    * fetch error, a PDF over the page cap) holds no allowance; one indexed earlier that failed a
    * refresh keeps its chunks and still counts (see `holdsAllowance`). Pending ones count,
@@ -130,10 +187,10 @@ export class FreePlanRepository {
     const active = { deletedAt: null };
     const [websitePages, documents, tables] = await Promise.all([
       prisma.knowledgeDocument.count({
-        where: { teamId, source: { in: ['sitemap', 'push'] }, ...HOLDS_ALLOWANCE, knowledgeBase: active },
+        where: { teamId, source: { in: ['sitemap', 'push'] }, ...HOLDS_ALLOWANCE, knowledgeBase: { ...active, embeddingModel: { managed: true } } },
       }),
       prisma.knowledgeDocument.count({
-        where: { teamId, source: 'upload', ...HOLDS_ALLOWANCE, knowledgeBase: { ...active, kind: 'documents' } },
+        where: { teamId, source: 'upload', ...HOLDS_ALLOWANCE, knowledgeBase: { ...active, kind: 'documents', embeddingModel: { managed: true } } },
       }),
       prisma.knowledgeDocument.aggregate({
         where: { teamId, knowledgeBase: { ...active, kind: 'tables' } },
@@ -147,6 +204,27 @@ export class FreePlanRepository {
       spreadsheetFiles: tables._count._all,
       spreadsheetBytes: tables._sum.sizeBytes ?? 0,
     };
+  }
+
+  /**
+   * @param teamId - The team; a base of another team reads as not on the free model.
+   * @param knowledgeBaseId - The base.
+   * @returns True when the base is active and embeds on the free (managed) model.
+   */
+  async isBaseOnFreeModel(teamId: string, knowledgeBaseId: string): Promise<boolean> {
+    const n = await prisma.knowledgeBase.count({
+      where: { id: knowledgeBaseId, teamId, deletedAt: null, embeddingModel: { managed: true } },
+    });
+    return n > 0;
+  }
+
+  /**
+   * @param teamId - The team.
+   * @returns How many of its active bases embed on the free (managed) model. Tables bases have no
+   *   embedding model, so they never count.
+   */
+  async countBasesOnFreeModel(teamId: string): Promise<number> {
+    return prisma.knowledgeBase.count({ where: { teamId, deletedAt: null, embeddingModel: { managed: true } } });
   }
 
   /**

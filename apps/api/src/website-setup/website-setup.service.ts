@@ -100,7 +100,7 @@ export class WebsiteSetupService {
     const embedding = await this.repo.findModel(teamId, 'embedding', freeModels);
     if (!embedding) throw new AppError('Add an embedding model first, or connect a provider key.', 400, 'NO_EMBEDDING_MODEL');
 
-    const remaining = await remainingAllowance(teamId, 'websitePages');
+    const remaining = await remainingAllowance(teamId, 'websitePages', { onFreeModel: embedding.managed });
     const maxPages = Math.max(1, Math.min(remaining ?? MAX_SITEMAP_PAGES, MAX_SITEMAP_PAGES));
 
     // The names are free when picked, but another request can take one before this setup

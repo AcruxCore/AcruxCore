@@ -115,6 +115,14 @@ const UUID_FIELDS: Record<string, { verdict: Verdict; by: string }> = {
     verdict: 'ownership-checked',
     by: 'MoveAssistantsService.move → ConnectionsRepository.findByIdForTeam(id, teamId), 404 before any model is made or agent moved.',
   },
+  'free-plan/free-plan.types.ts:TestChatModelSchema.connectionId': {
+    verdict: 'ownership-checked',
+    by: 'MoveAssistantsService.testChat → ConnectionsRepository.findByIdForTeam(id, teamId), 404 before the provider is called.',
+  },
+  'free-plan/free-plan.types.ts:TestEmbeddingModelSchema.connectionId': {
+    verdict: 'ownership-checked',
+    by: 'MoveAssistantsService.testEmbedding → ConnectionsRepository.findByIdForTeam(id, teamId), 404 before the provider is called.',
+  },
   'knowledge/knowledge.types.ts:CreateKnowledgeBaseSchema.embeddingModelId': {
     verdict: 'ownership-checked',
     by: 'KnowledgeService.probe → EmbeddingService.embed resolves the model within the team, 404.',

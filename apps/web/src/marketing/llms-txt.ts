@@ -54,7 +54,7 @@ const SUMMARIES: Record<string, string> = {
   '/faq':
     'Direct answers on what AcruxCore does, the measured latency cost of a gateway in the request path, and the cases where a different tool is the better choice.',
   '/pricing':
-    'Free to use, with no card. New teams start on models we provide, within monthly limits. Your own provider key removes the limits, and your provider bills you at its rates with no markup from us.',
+    'Free to use, with no card. New teams start on models we provide, within monthly limits. Assistants and knowledge bases on your own provider key have no limits, and your provider bills you at its rates with no markup from us.',
   '/features/prompts':
     'A prompt management platform: versioned prompts with named aliases, diffs, an audit trail of who changed what, and Jinja2-style templating with conditionals and loops rendered server-side.',
   '/features/gateway':
@@ -238,7 +238,7 @@ export function buildLlmsTxt(routes: readonly PrerenderRoute[], origin: string):
     'Licence: Apache License 2.0, with no enterprise-only directory.',
     'Deployment: hosted, or self-hosted with `docker compose up` — the same code either way.',
     'SDKs: TypeScript (`@acruxcoreai/sdk`) and Python (`acruxcore`).',
-    'Price: free to use. Start on models we provide, within monthly limits, or connect your own provider key to remove the limits. No markup on model tokens.',
+    'Price: free to use. Start on models we provide, within monthly limits, or connect your own provider key to go past them. No markup on model tokens.',
     'Audit trail: on by default on every plan and when self-hosted, covering the whole team',
     'rather than one prompt at a time — API keys, members, roles, invites, provider',
     'credentials, virtual keys, budgets, gateway models, secrets, trace settings, prompts and',

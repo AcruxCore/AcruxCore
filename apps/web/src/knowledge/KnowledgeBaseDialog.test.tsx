@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { KnowledgeBase } from '@/api';
+import type { KnowledgeBase, PlanStatus } from '@/api';
+import { makePlan } from '@/plan/test-plan';
 import { ToastProvider } from '@/ui';
 import { KnowledgeBaseDialog } from './KnowledgeBaseDialog';
 
@@ -22,7 +23,7 @@ const BASE: KnowledgeBase = {
   createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z',
 };
 
-function setup(props: { base?: KnowledgeBase; onCreated?: (kb: KnowledgeBase) => void; models?: unknown[] } = {}) {
+function setup(props: { base?: KnowledgeBase; onCreated?: (kb: KnowledgeBase) => void; models?: unknown[]; plan?: PlanStatus } = {}) {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
   vi.stubGlobal(
     'fetch',
@@ -31,6 +32,7 @@ function setup(props: { base?: KnowledgeBase; onCreated?: (kb: KnowledgeBase) =>
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ url, method, body });
       if (url === '/api/v1/gateway/models') return res(props.models ?? MODELS);
+      if (url === '/api/v1/plan') return res(props.plan ?? makePlan('none'));
       if (method === 'POST' && url === '/api/v1/knowledge-bases') return res({ ...BASE, ...body, id: 'kb-new' }, 201);
       if (method === 'PATCH') return res({ ...BASE, ...body, reingesting: 3 });
       throw new Error(`Unexpected fetch: ${method} ${url}`);
@@ -59,6 +61,13 @@ describe('KnowledgeBaseDialog', () => {
     await screen.findByRole('option', { name: 'text-embedding-3-small' });
     const options = Array.from((screen.getByLabelText('Embedding model') as HTMLSelectElement).options).map((o) => o.textContent);
     expect(options).toEqual(['Choose a model', 'text-embedding-3-small']);
+  });
+
+  it('labels the free embedding model with the shared page pool and what is left of it', async () => {
+    const models = [{ id: 'm-free', publicName: 'free-embedding', kind: 'embedding', managed: true }, ...MODELS];
+    setup({ models, plan: makePlan('own_key', { usage: { ...makePlan('free').usage, websitePages: 60 } }) });
+    expect(await screen.findByRole('option', { name: 'free-embedding · Free (200 pages shared, 140 left)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'text-embedding-3-small' })).toBeTruthy();
   });
 
   it('says a documents base can hold a website, not only files', async () => {

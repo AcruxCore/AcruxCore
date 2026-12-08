@@ -59,8 +59,8 @@ export class DocumentsService {
     const kb = await this.loadBase(teamId, kbId);
     if (kb.kind === 'tables') return this.tables.addTableFiles(teamId, userId, kb, files);
     assertMayIndex(caller, kb.embeddingModel);
-    await assertWithinAllowance(teamId, 'documents', files.length);
-    const pdfCap = await freePdfPageCap(teamId);
+    await assertWithinAllowance(teamId, 'documents', files.length, kbId);
+    const pdfCap = await freePdfPageCap(teamId, kbId);
     const prepared = [];
     for (const f of files) {
       const ext = extensionOf(f.filename);
@@ -121,7 +121,7 @@ export class DocumentsService {
     const contentHash = createHash('sha256').update(page.text).digest('hex');
     const existing = await this.repo.findDocumentBySourceUrl(kbId, page.sourceUrl);
     if (!existing) {
-      await assertWithinAllowance(teamId, 'websitePages', 1);
+      await assertWithinAllowance(teamId, 'websitePages', 1, kbId);
       const created = await this.repo.createPushedDocument({
         teamId,
         knowledgeBaseId: kbId,
@@ -140,7 +140,7 @@ export class DocumentsService {
     this.assertIdle(existing.status);
     const changed = existing.contentHash !== contentHash || existing.status !== 'ready';
     // A page that failed with no chunks holds no allowance, so indexing it now takes one.
-    if (changed && !holdsAllowance(existing)) await assertWithinAllowance(teamId, 'websitePages', 1);
+    if (changed && !holdsAllowance(existing)) await assertWithinAllowance(teamId, 'websitePages', 1, kbId);
     const data: Prisma.KnowledgeDocumentUncheckedUpdateInput = { source: 'push' };
     if (page.filename !== undefined) data.filename = page.filename;
     if (changed) Object.assign(data, { text: page.text, contentHash, sizeBytes: Buffer.byteLength(page.text), mimeType: 'text/markdown', status: 'pending', error: null });
@@ -191,7 +191,7 @@ export class DocumentsService {
     const doc = await this.loadDocument(teamId, kbId, docId);
     assertMayIndex(caller, assertDocumentsBase(await this.loadBase(teamId, kbId), 'Reprocessing').embeddingModel);
     // A document that failed with no chunks holds no free-plan allowance, so reading it again takes one.
-    if (!holdsAllowance(doc)) await assertWithinAllowance(teamId, doc.source === 'upload' ? 'documents' : 'websitePages', 1);
+    if (!holdsAllowance(doc)) await assertWithinAllowance(teamId, doc.source === 'upload' ? 'documents' : 'websitePages', 1, kbId);
     const row = await this.repo.markPendingForReprocess(docId, KB_INGEST_STALE_MINUTES);
     if (!row) throw this.notReprocessable(await this.loadDocument(teamId, kbId, docId));
     return toDocumentDto((await enqueueOrFail(this.repo, teamId, docId)) ?? row);
@@ -273,7 +273,7 @@ export class DocumentsService {
       if (contentHash !== doc.contentHash) {
         assertMayIndex(caller, kb!.embeddingModel);
         // A document that failed with no chunks holds no allowance, so indexing new text takes one.
-        if (!holdsAllowance(doc)) await assertWithinAllowance(teamId, doc.source === 'upload' ? 'documents' : 'websitePages', 1);
+        if (!holdsAllowance(doc)) await assertWithinAllowance(teamId, doc.source === 'upload' ? 'documents' : 'websitePages', 1, kbId);
         Object.assign(data, { text, contentHash, sizeBytes: Buffer.byteLength(text), status: 'pending', error: null });
         reingest = true;
       }

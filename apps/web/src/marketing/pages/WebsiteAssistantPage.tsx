@@ -165,8 +165,8 @@ export function WebsiteAssistantPage(): ReactNode {
             <Eyebrow>Free plan</Eyebrow>
             <h2 style={cssToStyle(H2)}>Free on our models, with limits you can remove.</h2>
             <p style={cssToStyle(LEAD + 'margin-bottom:12px;')}>
-              The assistant runs on models we provide, so you need no API key to start. Connect your own provider key to
-              remove the limits, and one click moves your assistants to your own model.
+              The assistant runs on models we provide, so you need no API key to start. Connect an OpenRouter key,
+              and one click moves your assistants and knowledge bases to it, with no limits.
             </p>
             <Link to="/pricing" style={cssToStyle('font-size:14.5px;font-weight:600;color:var(--accent);')}>
               See pricing

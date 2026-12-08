@@ -4,13 +4,16 @@ import { useAuth } from '@/auth/AuthContext';
 import { getTheme, toggleTheme, type Theme } from '@/lib/theme';
 import { Button } from '@/ui';
 import { AvailabilitySwitch } from '@/live-chat/AvailabilitySwitch';
+import { EndQuotaButton } from '@/plan/EndQuotaButton';
+import { usePlan } from '@/plan/usePlan';
 import { TeamSwitcher } from './TeamSwitcher';
 
-/** Top bar: team switcher, the live chat Available switch, docs, theme toggle, current user, sign out. */
+/** Top bar: team switcher, the live chat Available switch, End limited quota, docs, theme toggle, current user, sign out. */
 export function TopBar() {
   const { me, signOut } = useAuth();
   const navigate = useNavigate();
   const [theme, setThemeState] = useState<Theme>(getTheme());
+  const { plan } = usePlan();
 
   return (
     <header className="flex h-[52px] flex-none items-center gap-4 border-b border-line bg-bg/80 px-5 backdrop-blur">
@@ -18,6 +21,7 @@ export function TopBar() {
 
       <div className="ml-auto flex flex-none items-center gap-2 whitespace-nowrap">
         <AvailabilitySwitch />
+        <EndQuotaButton plan={plan} />
         <a
           href="https://docs.acruxcore.com"
           target="_blank"

@@ -184,8 +184,8 @@ export class KnowledgeService {
     // A document that failed with no chunks is read again only while the free plan has room for it.
     const queued = rechunk
       ? await this.repo.markSettledDocumentsPending(id, {
-          websitePages: await remainingAllowance(teamId, 'websitePages'),
-          documents: await remainingAllowance(teamId, 'documents'),
+          websitePages: await remainingAllowance(teamId, 'websitePages', id),
+          documents: await remainingAllowance(teamId, 'documents', id),
         })
       : [];
     // A document that could not be queued is `failed` (reprocessable), so it is not counted as re-ingesting.

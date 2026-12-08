@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useCrawlSitemap, useDeleteSitemap, useSaveSitemap, useSitemap } from '@/api';
+import { useCrawlSitemap, useDeleteSitemap, useKnowledgeBase, useSaveSitemap, useSitemap } from '@/api';
 import type { KnowledgeDocument, KnowledgeSitemap, PlanStatus } from '@/api';
 import { LockNotice } from '@/plan/LockNotice';
 import { formatCount } from '@/plan/plan-format';
@@ -14,19 +14,20 @@ const DEFAULT_PAGES = 200;
 /** Most sitemaps one base reads; the API refuses more. */
 export const MAX_SITEMAPS = 10;
 
-/** Why the daily refresh is off on the free plan, with the lock line. */
-export const DAILY_REFRESH_LOCK_REASON = 'Daily refresh is not on the free plan. Connect your own provider key to use this.';
+/** Why the daily refresh is off for a base on the free embedding model, with the lock line. */
+export const DAILY_REFRESH_LOCK_REASON = 'Daily refresh needs this knowledge base on your own embedding model.';
 
 /**
- * The line under a crawl that the free plan's page limit cut short.
+ * The line under a crawl that the free page limit cut short. It says the limit belongs to the
+ * free embedding model and is shared, so "End limited quota" is not read as "this base only".
  *
  * @param plan - From `GET /plan`; the numbers are the team's live usage and limit.
- * @returns e.g. "200 of 200 pages indexed. Connect your own provider key to index more."
+ * @returns e.g. "200 of 200 pages used on the free embedding model, shared by your knowledge bases on it. …"
  */
 export function crawlLimitLine(plan: PlanStatus): string {
   const limit = plan.limits?.websitePages;
   const used = formatCount(plan.usage.websitePages);
-  return `${used} of ${limit === null || limit === undefined ? 'your' : formatCount(limit)} pages indexed. Connect your own provider key to index more.`;
+  return `${used} of ${limit === null || limit === undefined ? 'your' : formatCount(limit)} pages used on the free embedding model, shared by your knowledge bases on it. End limited quota moves them to your own key.`;
 }
 
 /**
@@ -37,6 +38,8 @@ export function crawlLimitLine(plan: PlanStatus): string {
 export function WebsitePanel({ kbId, canWrite }: { kbId: string; canWrite: boolean }) {
   const sitemap = useSitemap(kbId);
   const { plan } = usePlan();
+  // The free page limit and the daily-refresh lock follow the base's model, not the team's plan.
+  const onFreeModel = useKnowledgeBase(kbId).data?.onFreeModel === true && plan !== null && plan.plan !== 'none';
   if (sitemap.isLoading) return null;
   return (
     <section aria-labelledby="website-heading" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
@@ -49,8 +52,8 @@ export function WebsitePanel({ kbId, canWrite }: { kbId: string; canWrite: boole
         (<span className="font-mono">&lt;lastmod&gt;</span>). Pages with no date are updated only when you click{' '}
         <strong>Re-crawl whole site</strong>.
       </p>
-      <SitemapForm kbId={kbId} saved={sitemap.data ?? null} canWrite={canWrite} plan={plan} />
-      {sitemap.data && <CrawlStatus kbId={kbId} sitemap={sitemap.data} canWrite={canWrite} plan={plan} />}
+      <SitemapForm kbId={kbId} saved={sitemap.data ?? null} canWrite={canWrite} plan={plan} onFreeModel={onFreeModel} />
+      {sitemap.data && <CrawlStatus kbId={kbId} sitemap={sitemap.data} canWrite={canWrite} plan={plan} onFreeModel={onFreeModel} />}
     </section>
   );
 }
@@ -60,13 +63,16 @@ function SitemapForm({
   saved,
   canWrite,
   plan,
+  onFreeModel,
 }: {
   kbId: string;
   saved: KnowledgeSitemap | null;
   canWrite: boolean;
   plan: PlanStatus | null;
+  /** The base embeds on the free model: the page allowance shows and daily refresh is locked. */
+  onFreeModel: boolean;
 }) {
-  const free = plan?.plan === 'free';
+  const free = onFreeModel;
   const maxPages = plan?.baseLimits.sitemapPages ?? 1000;
   const pageLimit = plan?.limits?.websitePages;
   const pagesLeft = free && pageLimit !== null && pageLimit !== undefined ? Math.max(0, pageLimit - plan!.usage.websitePages) : null;
@@ -175,11 +181,14 @@ function CrawlStatus({
   sitemap,
   canWrite,
   plan,
+  onFreeModel,
 }: {
   kbId: string;
   sitemap: KnowledgeSitemap;
   canWrite: boolean;
   plan: PlanStatus | null;
+  /** The base still embeds on the free model; a moved base drops the last crawl's limit line. */
+  onFreeModel: boolean;
 }) {
   const toast = useToast();
   const crawl = useCrawlSitemap(kbId);
@@ -219,7 +228,7 @@ function CrawlStatus({
         )}
       </div>
       {sitemap.lastSummary && <p className="text-ink">{crawlSummaryLine(sitemap.lastSummary)}</p>}
-      {sitemap.limitedBy === 'free_plan' && plan?.plan === 'free' && <LockNotice reason={crawlLimitLine(plan)} />}
+      {sitemap.limitedBy === 'free_plan' && onFreeModel && plan && <LockNotice reason={crawlLimitLine(plan)} />}
       {sitemap.lastError && (
         <p className="text-danger" role="alert">
           {sitemap.lastError}

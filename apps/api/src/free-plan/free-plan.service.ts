@@ -37,11 +37,12 @@ export class FreePlanService {
    */
   async status(teamId: string, now: Date = new Date()): Promise<PlanStatus> {
     const config = loadFreePlanConfig();
-    const [answersThisMonth, content, ownConnection, freeAgents] = await Promise.all([
+    const [answersThisMonth, content, ownConnection, freeAgents, basesOnFreeModel] = await Promise.all([
       this.repo.countFreeAnswersSince(teamId, utcMonthStart(now)),
       this.repo.countContent(teamId),
       this.repo.findOwnVerifiedConnection(teamId),
       this.repo.findAgentIdsOnFreeModel(teamId),
+      this.repo.countBasesOnFreeModel(teamId),
     ]);
     return {
       plan: config === null ? 'none' : ownConnection ? 'own_key' : 'free',
@@ -49,12 +50,14 @@ export class FreePlanService {
       usage: { answersThisMonth, ...content },
       ownConnection,
       agentsOnFreeModel: freeAgents.length,
+      basesOnFreeModel,
       baseLimits: BASE_LIMITS,
     };
   }
 
   /**
-   * Whether the free plan's content limits and locks apply to the team.
+   * Whether the team-wide free-plan rules apply: the spreadsheet limits and the locks on features
+   * that need a key of the team's own. Page and document limits follow each base's model instead.
    *
    * @param teamId - The team.
    * @returns True when the server provides free models and the team has no verified connection

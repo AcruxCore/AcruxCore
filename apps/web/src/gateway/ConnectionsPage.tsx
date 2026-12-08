@@ -14,7 +14,7 @@ import type { ConnectionFormValues } from './connection-form';
 /**
  * Provider connections (BYOK): the encrypted credentials the gateway uses to
  * reach each upstream provider. Reads are open to any role; mutations are
- * owner/admin. Every "Unlock with your own key" button leads here, so the free plan's
+ * owner/admin. Every "End limited quota" button leads here, so the free plan's
  * how-to and the "move my assistants" step sit above the list (see {@link OwnKeyPanel}).
  */
 export function ConnectionsPage() {

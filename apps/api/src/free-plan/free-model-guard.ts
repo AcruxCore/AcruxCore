@@ -3,7 +3,7 @@ import type { GatewayCallContext } from '../gateway/completions/completions.type
 
 /** The refusal's message: it names where free models work and the unlock button's wording. */
 export const FREE_MODEL_NOT_ALLOWED_MESSAGE =
-  'Free models work only in the dashboard and the website widget. Unlock with your own key to call models from code.';
+  'Free models work only in the dashboard and the website widget. Click End limited quota in the dashboard and add your own key to call models from code.';
 
 /** The refusal's message for a signed-in user whose email is not verified: verifying lets the call through. */
 export const VERIFY_EMAIL_FOR_FREE_MODELS_MESSAGE = 'Verify your email address to use the free models.';

@@ -43,7 +43,8 @@ export interface FreePlanConfig {
  * Which plan a team is on.
  * - `none`: this server provides no free models (`PLATFORM_OPENROUTER_API_KEY` is unset).
  * - `free`: free models are provided and the team has no verified connection of its own.
- * - `own_key`: the team has a verified connection of its own; content limits and locks are off.
+ * - `own_key`: the team has a verified connection of its own; spreadsheet limits and locks are
+ *   off. Page and document limits still apply to bases on the free embedding model (FAQ Q27).
  */
 export type PlanKind = 'none' | 'free' | 'own_key';
 
@@ -51,9 +52,9 @@ export type PlanKind = 'none' | 'free' | 'own_key';
 export interface PlanUsage {
   /** Agent runs on the provided chat model since the start of this UTC month. */
   answersThisMonth: number;
-  /** Website pages (sitemap and pushed pages) in the team's active bases. */
+  /** Website pages (sitemap and pushed pages) in the team's active bases on the free embedding model. */
   websitePages: number;
-  /** Uploaded documents in the team's active documents bases. */
+  /** Uploaded documents in the team's active documents bases on the free embedding model. */
   documents: number;
   /** Tables in the team's active tables bases (one per CSV file or XLSX sheet). */
   spreadsheetFiles: number;
@@ -93,26 +94,68 @@ export interface PlanStatus {
    * no model, on its prompt version. Their answers count against the monthly limit on every plan.
    */
   agentsOnFreeModel: number;
+  /** Active knowledge bases that embed on the provided embedding model; their pages and documents count against the free limits. */
+  basesOnFreeModel: number;
   /** The limits every team has, on every plan. */
   baseLimits: BaseLimits;
 }
 
 /**
- * Body of `POST /api/v1/plan/move-assistants`: the team's own verified connection, and the
- * provider's model id the new chat model calls.
+ * Body of `POST /api/v1/plan/move-assistants`: the team's own verified connection, the
+ * provider's model id the new chat model calls and, on a key that is not on the free models'
+ * host, the provider's embedding model id that the bases on the free embedding model are
+ * re-indexed on. Without `embeddingModel` those bases stay where they are.
  */
 export const MoveAssistantsSchema = z.object({
   connectionId: z.string().uuid('connectionId must be a UUID.'),
   upstreamModel: z.string().trim().min(1, 'Pick a model.').max(200),
+  embeddingModel: z.string().trim().min(1, 'Type an embedding model.').max(200).optional(),
 });
+
+/** Body of `POST /api/v1/plan/test-embedding-model`: a connection of the team's and a model id to embed with. */
+export const TestEmbeddingModelSchema = z.object({
+  connectionId: z.string().uuid('connectionId must be a UUID.'),
+  upstreamModel: z.string().trim().min(1, 'Type an embedding model.').max(200),
+});
+
+/** Validated body of `POST /api/v1/plan/test-embedding-model`. */
+export type TestEmbeddingModelDto = z.infer<typeof TestEmbeddingModelSchema>;
+
+/** Response of `POST /api/v1/plan/test-embedding-model`: the vector size, or the provider's error. */
+export type TestEmbeddingModelResult = { ok: true; dimensions: number } | { ok: false; error: string };
+
+/** Body of `POST /api/v1/plan/test-chat-model`: a connection of the team's and a chat model id to send one message to. */
+export const TestChatModelSchema = z.object({
+  connectionId: z.string().uuid('connectionId must be a UUID.'),
+  upstreamModel: z.string().trim().min(1, 'Pick a model.').max(200),
+});
+
+/** Validated body of `POST /api/v1/plan/test-chat-model`. */
+export type TestChatModelDto = z.infer<typeof TestChatModelSchema>;
+
+/** Response of `POST /api/v1/plan/test-chat-model`: how long the answer took, or the provider's error. */
+export type TestChatModelResult = { ok: true; latencyMs: number } | { ok: false; error: string };
 
 /** Validated body of `POST /api/v1/plan/move-assistants`. */
 export type MoveAssistantsDto = z.infer<typeof MoveAssistantsSchema>;
 
 /** Response of `POST /api/v1/plan/move-assistants`. */
 export interface MoveAssistantsResult {
-  /** The chat model created on the team's own key. */
-  model: { id: string; publicName: string; upstreamModel: string };
+  /** The chat model created on the team's own key; null when no agent was on the free chat model. */
+  model: { id: string; publicName: string; upstreamModel: string } | null;
   /** The agents now on that model, oldest first. */
   movedAgentIds: string[];
+  /**
+   * The embedding model created on the key: the free one's twin on the free models' host, else
+   * the `embeddingModel` asked for. Null when no base moved.
+   */
+  embeddingModel: { id: string; publicName: string; upstreamModel: string } | null;
+  /** The bases now on that model, oldest first. */
+  movedKnowledgeBaseIds: string[];
+  /**
+   * True when the bases moved to another model and are being indexed again: their old chunks are
+   * gone and every document is queued, so search finds nothing in them until it ends. False on the
+   * free models' host (same vectors) and when no base moved.
+   */
+  reindexing: boolean;
 }

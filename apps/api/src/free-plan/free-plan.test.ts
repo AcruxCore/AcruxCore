@@ -136,6 +136,7 @@ describe('GET /api/v1/plan', () => {
       usage: { answersThisMonth: 0, websitePages: 0, documents: 0, spreadsheetFiles: 0, spreadsheetBytes: 0 },
       ownConnection: null,
       agentsOnFreeModel: 0,
+      basesOnFreeModel: 0,
       baseLimits: BASE_LIMITS,
     });
   });

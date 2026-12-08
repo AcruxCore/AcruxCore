@@ -24,7 +24,7 @@ describe('PlanUsageCard', () => {
   it('shows each free limit with this month\'s usage and the unlock button', () => {
     renderCard(makePlan('free'));
     expect(rows()).toEqual(['Answers12 / 100 this month', 'Website pages37 / 200', 'Documents2 / 20', 'Spreadsheets1 / 5']);
-    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
+    expect(screen.getByRole('link', { name: 'End limited quota' }).getAttribute('href')).toBe('/gateway/connections');
   });
 
   it('reads a null limit as "No limit"', () => {
@@ -39,14 +39,18 @@ describe('PlanUsageCard', () => {
     expect(rows()[0]).toBe('Answers12 / 2 this month');
   });
 
-  it('says "Unlocked" with the key, and the answer count only while an agent is on the free model', () => {
-    renderCard(makePlan('own_key'));
-    expect(screen.getByTestId('plan-usage-card').textContent).toContain('Unlocked · My OpenRouter (OpenAI-compatible)');
+  it('names the key, and shows a free count only while something still uses that free model', () => {
+    renderCard(makePlan('own_key', { basesOnFreeModel: 0 }));
+    expect(screen.getByTestId('plan-usage-card').textContent).toContain('Own key · My OpenRouter (OpenAI-compatible)');
     expect(rows()).toEqual([]);
     cleanup();
 
-    renderCard(makePlan('own_key', { agentsOnFreeModel: 1 }));
+    renderCard(makePlan('own_key', { agentsOnFreeModel: 1, basesOnFreeModel: 0 }));
     expect(rows()).toEqual(['Answers12 / 100 this month']);
+    cleanup();
+
+    renderCard(makePlan('own_key', { basesOnFreeModel: 1 }));
+    expect(rows()).toEqual(['Website pages37 / 200', 'Documents2 / 20']);
   });
 
   it('renders nothing when the server has no free models', () => {

@@ -130,7 +130,7 @@ export class TablesService {
       if (existing.length + items.length > MAX_TABLE_FILES || bytes > MAX_TABLES_TOTAL_BYTES) {
         throw limitError(existing.length, items.length, bytes);
       }
-      await assertWithinAllowance(teamId, 'spreadsheetFiles', items.length);
+      await assertWithinAllowance(teamId, 'spreadsheetFiles', items.length, kb.id);
       await assertSpreadsheetBytesAllowed(teamId, items.reduce((n, i) => n + i.sizeBytes, 0));
       const taken = new Set(existing.map((d) => d.tableName).filter((n): n is string => n !== null));
       const startedAt = Date.now();

@@ -37,9 +37,9 @@ describe('PlanLimitsSection', () => {
     expect(t).toContain('Pages per PDFUp to 50');
     expect(t).toContain('Spreadsheets1 / 5');
     expect(t).toContain('Spreadsheet space2 MB / 5 MB');
-    expect(t).toContain('Websites refresh weekly or when you click. Daily refresh needs your own key.');
+    expect(t).toContain('Websites refresh weekly or when you click. Daily refresh needs a knowledge base on your own embedding model.');
     expect(t).toContain('Rerank, decision models and other chat models need your own key.');
-    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
+    expect(screen.getByRole('link', { name: 'End limited quota' }).getAttribute('href')).toBe('/gateway/connections');
   });
 
   it('free plan: a null limit reads "No limit"', () => {
@@ -48,10 +48,11 @@ describe('PlanLimitsSection', () => {
     expect(text()).toContain('Website pages37 · No limit');
   });
 
-  it('own key: says it is unlocked, and shows free answers only while an agent uses the free model', () => {
-    renderSection(makePlan('own_key'), true);
-    expect(text()).toContain('Unlocked with your own key: My OpenRouter (OpenAI-compatible).');
+  it('own key: names the key, and shows free answers only while an agent uses the free model', () => {
+    renderSection(makePlan('own_key', { basesOnFreeModel: 0 }), true);
+    expect(text()).toContain('Your own key: My OpenRouter (OpenAI-compatible).');
     expect(screen.queryByTestId('plan-free-answers')).toBeNull();
+    expect(screen.queryByTestId('plan-free-bases')).toBeNull();
     expect(text()).not.toContain('Website pages');
     cleanup();
 
@@ -59,6 +60,14 @@ describe('PlanLimitsSection', () => {
     expect(screen.getByTestId('plan-free-answers').textContent).toContain('2 assistants still answer on our free model');
     expect(screen.getByTestId('plan-free-answers').textContent).toContain('12 / 100 this month');
     expect(screen.getByRole('link', { name: 'Move my assistants to my own model' }).getAttribute('href')).toBe('/gateway/connections');
+  });
+
+  it('own key: a base still on the free model keeps the shared page and document limits, and says so', () => {
+    renderSection(makePlan('own_key', { basesOnFreeModel: 1 }), true);
+    expect(screen.getByTestId('plan-free-bases').textContent).toContain(
+      '1 knowledge base still embeds on our free model, so its pages and documents count toward the free limits: 37 / 200 pages, 2 / 20 documents.',
+    );
+    expect(screen.getByRole('link', { name: 'Move my knowledge bases' }).getAttribute('href')).toBe('/gateway/connections');
   });
 
   it('no free models: says so, and only owners and admins see how to turn them on', () => {

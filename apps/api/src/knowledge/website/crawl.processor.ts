@@ -161,8 +161,8 @@ async function crawl(sitemap: KnowledgeSitemap, full: boolean, startedAt: Date):
   // failed with no chunks (see `holdsAllowance`), takes a slot just before it is fetched, and gives
   // it back when the fetch fails (an error page, a PDF over the page cap), since a failed page
   // counts for nothing. A page that finds no slot left is not read, and the crawl is `limitedBy`.
-  let slots = await remainingAllowance(sitemap.teamId, 'websitePages');
-  const pdfCap = await freePdfPageCap(sitemap.teamId);
+  let slots = await remainingAllowance(sitemap.teamId, 'websitePages', kb.id);
+  const pdfCap = await freePdfPageCap(sitemap.teamId, kb.id);
   const overLimit = new Set<string>();
   const fullList = listed;
   const summary: CrawlSummary = {

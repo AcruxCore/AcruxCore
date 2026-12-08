@@ -38,14 +38,14 @@ export function freePlanLimitEmail(props: FreePlanLimitEmailProps): RenderedEmai
       `<p style="margin:0 0 12px;">${escapeHtml(lines[1]!)}</p>`,
       ...lines.slice(2).map((line) => `<p style="margin:0 0 12px;">${escapeHtml(line)}</p>`),
     ].join(''),
-    ctaLabel: 'Unlock with your own key',
+    ctaLabel: 'End limited quota',
     ctaUrl: props.unlockUrl,
     footerHtml: `You receive this because you are an owner or admin of this team. <a href="${escapeHtml(props.unsubscribeUrl)}" style="color:#6b7280;">Turn budget alerts off</a>.`,
   });
 
   const text = textLayout({
     heading,
-    bodyLines: [...lines, 'Unlock with your own key:'],
+    bodyLines: [...lines, 'End limited quota with your own key:'],
     ctaUrl: props.unlockUrl,
     footerLines: [
       'You receive this because you are an owner or admin of this team.',

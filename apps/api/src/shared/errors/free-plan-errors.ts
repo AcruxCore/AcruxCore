@@ -29,7 +29,7 @@ export class ManagedReadOnlyError extends AppError {
 export class FreePlanAnswerLimitError extends AppError {
   /** @param limit - The server's answers-per-month limit, quoted in the message. */
   constructor(limit: number) {
-    super(`Free plan: ${limit} ${limit === 1 ? 'answer' : 'answers'} a month, all used. Unlock with your own key.`, 429, 'FREE_PLAN_ANSWER_LIMIT');
+    super(`Free plan: ${limit} ${limit === 1 ? 'answer' : 'answers'} a month, all used. End limited quota with your own key.`, 429, 'FREE_PLAN_ANSWER_LIMIT');
   }
 }
 
@@ -44,20 +44,27 @@ export class FreePlanLimitError extends AppError {
    * @param limit - The server's limit, in the same unit.
    * @param noun - What is counted, in the plural: `pages`, `documents`, `tables` or `MB`. A limit of
    *   exactly 1 drops the final `s` ("1 of 1 page used"); `MB` is never changed.
+   * @param scope - `embedding` for pages and documents, whose limit follows the base's free
+   *   embedding model (so the way out is that base's model); `plan` for spreadsheets, whose limit
+   *   lifts with any working key of the team's own.
    */
-  constructor(used: number | string, limit: number | string, noun: string) {
+  constructor(used: number | string, limit: number | string, noun: string, scope: 'embedding' | 'plan') {
     const counted = limit === 1 && noun !== 'MB' ? noun.replace(/s$/, '') : noun;
-    super(`${used} of ${limit} ${counted} used on the free plan. Connect your own provider key to add more.`, 403, 'FREE_PLAN_LIMIT');
+    const message =
+      scope === 'embedding'
+        ? `${used} of ${limit} ${counted} used on the free embedding model. Move this knowledge base to your own key, or create one on your own embedding model, to add more.`
+        : `${used} of ${limit} ${counted} used on the free plan. Connect your own provider key to add more.`;
+    super(message, 403, 'FREE_PLAN_LIMIT');
   }
 }
 
 /**
- * A free-plan team asked for something the free plan locks (daily website refresh). 403 with
- * its own code so the dashboard can show the lock line.
+ * Daily website refresh asked for on a base that embeds on the free model. 403 with its own code
+ * so the dashboard can show the lock line.
  */
 export class FreePlanLockedError extends AppError {
   constructor() {
-    super('Connect your own provider key to use this.', 403, 'FREE_PLAN_LOCKED');
+    super('Daily refresh needs this knowledge base on your own embedding model.', 403, 'FREE_PLAN_LOCKED');
   }
 }
 

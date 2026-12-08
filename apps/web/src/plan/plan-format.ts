@@ -37,7 +37,7 @@ export function usageText(used: number, limit: PlanLimit, format: (n: number) =>
 }
 
 /**
- * The path every "Unlock with your own key" button opens: the Credentials page, which holds the
+ * The path every "End limited quota" button opens: the Credentials page, which holds the
  * free plan's how-to and the step that moves assistants to the team's own model.
  */
 export const UNLOCK_PATH = '/gateway/connections';

@@ -16,9 +16,10 @@ const MAX_SETTINGS_RECHECKS = 3;
  * transaction and mark it `ready`. The previous chunks stay searchable until that swap, so a
  * failed re-embed loses nothing.
  *
- * The base's chunk settings are re-read just before the swap; if they changed during the run the
- * document is chunked and embedded again with the new ones (at most three runs in all, then the
- * latest result is stored).
+ * The base's chunk settings and embedding model are re-read just before the swap; if they changed
+ * during the run the document is chunked and embedded again with the new ones (at most three runs
+ * in all, then the latest result is stored). A move to the team's own key can change the model
+ * while a page is being embedded, and its old vectors must not land in the re-indexed base.
  *
  * A document in a tables base is returned untouched (it has no chunks to build).
  *
@@ -40,31 +41,33 @@ export async function processKbIngest(data: KbIngestJobData): Promise<void> {
   if (kb.dimensions === null || kb.embeddingModelId === null) {
     throw new Error(`Knowledge base ${kb.id} has no embedding model or dimensions, so it cannot embed documents.`);
   }
-  const modelId = kb.embeddingModelId;
   await repo.setDocumentStatus(doc.id, 'processing', { error: null });
 
   // Every route that queues this job refuses a caller that may not index on a managed model, so
   // the job itself is allowed: it was queued by an allowed caller or by a scheduled crawl.
-  const embedTexts = async (texts: string[]): Promise<number[][]> =>
-    (await embeddings.embed({ teamId: data.teamId, ...ALLOWED_INDEXING_CALLER }, modelId, texts)).vectors;
-  const settingsOf = (b: { chunkStrategy: string; chunkSize: number; chunkOverlap: number }): string =>
-    `${b.chunkStrategy}/${b.chunkSize}/${b.chunkOverlap}`;
-
-  // The base's chunk settings can change while this run embeds. Re-read them before the swap and
-  // redo the work with the new ones, a bounded number of times, so a settings change is never lost.
   let used = kb;
+  const embedTexts = async (texts: string[]): Promise<number[][]> =>
+    (await embeddings.embed({ teamId: data.teamId, ...ALLOWED_INDEXING_CALLER }, used.embeddingModelId!, texts)).vectors;
+  const settingsOf = (b: typeof kb): string => `${b.chunkStrategy}/${b.chunkSize}/${b.chunkOverlap}/${b.embeddingModelId}/${b.dimensions}`;
+
+  // The base's chunk settings and embedding model can change while this run embeds. Re-read them
+  // before the swap and redo the work with the new ones, a bounded number of times, so a change is
+  // never lost and an old model's vectors never land in a re-indexed base.
   let chunks = await chunkDocument(doc.text, used, embedTexts);
   let vectors = chunks.length ? await embedTexts(chunks.map((c) => c.content)) : [];
   for (let attempt = 1; attempt < MAX_SETTINGS_RECHECKS; attempt++) {
     const latest = await repo.findById(data.teamId, doc.knowledgeBaseId);
     if (!latest || settingsOf(latest) === settingsOf(used)) break;
+    if (latest.dimensions === null || latest.embeddingModelId === null) {
+      throw new Error(`Knowledge base ${kb.id} has no embedding model or dimensions, so it cannot embed documents.`);
+    }
     used = latest;
     chunks = await chunkDocument(doc.text, used, embedTexts);
     vectors = chunks.length ? await embedTexts(chunks.map((c) => c.content)) : [];
   }
-  if (vectors.some((v) => v.length !== kb.dimensions)) {
+  if (vectors.some((v) => v.length !== used.dimensions)) {
     throw new Error(
-      `The embedding model returned vectors of size ${vectors[0]?.length}, but this knowledge base stores size ${kb.dimensions}.`,
+      `The embedding model returned vectors of size ${vectors[0]?.length}, but this knowledge base stores size ${used.dimensions}.`,
     );
   }
 

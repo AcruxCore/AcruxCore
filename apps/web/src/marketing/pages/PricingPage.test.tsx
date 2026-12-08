@@ -36,8 +36,8 @@ describe('PricingPage free plan', () => {
 
   it('says how to unlock, in the same words as the product', () => {
     renderPage();
-    expect(screen.getByRole('heading', { name: 'How to unlock' })).toBeTruthy();
-    expect(screen.getByText(/Unlock with your own key button in the dashboard/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'How to end the limits' })).toBeTruthy();
+    expect(screen.getByText(/Click End limited quota in the dashboard/)).toBeTruthy();
     expect(screen.getByText(/about 50 requests a day until \$10 of credit is bought/)).toBeTruthy();
   });
 

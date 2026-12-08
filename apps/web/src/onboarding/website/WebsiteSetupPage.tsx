@@ -226,7 +226,7 @@ function Progress({ agentId, kbId }: { agentId: string; kbId: string }) {
           {s.lastError}
         </p>
       )}
-      {s?.limitedBy === 'free_plan' && plan?.plan === 'free' && <LockNotice reason={crawlLimitLine(plan)} />}
+      {s?.limitedBy === 'free_plan' && plan && plan.plan !== 'none' && <LockNotice reason={crawlLimitLine(plan)} />}
 
       {publicId && (
         <div className="flex flex-col items-start gap-1.5">

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/ui';
+import { END_QUOTA_LABEL } from './EndQuotaButton';
 import { UNLOCK_PATH } from './plan-format';
 
 /**
@@ -11,7 +12,7 @@ import { UNLOCK_PATH } from './plan-format';
 export function UnlockButton({ size = 'sm' }: { size?: 'sm' | 'md' }) {
   return (
     <Link to={UNLOCK_PATH} data-testid="unlock-button">
-      <Button variant="primary" size={size}>Unlock with your own key</Button>
+      <Button variant="primary" size={size}>{END_QUOTA_LABEL}</Button>
     </Link>
   );
 }

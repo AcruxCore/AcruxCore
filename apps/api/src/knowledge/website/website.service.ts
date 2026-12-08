@@ -4,8 +4,7 @@ import { FreePlanLockedError, NotFoundError } from '../../shared/errors';
 import { assertDocumentsBase } from '../knowledge-kind';
 import { assertMayIndex, type IndexingCaller } from '../../free-plan/indexing-caller';
 import { KnowledgeRepository } from '../knowledge.repository';
-import { FreePlanRepository } from '../../free-plan/free-plan.repository';
-import { FreePlanService } from '../../free-plan/free-plan.service';
+import { loadFreePlanConfig } from '../../free-plan/free-plan.config';
 import { enqueueCrawl } from './crawl.queue';
 import { WebsiteRepository } from './website.repository';
 import { DEFAULT_SITEMAP_PAGES, toSitemapDto, type PutSitemapDto, type SitemapDto } from './website.types';
@@ -15,7 +14,6 @@ export class WebsiteService {
   constructor(
     private readonly repo = new WebsiteRepository(),
     private readonly knowledge = new KnowledgeRepository(),
-    private readonly freePlan = new FreePlanService(new FreePlanRepository()),
   ) {}
 
   /**
@@ -39,7 +37,7 @@ export class WebsiteService {
    * @returns The sitemap after the change.
    * @throws {NotFoundError} The base is not this team's.
    * @throws {AppError} 400 `KB_KIND_MISMATCH` for a tables base.
-   * @throws {AppError} 403 `FREE_PLAN_LOCKED` for `refreshHours: 24` on a free-plan team.
+   * @throws {AppError} 403 `FREE_PLAN_LOCKED` for `refreshHours: 24` on a base that embeds on the free model.
    * @throws {ForbiddenError} 403 `FREE_MODEL_NOT_ALLOWED` for a base on a managed model and a
    *   caller that may not index on it (an API key); nothing is saved.
    */
@@ -48,7 +46,7 @@ export class WebsiteService {
     assertMayIndex(caller, kb.embeddingModel);
     const current = await this.repo.findForBase(teamId, kbId);
     // Only a change to daily is refused: a sitemap already saved as daily keeps running.
-    if (dto.refreshHours === 24 && current?.refreshHours !== 24 && (await this.freePlan.isFree(teamId))) {
+    if (dto.refreshHours === 24 && current?.refreshHours !== 24 && kb.embeddingModel?.managed && loadFreePlanConfig() !== null) {
       throw new FreePlanLockedError();
     }
     const data = {

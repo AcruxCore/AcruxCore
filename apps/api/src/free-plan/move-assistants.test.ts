@@ -4,6 +4,7 @@ import prisma from '../shared/db/client';
 import { createApp } from '../../app';
 import { addUserToTeam, authHeaders, authedAgent, createPromptWithVersion, startFakeProvider, type FakeProvider } from '../test-utils';
 import { shutdownSqlPool } from '../knowledge/tables';
+import { processKbIngest } from '../knowledge/ingest/ingest.processor';
 
 const app = createApp();
 let fake: FakeProvider;
@@ -234,5 +235,303 @@ describe('POST /api/v1/plan/move-assistants', () => {
     const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'unlisted-but-real' }).expect(200);
     expect(res.body.movedAgentIds).toHaveLength(2);
     expect(fake.chatRequests.map((r) => r.model)).toContain('unlisted-but-real');
+  });
+});
+
+/** A base on the free embedding model holding one indexed pushed page. */
+async function freeBaseWithPage(agent: Agent, teamId: string, name = `kb-${randomUUID().slice(0, 8)}`): Promise<string> {
+  const models = (await agent.get('/api/v1/gateway/models').expect(200)).body as Array<{ id: string; managed: boolean; kind: string }>;
+  const freeEmbed = models.find((m) => m.managed && m.kind === 'embedding')!;
+  const kb = await agent.post('/api/v1/knowledge-bases').send({ name, embeddingModelId: freeEmbed.id, chunkSize: 200, chunkOverlap: 0 }).expect(201);
+  const doc = await agent
+    .post(`/api/v1/knowledge-bases/${kb.body.id}/documents`)
+    .send({ sourceUrl: 'https://example.com/a', text: 'Opening hours are nine to five on weekdays and closed on Sunday.' })
+    .expect(201);
+  await processKbIngest({ teamId, documentId: doc.body.data[0].id });
+  return kb.body.id as string;
+}
+
+/** A key of the team's own on a host the free models do not use, marked verified as a working key is. */
+async function verifiedConnectionOnOtherHost(agent: Agent): Promise<string> {
+  const conn = await agent
+    .post('/api/v1/gateway/connections')
+    .send({ provider: 'openai', label: 'Elsewhere', apiKey: 'sk-else-0000000AB12', config: {} })
+    .expect(201);
+  await prisma.providerConnection.update({ where: { id: conn.body.id }, data: { verifiedAt: new Date() } });
+  return conn.body.id as string;
+}
+
+describe('POST /api/v1/plan/move-assistants: knowledge bases', () => {
+  it("on a key on the free models' host, bases on the free embedding model move to the same model on the key, with no re-index", async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedConnection(agent);
+    await arrange(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const before = await prisma.knowledgeBase.findUniqueOrThrow({ where: { id: kbId } });
+    const chunks = await prisma.knowledgeChunk.count({ where: { knowledgeBaseId: kbId } });
+    expect(chunks).toBeGreaterThan(0);
+    fake.reset();
+
+    const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat' }).expect(200);
+    expect(res.body.movedKnowledgeBaseIds).toEqual([kbId]);
+    expect(res.body.embeddingModel.upstreamModel).toBe('openai/text-embedding-3-small');
+    const after = await prisma.knowledgeBase.findUniqueOrThrow({ where: { id: kbId }, include: { embeddingModel: true } });
+    expect(after.embeddingModel!.credentialId).toBe(connectionId);
+    expect(after.embeddingModel!.managed).toBe(false);
+    expect(after.dimensions).toBe(before.dimensions);
+    expect(await prisma.knowledgeChunk.count({ where: { knowledgeBaseId: kbId } })).toBe(chunks);
+    expect((await agent.get(`/api/v1/knowledge-bases/${kbId}`).expect(200)).body.onFreeModel).toBe(false);
+    expect((await agent.get('/api/v1/plan').expect(200)).body.basesOnFreeModel).toBe(0);
+  });
+
+  it('with no agent on the free model, bases still move and no chat model is made', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedConnection(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const chatModels = await prisma.gatewayModel.count({ where: { teamId, kind: 'chat' } });
+
+    const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat' }).expect(200);
+    expect(res.body.model).toBeNull();
+    expect(res.body.movedAgentIds).toEqual([]);
+    expect(res.body.movedKnowledgeBaseIds).toEqual([kbId]);
+    expect(await prisma.gatewayModel.count({ where: { teamId, kind: 'chat' } })).toBe(chatModels);
+  });
+
+  it('on another host, bases stay on the free model: with no assistant to move there is nothing to move', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedConnectionOnOtherHost(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const modelsBefore = await prisma.gatewayModel.count({ where: { teamId } });
+
+    const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'gpt-4o-mini' }).expect(409);
+    expect(res.body.error.code).toBe('NOTHING_TO_MOVE');
+    expect(await prisma.gatewayModel.count({ where: { teamId } })).toBe(modelsBefore);
+    expect((await agent.get(`/api/v1/knowledge-bases/${kbId}`).expect(200)).body.onFreeModel).toBe(true);
+  });
+
+  it('a failed embedding test deletes both new models and moves nothing', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedConnection(agent);
+    const a = await arrange(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const modelsBefore = await prisma.gatewayModel.count({ where: { teamId } });
+    fake.onEmbed(() => ({ status: 402, body: { error: { message: 'out of credit' } } }));
+
+    const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('MODEL_TEST_FAILED');
+    expect(res.body.error.message).toMatch(/^The embedding model openai\/text-embedding-3-small did not answer a test call: .*402/);
+    expect(await prisma.gatewayModel.count({ where: { teamId } })).toBe(modelsBefore);
+    expect((await agent.get(`/api/v1/agents/${a.onField}`).expect(200)).body.modelId).toBe(a.freeChat.id);
+    expect((await agent.get(`/api/v1/knowledge-bases/${kbId}`).expect(200)).body.onFreeModel).toBe(true);
+  });
+
+  it('with nothing on the free models, it refuses with NOTHING_TO_MOVE', async () => {
+    const { agent } = await authedAgent(app);
+    const connectionId = await verifiedConnection(agent);
+    const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat' }).expect(409);
+    expect(res.body.error.code).toBe('NOTHING_TO_MOVE');
+  });
+});
+
+/** A key of the team's own on the fake, reached by another host name than the free models' (127.0.0.1, not localhost). */
+async function verifiedFakeOnOtherHost(agent: Agent): Promise<string> {
+  const conn = await agent
+    .post('/api/v1/gateway/connections')
+    .send({ provider: 'openai_compatible', label: 'Other host', apiKey: 'sk-else-0000000EF56', config: { base_url: fake.baseUrl } })
+    .expect(201);
+  // The API refuses an IP base URL, so the other host name is written to the row directly.
+  await prisma.providerConnection.update({
+    where: { id: conn.body.id },
+    data: { verifiedAt: new Date(), config: { base_url: fake.baseUrl.replace('localhost', '127.0.0.1') } },
+  });
+  return conn.body.id as string;
+}
+
+/** A 16-number vector, so a vector made after the move is told apart from the fake's default 32. */
+const SIXTEEN = (): number[] => Array.from({ length: 16 }, (_, i) => (i === 0 ? 1 : 0.01));
+
+describe('POST /api/v1/plan/move-assistants: re-indexing on a key of another provider', () => {
+  it('with an embedding model, makes it on the key, deletes the old chunks, and the ingest job embeds the stored text on it', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const a = await arrange(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    expect(await prisma.knowledgeChunk.count({ where: { knowledgeBaseId: kbId } })).toBeGreaterThan(0);
+    fake.reset();
+    fake.onEmbed(SIXTEEN);
+
+    const res = await agent
+      .post('/api/v1/plan/move-assistants')
+      .send({ connectionId, upstreamModel: 'fake-chat', embeddingModel: 'fake-embed' })
+      .expect(200);
+    expect(res.body.movedAgentIds).toHaveLength(2);
+    expect(res.body.embeddingModel).toEqual({ id: expect.any(String), publicName: 'fake-embed', upstreamModel: 'fake-embed' });
+    expect(res.body.movedKnowledgeBaseIds).toEqual([kbId]);
+    expect(res.body.reindexing).toBe(true);
+
+    const kb = await prisma.knowledgeBase.findUniqueOrThrow({ where: { id: kbId }, include: { embeddingModel: true } });
+    expect(kb.embeddingModel).toMatchObject({ credentialId: connectionId, managed: false, kind: 'embedding' });
+    expect(kb.dimensions).toBe(16);
+    expect(await prisma.knowledgeChunk.count({ where: { knowledgeBaseId: kbId } })).toBe(0);
+    const doc = await prisma.knowledgeDocument.findFirstOrThrow({ where: { knowledgeBaseId: kbId } });
+    expect(doc.status).toBe('pending');
+    expect((await agent.get('/api/v1/plan').expect(200)).body.basesOnFreeModel).toBe(0);
+    expect((await agent.get(`/api/v1/agents/${a.onField}`).expect(200)).body.modelId).toBe(res.body.model.id);
+
+    // The stored page text is embedded again on the new model; the page is not fetched again.
+    await processKbIngest({ teamId, documentId: doc.id });
+    expect((await prisma.knowledgeDocument.findUniqueOrThrow({ where: { id: doc.id } })).status).toBe('ready');
+    const dims = await prisma.$queryRaw<Array<{ d: number }>>`SELECT vector_dims(embedding) AS d FROM knowledge_chunks WHERE knowledge_base_id = ${kbId}::uuid`;
+    expect(dims.length).toBeGreaterThan(0);
+    expect(dims.every((r) => r.d === 16)).toBe(true);
+  });
+
+  it('with only bases on the free model, an embedding model is enough to move', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const res = await agent
+      .post('/api/v1/plan/move-assistants')
+      .send({ connectionId, upstreamModel: 'fake-chat', embeddingModel: 'fake-embed' })
+      .expect(200);
+    expect(res.body.model).toBeNull();
+    expect(res.body.movedKnowledgeBaseIds).toEqual([kbId]);
+  });
+
+  it('an embedding model that fails its test call deletes both new models and moves nothing', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const a = await arrange(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const chunks = await prisma.knowledgeChunk.count({ where: { knowledgeBaseId: kbId } });
+    const modelsBefore = await prisma.gatewayModel.count({ where: { teamId } });
+    fake.onEmbed(() => ({ status: 404, body: { error: { message: 'model ghost-embed not found' } } }));
+
+    const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat', embeddingModel: 'ghost-embed' }).expect(400);
+    expect(res.body.error.code).toBe('MODEL_TEST_FAILED');
+    expect(res.body.error.message).toMatch(/^The embedding model ghost-embed did not answer a test call: .*404/);
+    expect(await prisma.gatewayModel.count({ where: { teamId } })).toBe(modelsBefore);
+    expect((await agent.get(`/api/v1/agents/${a.onField}`).expect(200)).body.modelId).toBe(a.freeChat.id);
+    expect((await agent.get(`/api/v1/knowledge-bases/${kbId}`).expect(200)).body.onFreeModel).toBe(true);
+    expect(await prisma.knowledgeChunk.count({ where: { knowledgeBaseId: kbId } })).toBe(chunks);
+  });
+
+  it('without an embedding model, moves the assistants and leaves the bases on the free model', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    await arrange(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const res = await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat' }).expect(200);
+    expect(res.body.movedAgentIds).toHaveLength(2);
+    expect(res.body.movedKnowledgeBaseIds).toEqual([]);
+    expect(res.body.reindexing).toBe(false);
+    expect((await agent.get(`/api/v1/knowledge-bases/${kbId}`).expect(200)).body.onFreeModel).toBe(true);
+  });
+
+  it('refuses an empty embedding model', async () => {
+    const { agent } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat', embeddingModel: ' ' }).expect(400);
+  });
+
+  it('a page already being embedded on the free model when the move runs is stored with the new model', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const kbId = await freeBaseWithPage(agent, teamId);
+    const doc = await prisma.knowledgeDocument.findFirstOrThrow({ where: { knowledgeBaseId: kbId } });
+    await prisma.knowledgeDocument.update({ where: { id: doc.id }, data: { status: 'pending' } });
+
+    // The job's first embeddings call is on the free model; the move runs while it waits.
+    let moved = false;
+    fake.onEmbed(async (text) => {
+      if (moved) return SIXTEEN();
+      moved = true;
+      await agent.post('/api/v1/plan/move-assistants').send({ connectionId, upstreamModel: 'fake-chat', embeddingModel: 'fake-embed' }).expect(200);
+      return Array.from({ length: 32 }, (_, i) => (text.length + i) % 7);
+    });
+    await processKbIngest({ teamId, documentId: doc.id });
+
+    const dims = await prisma.$queryRaw<Array<{ d: number }>>`SELECT vector_dims(embedding) AS d FROM knowledge_chunks WHERE knowledge_base_id = ${kbId}::uuid`;
+    expect(dims.length).toBeGreaterThan(0);
+    expect(dims.every((r) => r.d === 16)).toBe(true);
+  });
+});
+
+describe('POST /api/v1/plan/test-embedding-model', () => {
+  it('embeds one text through the key and reports the vector size, without making a model', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const modelsBefore = await prisma.gatewayModel.count({ where: { teamId } });
+    fake.reset();
+    const res = await agent.post('/api/v1/plan/test-embedding-model').send({ connectionId, upstreamModel: 'fake-embed' }).expect(200);
+    expect(res.body).toEqual({ ok: true, dimensions: 32 });
+    expect(fake.embedRequests.at(-1)?.model).toBe('fake-embed');
+    expect(await prisma.gatewayModel.count({ where: { teamId } })).toBe(modelsBefore);
+  });
+
+  it("returns the provider's error when the model does not embed", async () => {
+    const { agent } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    fake.onEmbed(() => ({ status: 404, body: { error: { message: 'model ghost-embed not found' } } }));
+    const res = await agent.post('/api/v1/plan/test-embedding-model').send({ connectionId, upstreamModel: 'ghost-embed' }).expect(200);
+    expect(res.body.ok).toBe(false);
+    expect(res.body.error).toMatch(/404/);
+  });
+
+  it("is for owners and admins on the team's own keys", async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const editor = await addUserToTeam(app, teamId, 'editor');
+    await request(app).post('/api/v1/plan/test-embedding-model').set(authHeaders(editor)).send({ connectionId, upstreamModel: 'fake-embed' }).expect(403);
+    await agent.post('/api/v1/plan/test-embedding-model').send({ connectionId, upstreamModel: '' }).expect(400);
+    await agent.post('/api/v1/plan/test-embedding-model').send({ connectionId: randomUUID(), upstreamModel: 'fake-embed' }).expect(404);
+    const other = await authedAgent(app);
+    const theirs = await verifiedFakeOnOtherHost(other.agent);
+    fake.reset();
+    await agent.post('/api/v1/plan/test-embedding-model').send({ connectionId: theirs, upstreamModel: 'fake-embed' }).expect(404);
+    expect(fake.embedRequests).toHaveLength(0);
+    const managed = await prisma.providerConnection.findFirstOrThrow({ where: { teamId, managed: true } });
+    await agent.post('/api/v1/plan/test-embedding-model').send({ connectionId: managed.id, upstreamModel: 'fake-embed' }).expect(403);
+  });
+});
+
+describe('POST /api/v1/plan/test-chat-model', () => {
+  it('sends one chat message through the key and reports the answer time, without making a model', async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const modelsBefore = await prisma.gatewayModel.count({ where: { teamId } });
+    fake.reset();
+    const res = await agent.post('/api/v1/plan/test-chat-model').send({ connectionId, upstreamModel: 'fake-chat' }).expect(200);
+    expect(res.body.ok).toBe(true);
+    expect(typeof res.body.latencyMs).toBe('number');
+    expect(fake.chatRequests).toHaveLength(1);
+    expect(fake.chatRequests[0]?.model).toBe('fake-chat');
+    expect(await prisma.gatewayModel.count({ where: { teamId } })).toBe(modelsBefore);
+  });
+
+  it("returns the provider's error when the model does not answer", async () => {
+    const { agent } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    fake.onChat(() => ({ status: 404, body: { error: { message: 'model ghost-chat not found' } } }));
+    const res = await agent.post('/api/v1/plan/test-chat-model').send({ connectionId, upstreamModel: 'ghost-chat' }).expect(200);
+    expect(res.body.ok).toBe(false);
+    expect(res.body.error).toMatch(/404/);
+  });
+
+  it("is for owners and admins on the team's own keys", async () => {
+    const { agent, teamId } = await authedAgent(app);
+    const connectionId = await verifiedFakeOnOtherHost(agent);
+    const editor = await addUserToTeam(app, teamId, 'editor');
+    await request(app).post('/api/v1/plan/test-chat-model').set(authHeaders(editor)).send({ connectionId, upstreamModel: 'fake-chat' }).expect(403);
+    await agent.post('/api/v1/plan/test-chat-model').send({ connectionId, upstreamModel: '' }).expect(400);
+    await agent.post('/api/v1/plan/test-chat-model').send({ connectionId: randomUUID(), upstreamModel: 'fake-chat' }).expect(404);
+    const other = await authedAgent(app);
+    const theirs = await verifiedFakeOnOtherHost(other.agent);
+    fake.reset();
+    await agent.post('/api/v1/plan/test-chat-model').send({ connectionId: theirs, upstreamModel: 'fake-chat' }).expect(404);
+    expect(fake.chatRequests).toHaveLength(0);
+    const managed = await prisma.providerConnection.findFirstOrThrow({ where: { teamId, managed: true } });
+    await agent.post('/api/v1/plan/test-chat-model').send({ connectionId: managed.id, upstreamModel: 'fake-chat' }).expect(403);
   });
 });

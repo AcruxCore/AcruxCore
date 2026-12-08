@@ -24,7 +24,7 @@ const page = (over: Record<string, unknown>) => ({
   chunkCount: 1, source: 'sitemap', sourceUrl: 'https://shop.example/size-guide', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', ...over,
 });
 
-function renderPage(sitemap: unknown, docs: unknown[] = [], plan: PlanStatus = makePlan('none')) {
+function renderPage(sitemap: unknown, docs: unknown[] = [], plan: PlanStatus = makePlan('none'), onFreeModel = plan.plan !== 'none') {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
   vi.stubGlobal(
     'fetch',
@@ -33,7 +33,7 @@ function renderPage(sitemap: unknown, docs: unknown[] = [], plan: PlanStatus = m
       if (method !== 'GET') calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (url === '/api/v1/auth/me') return res({ user: { id: 'u', email: 'a@b.c', displayName: 'A' }, team: { id: 't', name: 'T' }, role: 'owner' });
       if (url === '/api/v1/knowledge-bases/kb1') {
-        return res({ id: 'kb1', kind: 'documents', name: 'Shop', description: '', embeddingModel: 'm', dimensions: 3, chunkSize: 100, chunkOverlap: 10, documentCount: 1, chunkCount: 1 });
+        return res({ id: 'kb1', kind: 'documents', name: 'Shop', description: '', embeddingModel: 'm', onFreeModel, dimensions: 3, chunkSize: 100, chunkOverlap: 10, documentCount: 1, chunkCount: 1 });
       }
       if (url === '/api/v1/knowledge-bases/kb1/documents') return res({ data: docs });
       if (url === '/api/v1/plan') return res(plan);
@@ -156,13 +156,13 @@ describe('the Website section on the free plan', () => {
     await waitFor(() => expect(within(section).getByRole('option', { name: 'Daily' }).hasAttribute('disabled')).toBe(true));
     expect((within(section).getByRole('option', { name: 'Weekly' }) as HTMLOptionElement).disabled).toBe(false);
     const notice = within(section).getByTestId('lock-notice');
-    expect(notice.textContent).toContain('Daily refresh is not on the free plan. Connect your own provider key to use this.');
-    expect(within(notice).getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
+    expect(notice.textContent).toContain('Daily refresh needs this knowledge base on your own embedding model.');
+    expect(within(notice).getByRole('link', { name: 'End limited quota' }).getAttribute('href')).toBe('/gateway/connections');
     expect(within(section).getByText(/Free plan: 163 of 200 website pages left\./)).toBeTruthy();
   });
 
-  it('keeps the daily refresh for a team with its own key', async () => {
-    renderPage(null, [], makePlan('own_key'));
+  it('keeps the daily refresh for a base on the team\'s own embedding model', async () => {
+    renderPage(null, [], makePlan('own_key'), false);
     const section = await screen.findByRole('region', { name: 'Website' });
     await screen.findByLabelText('Refresh');
     await new Promise((r) => setTimeout(r, 20));
@@ -170,11 +170,35 @@ describe('the Website section on the free plan', () => {
     expect(within(section).queryByTestId('lock-notice')).toBeNull();
   });
 
+  it('locks the daily refresh for a base still on the free model, even with an own key', async () => {
+    renderPage(null, [], makePlan('own_key'), true);
+    const section = await screen.findByRole('region', { name: 'Website' });
+    await waitFor(() => expect(within(section).getByRole('option', { name: 'Daily' }).hasAttribute('disabled')).toBe(true));
+    expect(within(section).getByTestId('lock-notice')).toBeTruthy();
+  });
+
+  it('on the free plan, a base on the team\'s own model shows no page allowance and keeps daily refresh', async () => {
+    renderPage(null, [], makePlan('free'), false);
+    const section = await screen.findByRole('region', { name: 'Website' });
+    await screen.findByLabelText('Refresh');
+    await new Promise((r) => setTimeout(r, 20));
+    expect((within(section).getByRole('option', { name: 'Daily' }) as HTMLOptionElement).disabled).toBe(false);
+    expect(within(section).queryByText(/website pages left/)).toBeNull();
+  });
+
+  it('drops the crawl limit line once the base is on the team\'s own model', async () => {
+    renderPage({ ...SITEMAP, refreshHours: 168, limitedBy: 'free_plan' }, [], makePlan('own_key'), false);
+    const section = await screen.findByRole('region', { name: 'Website' });
+    await screen.findByLabelText('Refresh');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(within(section).queryByText(/pages used on the free embedding model/)).toBeNull();
+  });
+
   it('says how many pages were indexed when the page limit cut a crawl short', async () => {
     renderPage({ ...SITEMAP, refreshHours: 168, limitedBy: 'free_plan' }, [], makePlan('free', { usage: { ...makePlan('free').usage, websitePages: 200 } }));
     const section = await screen.findByRole('region', { name: 'Website' });
     await waitFor(() =>
-      expect(within(section).getByText('200 of 200 pages indexed. Connect your own provider key to index more.')).toBeTruthy(),
+      expect(within(section).getByText('200 of 200 pages used on the free embedding model, shared by your knowledge bases on it. End limited quota moves them to your own key.')).toBeTruthy(),
     );
   });
 });

@@ -69,8 +69,10 @@ export function ConnectionDialog({ open, onOpenChange, connection, preset }: Con
       const done = editing ? 'Credential updated' : 'Credential created';
       if (saved.verifyError) toast.error(`Credential saved, but the key test failed: ${saved.verifyError}`);
       else if (reportNote && saved.verifyNote) toast.toast(`${done}. ${saved.verifyNote}`, 'info');
-      // The first working key on the free plan is what lifts its limits, so say so.
-      else if (plan?.plan === 'free' && saved.verifiedAt) toast.success(`${done}. Your key works, so the free plan's limits are off.`);
+      // The first working key on the free plan lifts the limits only for what runs on it (FAQ Q27), so say so.
+      else if (plan?.plan === 'free' && saved.verifiedAt) {
+        toast.success(`${done}. Your key works. Assistants and knowledge bases on it have no limits. Move the ones on the free models from Credentials.`);
+      }
       else toast.success(done);
       onOpenChange(false);
     } catch (e) {

@@ -86,7 +86,7 @@ describe('free plan: monthly answer limit', () => {
     const third = await dashboardRun(agent, agentId).expect(429);
 
     expect(third.body.error.code).toBe('FREE_PLAN_ANSWER_LIMIT');
-    expect(third.body.error.message).toBe('Free plan: 2 answers a month, all used. Unlock with your own key.');
+    expect(third.body.error.message).toBe('Free plan: 2 answers a month, all used. End limited quota with your own key.');
     expect(await prisma.agentRun.count({ where: { agentId } })).toBe(2);
     expect(await prisma.agentRun.count({ where: { agentId, freeModel: true } })).toBe(2);
   });
@@ -132,7 +132,7 @@ describe('free plan: monthly answer limit', () => {
     fake.onChat(() => ({ content: 'ok' }));
     const next = await dashboardRun(agent, agentId).expect(429);
     // A limit of one reads in the singular.
-    expect(next.body.error).toEqual({ code: 'FREE_PLAN_ANSWER_LIMIT', message: 'Free plan: 1 answer a month, all used. Unlock with your own key.' });
+    expect(next.body.error).toEqual({ code: 'FREE_PLAN_ANSWER_LIMIT', message: 'Free plan: 1 answer a month, all used. End limited quota with your own key.' });
   });
 
   it("last month's answers do not count", async () => {

@@ -77,9 +77,13 @@ describe('ConnectionDialog key test result', () => {
     expect(await screen.findByText('Credential saved, but the key test failed: 401 Incorrect API key provided')).toBeTruthy();
   });
 
-  it('on the free plan, says a key that passed its test turns the limits off', async () => {
+  it('on the free plan, says a key that passed its test lifts the limits only for what runs on it', async () => {
     await saveKey('free', { verifyError: null, verifyNote: null, verifiedAt: '2026-12-05T10:00:00Z' });
-    expect(await screen.findByText("Credential created. Your key works, so the free plan's limits are off.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Credential created. Your key works. Assistants and knowledge bases on it have no limits. Move the ones on the free models from Credentials.',
+      ),
+    ).toBeTruthy();
   });
 
   it('says nothing about limits for a working key on a team already unlocked', async () => {

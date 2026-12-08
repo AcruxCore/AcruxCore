@@ -14,7 +14,7 @@ export const WEBSITE_ASSISTANT_FAQ: FaqItem[] = [
     question: 'Do I need an API key or a credit card?',
     answer: [
       [
-        `No. The assistant runs on models we provide, within the free plan: ${FREE.answersPerMonth} answers a month and ${FREE.websitePages} website pages. Connect your own provider key to remove the limits.`,
+        `No. The assistant runs on models we provide, within the free plan: ${FREE.answersPerMonth} answers a month and ${FREE.websitePages} website pages. What you run on your own provider key has no limits.`,
       ],
     ],
   },

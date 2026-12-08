@@ -112,6 +112,8 @@ export interface KnowledgeBaseDto {
   embeddingModelId: string | null;
   /** The embedding model's public name; null for a tables base. */
   embeddingModel: string | null;
+  /** True when the base embeds on the free plan's provided model, so its pages and documents count against the free limits (FAQ Q27). */
+  onFreeModel: boolean;
   /** Null for a tables base. */
   dimensions: number | null;
   chunkStrategy: KnowledgeBase['chunkStrategy'];
@@ -135,6 +137,7 @@ export function toKnowledgeBaseDto(row: KnowledgeBaseWithStats): KnowledgeBaseDt
     kind: row.kind,
     embeddingModelId: row.embeddingModelId,
     embeddingModel: row.embeddingModel?.publicName ?? null,
+    onFreeModel: row.embeddingModel?.managed ?? false,
     dimensions: row.dimensions,
     chunkStrategy: row.chunkStrategy,
     chunkSize: row.chunkSize,

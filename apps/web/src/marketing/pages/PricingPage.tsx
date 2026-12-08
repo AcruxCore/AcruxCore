@@ -100,7 +100,7 @@ const PLANS: Plan[] = [
 const FAQ: { q: string; a: ReactNode }[] = [
   {
     q: 'Do I need an API key?',
-    a: <>No, not to start. The free plan uses models we provide. You need a key only to remove the limits.</>,
+    a: <>No, not to start. The free plan uses models we provide. You need a key only to go past the limits.</>,
   },
   {
     q: 'What happens when I reach a free limit?',
@@ -203,7 +203,7 @@ export function PricingPage(): ReactNode {
             'font-size:clamp(16px,1.6vw,18px);line-height:1.62;color:var(--muted);margin:20px auto 0;max-width:56ch;text-wrap:pretty;',
           )}
         >
-          Start on models we provide, with no API key. Connect your own provider key to remove the limits. We never take a
+          Start on models we provide, with no API key. What you run on your own provider key has no limits. We never take a
           cut of your tokens.
         </p>
       </header>
@@ -309,11 +309,12 @@ export function PricingPage(): ReactNode {
               'font-size:clamp(22px,2.8vw,30px);line-height:1.14;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;text-wrap:balance;',
             )}
           >
-            How to unlock
+            How to end the limits
           </h2>
           <p style={cssToStyle('font-size:15.5px;line-height:1.62;color:var(--muted);margin:0 0 12px;text-wrap:pretty;')}>
-            Connect your own provider key with the Unlock with your own key button in the dashboard. That removes the
-            page, document and spreadsheet limits, and lets you use any model.
+            Click End limited quota in the dashboard and connect your own provider key. Assistants and knowledge bases on
+            your key have no limits, and you can use any model. With an OpenRouter key, one click moves what you already
+            built, and nothing is indexed again.
           </p>
           <p style={cssToStyle('font-size:15.5px;line-height:1.62;color:var(--muted);margin:0;text-wrap:pretty;')}>
             OpenRouter works. Its free models allow about 50 requests a day until $10 of credit is bought.

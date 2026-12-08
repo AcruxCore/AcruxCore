@@ -24,7 +24,7 @@ describe('LockNotice', () => {
     );
     const notice = screen.getByTestId('lock-notice');
     expect(notice.textContent).toContain('Connect your own provider key to use this.');
-    expect(screen.getByRole('link', { name: 'Unlock with your own key' }).getAttribute('href')).toBe('/gateway/connections');
+    expect(screen.getByRole('link', { name: 'End limited quota' }).getAttribute('href')).toBe('/gateway/connections');
   });
 });
 
@@ -50,7 +50,7 @@ describe('FreeModelsPausedBanner', () => {
     });
     const banner = screen.getByTestId('free-models-paused');
     expect(banner.textContent).toContain('Free models are paused for a short time; connecting your own key works now.');
-    expect(screen.getByRole('link', { name: 'Unlock with your own key' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'End limited quota' })).toBeTruthy();
   });
 });
 
@@ -107,7 +107,7 @@ describe('AnswerLimitBanner', () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId('answer-limit-banner').textContent).toContain('To have them answer now, connect your own key');
-    expect(screen.getByRole('button', { name: 'Unlock with your own key' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'End limited quota' })).toBeTruthy();
   });
 
   it('stays away below the limit, and on an own key with no agent left on the free model', () => {
