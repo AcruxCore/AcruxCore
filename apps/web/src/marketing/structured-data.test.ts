@@ -231,7 +231,7 @@ describe('pageStructuredData', () => {
     expect(graphOf('/').some((node) => node['@type'] === 'BreadcrumbList')).toBe(false);
   });
 
-  // The platform overview plays a one-minute intro video. Without a VideoObject
+  // The platform overview plays its demo video. Without a VideoObject
   // Google cannot list it in video results, and the fields it needs (thumbnail,
   // upload date, duration) exist nowhere else on the page. Schema for a video
   // belongs on the page that plays it, so the home page no longer carries it.
@@ -240,7 +240,7 @@ describe('pageStructuredData', () => {
     expect(video).toMatchObject({
       '@id': 'https://acruxcore.com/platform#intro-video',
       contentUrl: DEMO_VIDEO.url,
-      duration: 'PT1M5S',
+      duration: 'PT1M29S',
       publisher: { '@id': ORGANIZATION_ID },
       about: { '@id': SOFTWARE_ID },
     });

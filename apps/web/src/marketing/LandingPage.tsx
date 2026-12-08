@@ -252,7 +252,7 @@ export function LandingPage(): ReactNode {
                 Open the platform overview
               </Link>
               <Link to={`${PLATFORM_PATH}#demo`} className="acx-hover-border" style={cssToStyle(btnSecondary())}>
-                Watch the one-minute demo
+                Watch the 90-second demo
               </Link>
             </div>
           </div>
@@ -283,7 +283,7 @@ export function LandingPage(): ReactNode {
                   Read the quickstart
                   <ExternalArrow />
                 </a>
-                <Link to={`${PLATFORM_PATH}#loop`} style={cssToStyle(TEXT_LINK)}>
+                <Link to={`${PLATFORM_PATH}#round-trip`} style={cssToStyle(TEXT_LINK)}>
                   See the round trip, step by step
                 </Link>
               </div>

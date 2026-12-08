@@ -18,6 +18,7 @@ import { WebsiteAssistantPage, WEBSITE_ASSISTANT_TITLE } from './pages/WebsiteAs
 import { websiteAssistantFaqStructuredData } from './website-assistant-faq';
 import { AgentsPage } from './pages/AgentsPage';
 import { agentsFaqStructuredData } from './agents-faq';
+import { platformFaqStructuredData } from './platform-faq';
 import { PlatformPage } from './pages/PlatformPage';
 import { PLATFORM_PATH, PLATFORM_TITLE } from './platform-parts';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -126,11 +127,19 @@ export const ROUTES: PrerenderRoute[] = [
     out: 'platform/index.html',
     title: PLATFORM_TITLE,
     description:
-      'The seven parts of AcruxCore and how they connect: prompts, a gateway, tracing, tools, evaluation, an audit trail and an MCP server. With a one-minute demo.',
+      'AcruxCore is an open-source LLMOps platform: versioned prompts, one gateway, a trace for every call, and evaluation that scores a prompt change before it ships.',
     component: PlatformPage,
-    sourceFiles: ['src/marketing/pages/PlatformPage.tsx', 'src/marketing/features.tsx'],
+    sourceFiles: [
+      'src/marketing/pages/PlatformPage.tsx',
+      'src/marketing/platform-round-trip.ts',
+      'src/marketing/platform-faq.ts',
+      'src/marketing/shot-slider.tsx',
+      'src/marketing/demo-video.ts',
+      'src/marketing/features.tsx',
+    ],
     priority: 0.9,
     changefreq: 'monthly',
+    structuredData: platformFaqStructuredData(),
   },
   {
     path: '/about',

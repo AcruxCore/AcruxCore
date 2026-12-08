@@ -1,7 +1,7 @@
 /**
- * The landing page's one-minute intro video, described once.
+ * A product video on the marketing site, described once.
  *
- * `LandingPage.tsx` renders the player from these values and
+ * The page that plays it renders the player from these values and
  * `structured-data.ts` describes the same file as a VideoObject, so the
  * player and the JSON-LD cannot point at different files or disagree on
  * the length.
@@ -47,16 +47,20 @@ export interface DemoVideo {
   description: string;
 }
 
-/** The intro video currently on the landing page. */
+/**
+ * The platform video on `/platform`: one wrong answer from a small support app,
+ * followed from its trace to a promoted fix. Filmed in one take on a local stack,
+ * so every answer, score and audit row in it came from a real run.
+ */
 export const DEMO_VIDEO: DemoVideo = {
-  url: 'https://media.acruxcore.com/acruxcore-intro-720p.mp4',
-  poster: '/media/intro-poster.jpg',
-  captions: '/media/acruxcore-intro.vtt',
-  durationSeconds: 65,
-  uploadDate: '2026-10-06',
-  name: 'The whole platform in about a minute.',
+  url: 'https://media.acruxcore.com/platform-round-trip-2026-12-08.mp4',
+  poster: '/media/platform-round-trip-poster.jpg',
+  captions: '/media/platform-round-trip.vtt',
+  durationSeconds: 89,
+  uploadDate: '2026-12-08',
+  name: 'One wrong answer, from the trace to a fixed prompt.',
   description:
-    'Versioned prompts shipped by moving an alias, tools with their own versions and error rates, one gateway in front of every provider, a trace for every call, evals that turn failures into scored fixes, and an audit trail on every plan.',
+    'A small support app sorts tickets through the AcruxCore gateway, and two come back with the wrong priority. A thumbs-down on each becomes a dataset, AcruxCore writes two rewrites of the prompt and scores them against the live version, and promoting the winner fixes the app with no deploy.',
 };
 
 /**

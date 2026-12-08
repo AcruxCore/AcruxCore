@@ -1,18 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react';
-import { cssToStyle } from './marketing-chrome';
-import { ThemedImage } from './ThemedImage';
-import { type ProductShot } from './website-assistant';
+import { type ReactNode } from 'react';
+import { ShotSlider, type ShotSlide } from './shot-slider';
 
-/** One tab of the agent page in the dashboard, as a slide. */
-export interface AgentTabSlide {
-  /** Stable id, used in element ids. */
-  id: string;
-  /** The tab's own label in the dashboard. */
-  label: string;
-  /** One sentence under the image: what the tab is for. */
-  caption: string;
-  shot: ProductShot;
-}
+/** One tab of the agent page in the dashboard, as a slide. Its label is the tab's own name. */
+export type AgentTabSlide = ShotSlide;
 
 /** Every slide's files are 2016 x 1230: a 1240px window at double density, cut to the agent page. */
 const SIZE = { width: 2016, height: 1230 };
@@ -70,14 +60,8 @@ export const AGENT_TAB_SLIDES: AgentTabSlide[] = [
 ];
 
 /**
- * The agent page's tabs as a slider: one screenshot at a time, with the dashboard's
- * own tab names as the controls.
- *
- * The slides advance by themselves every `intervalMs` until a visitor picks one,
- * which stops the rotation for good. Pointer or focus inside pauses it, and reduced
- * motion turns it off. All slides sit in one grid cell, so the frame keeps its
- * height and every image loads as the section nears the screen, before its turn.
- * The prerender shows the first slide.
+ * The agent page's tabs as a slider, with the dashboard's own tab names as the
+ * controls. See {@link ShotSlider} for how it rotates and pauses.
  *
  * @param props.slides - The slides, in the dashboard's tab order. At least one.
  * @param props.intervalMs - Milliseconds each slide is shown. Defaults to 6000.
@@ -90,75 +74,5 @@ export function AgentTabSlider({
   slides?: AgentTabSlide[];
   intervalMs?: number;
 }): ReactNode {
-  const [index, setIndex] = useState(0);
-  const [pinned, setPinned] = useState(false);
-  const [held, setHeld] = useState(false);
-
-  useEffect(() => {
-    if (pinned || held || slides.length < 2) return undefined;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const timer = window.setInterval(() => setIndex((i) => (i + 1) % slides.length), intervalMs);
-    return () => window.clearInterval(timer);
-  }, [pinned, held, intervalMs, slides.length]);
-
-  const active = slides[index] ?? slides[0];
-
-  return (
-    <div
-      style={cssToStyle('min-width:0;')}
-      onMouseEnter={() => setHeld(true)}
-      onMouseLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
-    >
-      <div role="tablist" aria-label="Agent page tabs" style={cssToStyle('display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;')}>
-        {slides.map((s, i) => (
-          <button
-            key={s.id}
-            role="tab"
-            type="button"
-            id={`acx-agent-tab-${s.id}`}
-            aria-selected={i === index}
-            aria-controls={`acx-agent-panel-${s.id}`}
-            onClick={() => {
-              setPinned(true);
-              setIndex(i);
-            }}
-            className="acx-hover-border"
-            style={cssToStyle(
-              'display:inline-flex;align-items:center;min-height:32px;padding:0 13px;border-radius:999px;font-size:13.5px;font-weight:600;cursor:pointer;transition:color .15s,border-color .15s,background .15s;' +
-                (i === index
-                  ? 'color:var(--accent);border:1px solid var(--accent);background:var(--surface);'
-                  : 'color:var(--muted);border:1px solid var(--line);background:transparent;'),
-            )}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <div
-        style={cssToStyle(
-          'display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);box-shadow:0 18px 40px -24px rgba(0,0,0,.35);',
-        )}
-      >
-        {slides.map((s, i) => (
-          <div
-            key={s.id}
-            role="tabpanel"
-            id={`acx-agent-panel-${s.id}`}
-            aria-labelledby={`acx-agent-tab-${s.id}`}
-            aria-hidden={i !== index}
-            style={cssToStyle(
-              'grid-area:1/1;transition:opacity .35s ease;' + (i === index ? 'opacity:1;' : 'opacity:0;visibility:hidden;'),
-            )}
-          >
-            <ThemedImage shot={s.shot} />
-          </div>
-        ))}
-      </div>
-      <p aria-live="polite" style={cssToStyle('font-size:14px;line-height:1.55;color:var(--faint);margin:12px 0 0;min-height:3.1em;text-wrap:pretty;')}>
-        {active.caption}
-      </p>
-    </div>
-  );
+  return <ShotSlider slides={slides} label="Agent page tabs" idPrefix="agent" intervalMs={intervalMs} />;
 }

@@ -46,7 +46,7 @@ interface Section {
 const SUMMARIES: Record<string, string> = {
   '/': 'What AcruxCore is: an open-source LLMOps platform with prompt versioning, an OpenAI-compatible gateway, tracing, a tool catalog, evaluation, an audit trail and an MCP server, compared row by row with Langfuse, MLflow, Opik and Phoenix. It also runs a RAG agent, built from documents, spreadsheets or a website, that embeds on a site as a chat widget.',
   '/platform':
-    'How the seven parts of the platform connect: a one-minute demo, a card for each part, the round trip from a trace to a fixed prompt version, the three setup steps, and the same call in TypeScript, Python and curl.',
+    'One wrong answer followed from its trace to a tested, promoted prompt version, in a 90-second demo and screenshots; then the seven parts of the platform, the same call in TypeScript, Python and curl, self-hosting, and an FAQ.',
   '/best-open-source-llmops-platforms':
     `${countWord(PLATFORM_COUNT, { capitalize: true })} open-source LLMOps platforms compared on licence, self-hosting, request-path control, prompt management and community size, with what each one is best for and where it falls short.`,
   '/compare':
