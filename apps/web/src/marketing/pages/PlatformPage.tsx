@@ -15,6 +15,7 @@ import {
   RotatingCodeCard,
 } from '../marketing-chrome';
 import { DEMO_VIDEO } from '../demo-video';
+import { HomeComparison } from '../HomeComparison';
 import { FaqAnswer } from '../faq';
 import { PLATFORM_TITLE } from '../platform-parts';
 import { PLATFORM_FAQ } from '../platform-faq';
@@ -227,6 +228,9 @@ export function PlatformPage(): ReactNode {
           </div>
         </div>
       </section>
+
+      {/* ===== COMPARE: the platform against Langfuse, MLflow, Opik and Phoenix ===== */}
+      <HomeComparison />
 
       {/* ===== OPEN SOURCE ===== */}
       <section id="open-source" style={cssToStyle(SECTION)}>

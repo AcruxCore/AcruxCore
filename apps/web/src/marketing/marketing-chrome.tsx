@@ -19,7 +19,7 @@ import { BrandLockup } from './brand';
  * and reverted in a real browser. `structured-data.test.ts` asserts the HTML
  * still matches this constant.
  */
-export const LANDING_TITLE = 'AcruxCore — the open-source LLMOps platform';
+export const LANDING_TITLE = 'AcruxCore — open-source AI agent and LLMOps platform';
 
 export const DOCS_URL = 'https://docs.acruxcore.com';
 
@@ -552,8 +552,6 @@ const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
       { label: 'Evaluation', to: '/features/evaluation' },
       { label: 'Audit', to: '/features/audit' },
       { label: 'MCP server', to: '/features/mcp' },
-      { label: 'Compare', to: '/compare' },
-      { label: 'Best LLMOps platforms', to: '/best-open-source-llmops-platforms' },
     ],
   },
   {
@@ -561,12 +559,13 @@ const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: 'Website assistant', to: '/website-assistant' },
       { label: 'RAG agents', to: '/features/agents' },
+      { label: 'Live chat and leads', to: '/website-assistant#live-chat' },
       { label: 'Pricing', to: '/pricing' },
       { label: 'FAQ', to: '/faq' },
     ],
   },
   {
-    title: 'Developers',
+    title: 'Resources',
     links: [
       { label: 'Quickstart', href: DOCS.quickstart, external: true },
       { label: 'Core concepts', href: DOCS.coreConcepts, external: true },
@@ -577,6 +576,8 @@ const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
       { label: 'Python SDK', to: '/sdk#python' },
       { label: 'API reference', href: DOCS.apiReference, external: true },
       { label: 'Blog', href: DOCS.blog, external: true },
+      { label: 'Compare', to: '/compare' },
+      { label: 'Best LLMOps platforms', to: '/best-open-source-llmops-platforms' },
     ],
   },
   {
@@ -1030,7 +1031,7 @@ export function MarketingFooter(): ReactNode {
             <BrandLockup height={22} />
           </Link>
           <p style={cssToStyle('font-size:13.5px;color:var(--faint);margin:0;max-width:30ch;line-height:1.6;')}>
-            Version prompts, route LLM calls, run agents, trace and evaluate — one platform.
+            AI agents and LLMOps on one open-source platform.
           </p>
         </div>
         {FOOTER_COLS.map((col) => (
@@ -1272,18 +1273,10 @@ export const MARKETING_CSS = `
   .acx-landing .acx-points{grid-template-columns:repeat(4,minmax(0,1fr));}
 }
 
-/* ── home page: the seven parts as tabs ── */
+/* The video dialog (VideoDialogLink): the page dims behind the player. */
+.acx-landing .acx-video-dialog::backdrop{background:rgba(0,0,0,.78);}
+/* ── home page: the parts as tabs ── */
 /* A row that scrolls sideways on phones, a column beside the screenshot from 860px. */
-/* The home page's at-a-glance spec sheet: heading beside the rows on a laptop,
-   above them on a phone, where each label also moves above its value. */
-.acx-landing .acx-glance{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);}
-.acx-landing .acx-glance-row{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);}
-@media (min-width:620px){
-  .acx-landing .acx-glance-row{grid-template-columns:150px minmax(0,1fr);gap:24px;}
-}
-@media (min-width:980px){
-  .acx-landing .acx-glance{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:64px;align-items:start;}
-}
 /* A screenshot with a light and a dark file (ThemedImage). Both are in the HTML and
    one is shown. The tokens above are dark unless the root says light, so the dark
    file is the one shown by default here too. */

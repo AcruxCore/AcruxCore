@@ -38,3 +38,15 @@ export const AGENT_BUILDER_SHOT: ProductShot = {
   width: 1616,
   height: 1236,
 };
+
+/**
+ * The Knowledge page of the marketing team: the talhaanwar.com website the home
+ * video reads, a table queried with SQL, and policy documents.
+ */
+export const KNOWLEDGE_SHOT: ProductShot = {
+  src: '/img/home/knowledge-list.png',
+  darkSrc: '/img/home/knowledge-list-dark.png',
+  alt: 'The Knowledge page with three knowledge bases. talhaanwar.com website holds 9 documents in 120 chunks read from the site. Help desk orders is a table of every web-shop order, queried with SQL. Help desk policies holds 4 documents on returns, shipping, warranty and product care.',
+  width: 2016,
+  height: 1230,
+};

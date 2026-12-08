@@ -1,0 +1,68 @@
+WEBVTT
+
+00:00:00.500 --> 00:00:04.026
+AcruxCore is an open-source platform for AI agents.
+
+00:00:04.076 --> 00:00:11.413
+It builds an assistant from your website, runs it as a chat on your pages, and shows every step of each answer, so you can fix it.
+
+00:00:11.463 --> 00:00:14.501
+To add an assistant to a website, you type its address.
+
+00:00:14.551 --> 00:00:19.079
+Here it is talhaanwar.com, a personal site with a blog.
+
+00:00:19.129 --> 00:00:22.655
+AcruxCore finds the sitemap and reads all nine pages.
+
+00:00:22.705 --> 00:00:27.852
+It builds a knowledge base, a prompt, an agent and a chat widget.
+
+00:00:29.900 --> 00:00:34.807
+The assistant is an ordinary agent: a prompt, a model and the knowledge base.
+
+00:00:34.857 --> 00:00:38.120
+Here you turn on a reranker for the site search.
+
+00:00:38.170 --> 00:00:41.916
+Collecting leads and live chat with your team are on the same page.
+
+00:00:41.966 --> 00:00:45.740
+The Embed tab gives the one line of code for the site.
+
+00:00:45.790 --> 00:00:49.551
+With that line on the site, a chat button appears.
+
+00:00:49.601 --> 00:00:52.442
+A visitor asks how many papers Talha has published.
+
+00:00:52.492 --> 00:00:58.099
+The assistant searches the site and answers twenty-three, but it does not link to the page.
+
+00:00:58.149 --> 00:01:00.189
+Every answer is a trace.
+
+00:01:00.239 --> 00:01:07.500
+It shows the two model calls and the search of the site with its rerank, and the time and the cost of each step.
+
+00:01:07.550 --> 00:01:13.548
+To fix the answer, you add one line to the agent's prompt, and commit it as version 2.
+
+00:01:13.598 --> 00:01:16.439
+Then you move the production alias to version 2.
+
+00:01:16.489 --> 00:01:18.738
+The live assistant uses it at once.
+
+00:01:18.788 --> 00:01:20.842
+Nothing is deployed.
+
+00:01:20.892 --> 00:01:26.186
+The visitor asks again, and the answer now ends with a link to the page it came from.
+
+00:01:26.236 --> 00:01:33.756
+Agents, a chat for your website, and the prompts, gateway, tracing and evaluation behind them, in one open-source platform.
+
+00:01:33.806 --> 00:01:37.349
+Start free at acruxcore.com.
+

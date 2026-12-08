@@ -31,6 +31,7 @@ export interface ShotSlide {
  * @param props.idPrefix - Makes the tab and panel ids unique on the page:
  *   `acx-<idPrefix>-tab-<slide id>` and `acx-<idPrefix>-panel-<slide id>`.
  * @param props.intervalMs - Milliseconds each slide is shown. Defaults to 6000.
+ * @param props.eagerFirst - Load the first slide's image at once. For a slider on the first screen only.
  * @returns The slider.
  */
 export function ShotSlider({
@@ -38,11 +39,13 @@ export function ShotSlider({
   label,
   idPrefix,
   intervalMs = 6000,
+  eagerFirst = false,
 }: {
   slides: ShotSlide[];
   label: string;
   idPrefix: string;
   intervalMs?: number;
+  eagerFirst?: boolean;
 }): ReactNode {
   const [index, setIndex] = useState(0);
   const [pinned, setPinned] = useState(false);
@@ -106,7 +109,7 @@ export function ShotSlider({
               'grid-area:1/1;transition:opacity .35s ease;' + (i === index ? 'opacity:1;' : 'opacity:0;visibility:hidden;'),
             )}
           >
-            <ThemedImage shot={s.shot} />
+            <ThemedImage shot={s.shot} eager={eagerFirst && i === 0} />
           </div>
         ))}
       </div>

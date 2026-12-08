@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { LANDING_TITLE } from './marketing-chrome';
 import { ROUTES } from './entry-prerender';
 import { FEATURE_LIST } from './features';
-import { DEMO_VIDEO } from './demo-video';
+import { DEMO_VIDEO, HOME_VIDEO } from './demo-video';
 import {
   LOGO_URL,
   ORGANIZATION_ID,
@@ -251,12 +251,15 @@ describe('pageStructuredData', () => {
     const page = graphOf('/platform').find((node) => node['@type'] === 'WebPage');
     expect(page?.video).toEqual({ '@id': video?.['@id'] });
 
+    // The home page plays its video only in a dialog, which Google does not list.
     expect(graphOf('/').some((node) => node['@type'] === 'VideoObject')).toBe(false);
     expect(graphOf('/pricing').some((node) => node['@type'] === 'VideoObject')).toBe(false);
   });
 
-  it('points the video thumbnail at a poster that exists in public/', () => {
-    const file = fileURLToPath(new URL(`../../public${DEMO_VIDEO.poster}`, import.meta.url));
-    expect(readFileSync(file).length).toBeGreaterThan(0);
+  it('points each video thumbnail at a poster that exists in public/', () => {
+    for (const video of [DEMO_VIDEO, HOME_VIDEO]) {
+      const file = fileURLToPath(new URL(`../../public${video.poster}`, import.meta.url));
+      expect(readFileSync(file).length).toBeGreaterThan(0);
+    }
   });
 });

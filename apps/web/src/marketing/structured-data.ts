@@ -1,4 +1,4 @@
-import { DEMO_VIDEO } from './demo-video';
+import { DEMO_VIDEO, type DemoVideo } from './demo-video';
 import { PLATFORM_PATH } from './platform-parts';
 import { FEATURE_LIST } from './features';
 
@@ -35,24 +35,36 @@ export const LOGO_URL = `${SITE_ORIGIN}/brand/logo-512.png`;
 const INTRO_VIDEO_ID = `${SITE_ORIGIN}${PLATFORM_PATH}#intro-video`;
 
 /**
- * The platform overview's intro video as a VideoObject, so Google can list it in
- * video results. `null` while {@link DEMO_VIDEO} has no URL, matching the
- * player, which is not rendered then either.
+ * Each page that plays a video on the page, with the video and its `@id`. The home
+ * page plays its video only in a dialog, so Google would not list it and it has none.
  */
-function introVideo(): Record<string, unknown> | null {
-  if (!DEMO_VIDEO.url) return null;
-  const minutes = Math.floor(DEMO_VIDEO.durationSeconds / 60);
-  const seconds = DEMO_VIDEO.durationSeconds % 60;
+const PAGE_VIDEOS: Record<string, { video: DemoVideo; id: string }> = {
+  [PLATFORM_PATH]: { video: DEMO_VIDEO, id: INTRO_VIDEO_ID },
+};
+
+/**
+ * A page's video as a VideoObject, so Google can list it in video results.
+ * `null` while the video has no URL, matching the player, which is not
+ * rendered then either.
+ *
+ * @param video - The video the page plays.
+ * @param id - The VideoObject's `@id`.
+ * @returns The VideoObject, or `null` when the video has no URL.
+ */
+function videoObject(video: DemoVideo, id: string): Record<string, unknown> | null {
+  if (!video.url) return null;
+  const minutes = Math.floor(video.durationSeconds / 60);
+  const seconds = video.durationSeconds % 60;
   return {
     '@type': 'VideoObject',
-    '@id': INTRO_VIDEO_ID,
-    name: DEMO_VIDEO.name,
-    description: DEMO_VIDEO.description,
-    thumbnailUrl: `${SITE_ORIGIN}${DEMO_VIDEO.poster}`,
+    '@id': id,
+    name: video.name,
+    description: video.description,
+    thumbnailUrl: `${SITE_ORIGIN}${video.poster}`,
     // Google wants a time zone on uploadDate; a bare date is read as ambiguous.
-    uploadDate: `${DEMO_VIDEO.uploadDate}T00:00:00+00:00`,
+    uploadDate: `${video.uploadDate}T00:00:00+00:00`,
     duration: `PT${minutes ? `${minutes}M` : ''}${seconds}S`,
-    contentUrl: DEMO_VIDEO.url,
+    contentUrl: video.url,
     inLanguage: 'en',
     publisher: { '@id': ORGANIZATION_ID },
     about: { '@id': SOFTWARE_ID },
@@ -152,9 +164,10 @@ export function pageStructuredData(route: StructuredDataRoute): string {
   if (route.dateModified) webPage.dateModified = route.dateModified;
 
   const graph: Record<string, unknown>[] = [webPage];
-  const video = route.path === PLATFORM_PATH ? introVideo() : null;
-  if (video) {
-    webPage.video = { '@id': INTRO_VIDEO_ID };
+  const played = PAGE_VIDEOS[route.path];
+  const video = played ? videoObject(played.video, played.id) : null;
+  if (played && video) {
+    webPage.video = { '@id': played.id };
     graph.push(video);
   }
   if (!isHome) {

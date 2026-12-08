@@ -48,6 +48,25 @@ export interface DemoVideo {
 }
 
 /**
+ * The home page video: AcruxCore reads talhaanwar.com and builds a chat assistant
+ * from its pages, a visitor asks a question on the real site, the answer's trace
+ * shows each step, and one line added to the agent's prompt, promoted to production,
+ * changes the next answer. Filmed in one take on a local stack, so the setup, the
+ * answers and the trace in it are real. The source is in
+ * `~/Videos/acruxcore-home-2026-12/source/`, outside the repo.
+ */
+export const HOME_VIDEO: DemoVideo = {
+  url: 'https://media.acruxcore.com/acruxcore-overview-2026-12-08.mp4',
+  poster: '/media/acruxcore-overview-poster.jpg',
+  captions: '/media/acruxcore-overview.vtt',
+  durationSeconds: 98,
+  uploadDate: '2026-12-08',
+  name: 'From a website’s address to a fixed answer.',
+  description:
+    'AcruxCore reads the nine pages of talhaanwar.com and builds a chat assistant for the site. A visitor asks a question, and the trace shows each step of the answer. One line added to the agent’s prompt and promoted to production changes the next answer, with no deploy.',
+};
+
+/**
  * The platform video on `/platform`: one wrong answer from a small support app,
  * followed from its trace to a promoted fix. Filmed in one take on a local stack,
  * so every answer, score and audit row in it came from a real run.
