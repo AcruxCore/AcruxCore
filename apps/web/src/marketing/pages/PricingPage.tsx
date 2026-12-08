@@ -49,6 +49,7 @@ const PLANS: Plan[] = [
       `${FREE.documents} documents, PDFs up to ${FREE.pdfPages} pages`,
       `${FREE.spreadsheetFiles} spreadsheet tables, ${FREE.spreadsheetMb} MB in total`,
       'The website widget, with the website refreshed weekly',
+      'Live chat with your team, and lead capture',
     ],
     cta: { label: 'Start free', to: '/signup' },
     featured: true,

@@ -64,7 +64,7 @@ const SUMMARIES: Record<string, string> = {
   '/features/tools':
     'LLM tool calling from a versioned catalog of the tools a model can call, where the gateway executes the call rather than handing the schema back to your code.',
   '/features/agents':
-    'AI agents with a knowledge base, run on the server: search over your documents and your website’s pages, read-only SQL over CSV and Excel tables, HTTP tools, a chat widget for your own website, and one trace per run with a span for every model call, search, rerank, decision, SQL query and tool call.',
+    'AI agents with a knowledge base, run on the server: search over your documents and your website’s pages, read-only SQL over CSV and Excel tables, HTTP tools, a chat widget for your own website with live chat to your team, and one trace per run with a span for every model call, search, rerank, decision, SQL query and tool call.',
   '/features/evaluation':
     'An LLM evaluation platform: offline experiments against datasets, online evaluation rules that score live traffic, and prompt optimization that proposes rewrites you promote.',
   '/features/audit':
@@ -72,7 +72,7 @@ const SUMMARIES: Record<string, string> = {
   '/features/mcp':
     'An MCP server for prompt management: Claude Code, Claude Desktop, Cursor and other MCP clients get 49 tools to version, promote and run prompts, build and run agents on knowledge bases, and read traces, from a hosted endpoint or a local stdio server.',
   '/website-assistant':
-    'An AI chatbot for a website, built from its pages with no code and no API key: it answers visitors from the site, collects contact details when a visitor wants a person, and lists the leads for the team. Covers the setup, lead capture and the free plan limits.',
+    'An AI chatbot for a website, built from its pages with no code and no API key: it answers visitors from the site, hands a visitor who asks for a person to a teammate for a live chat in the same widget, and collects contact details when nobody is free. Covers the setup, live chat, lead capture and the free plan limits.',
   '/sdk':
     'The TypeScript and Python clients: cached prompt rendering, OpenAI-compatible chat, single-trace tool loops, and feedback, with the same surface in both.',
   '/about': 'Who builds AcruxCore and why it is one platform rather than five separate tools.',

@@ -6,7 +6,7 @@ import { FREE_PLAN_PUBLIC_DEFAULTS as FREE } from './free-plan-defaults';
  * The questions a site owner asks before adding the assistant, answered on
  * `/website-assistant` and repeated in that page's `FAQPage` JSON-LD.
  *
- * Each answer states the product as it is today, from the two website guides. The free
+ * Each answer states the product as it is today, from the website guides. The free
  * limits come from {@link FREE}, which a test keeps equal to the API's defaults.
  */
 export const WEBSITE_ASSISTANT_FAQ: FaqItem[] = [
@@ -45,10 +45,20 @@ export const WEBSITE_ASSISTANT_FAQ: FaqItem[] = [
     ],
   },
   {
+    question: 'Can someone from my team chat with a visitor?',
+    answer: [
+      [
+        'Yes. Turn on Live chat with your team in the assistant’s settings, and switch yourself to Available in the dashboard. When a visitor asks for a person, you get a card with a Take button, and you answer in the visitor’s chat window while the assistant stays silent. If nobody takes the chat within the wait limit, the visitor can leave an email or phone number instead. ',
+        { text: 'Live chat guide', href: DOCS.liveChat },
+        '.',
+      ],
+    ],
+  },
+  {
     question: 'Does AcruxCore email my visitors?',
     answer: [
       [
-        'No. AcruxCore never emails or messages a visitor, so nobody can use your chat to send mail to someone else. Your team replies from its own email or phone.',
+        'No. AcruxCore never emails or messages a visitor, so nobody can use your chat to send mail to someone else. Your team answers in the live chat, or replies from its own email or phone.',
       ],
     ],
   },
@@ -67,6 +77,14 @@ export const WEBSITE_ASSISTANT_FAQ: FaqItem[] = [
     answer: [
       [
         'The chat on your site says it is unavailable until the next month, and nothing already read is removed. Owners and admins get an email at 80% and at 100% of the month’s answers.',
+      ],
+    ],
+  },
+  {
+    question: 'How do I remove the limits?',
+    answer: [
+      [
+        'Click End limited quota in the dashboard and connect your own OpenRouter key. One click moves your assistants and knowledge bases to that key, and nothing is indexed again. OpenRouter then bills you for what the assistant uses, and AcruxCore sets no limit on answers or pages.',
       ],
     ],
   },

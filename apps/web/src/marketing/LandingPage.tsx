@@ -55,7 +55,7 @@ const AT_A_GLANCE: { label: string; value: ReactNode }[] = [
   {
     label: 'Best for',
     value:
-      'Developer teams that want the gateway in the request path, so budgets, caching and virtual keys have a call to act on, and site owners who want an assistant and leads with no code.',
+      'Developer teams that want the gateway in the request path, so budgets, caching and virtual keys have a call to act on, and site owners who want an assistant, live chat and leads with no code.',
   },
   {
     label: 'Licence',
@@ -204,8 +204,9 @@ export function LandingPage(): ReactNode {
                 Built in: a RAG agent you can embed on your website.
               </h2>
               <p style={cssToStyle('font-size:16.5px;line-height:1.6;color:var(--muted);margin:0 0 22px;max-width:56ch;text-wrap:pretty;')}>
-                Give it your website’s address or your documents. It answers visitors from them, collects leads, and
-                goes live with one script tag. You need no code and no API key to start.
+                Give it your website’s address or your documents. It answers visitors from them, hands a visitor to
+                your team when they ask for a person, and goes live with one script tag. You need no code and no API
+                key to start.
               </p>
               <div style={cssToStyle('display:flex;flex-wrap:wrap;gap:12px;')}>
                 <Link
@@ -221,9 +222,10 @@ export function LandingPage(): ReactNode {
               </div>
               <LiveAssistantNote />
             </div>
-            {/* The whole widget, from its header to its input, in a real conversation. */}
+            {/* The whole widget, from its header to its input, in a real conversation: the
+                visitor asked for a person and a teammate joined. */}
             <div style={cssToStyle('width:100%;max-width:290px;justify-self:center;')}>
-              <ShotFrame shot={WEBSITE_SHOTS.widgetLead} />
+              <ShotFrame shot={WEBSITE_SHOTS.liveJoined} />
             </div>
           </div>
         </section>
@@ -366,9 +368,13 @@ export function LandingPage(): ReactNode {
               </p>
             </div>
             <div>
-              <h3 style={cssToStyle(H3)}>Leads from visitors who want a person</h3>
+              <h3 style={cssToStyle(H3)}>A person from your team, when a visitor asks</h3>
               <p style={cssToStyle(BODY)}>
-                The agent asks for an email address or a phone number, saves the lead and emails your team.
+                A teammate who is Available takes the chat from the dashboard and answers in the widget. When nobody is
+                free, the agent saves the visitor’s email or phone number as a lead.{' '}
+                <Link to={`${WEBSITE_ASSISTANT_PATH}#live-chat`} style={cssToStyle('color:var(--accent);font-weight:600;white-space:nowrap;')}>
+                  How live chat works
+                </Link>
               </p>
             </div>
             <div>

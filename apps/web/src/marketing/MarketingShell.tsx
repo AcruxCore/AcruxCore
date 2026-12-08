@@ -22,9 +22,22 @@ import { SiteAssistant } from './SiteAssistant';
  * @param wide - Use the landing page's 1160px measure instead of the 820px
  *   reading measure. Set for pages built from cards and grids (features,
  *   pricing); leave off for prose pages, where a long line hurts readability.
+ * @param header - Replaces the shared header, for a product landing page that
+ *   speaks to its own audience. Defaults to {@link MarketingHeader}.
+ * @param footer - Replaces the shared footer. Defaults to {@link MarketingFooter}.
  * @returns The rendered page with nav, content, and footer.
  */
-export function MarketingShell({ children, wide = false }: { children: ReactNode; wide?: boolean }): ReactNode {
+export function MarketingShell({
+  children,
+  wide = false,
+  header,
+  footer,
+}: {
+  children: ReactNode;
+  wide?: boolean;
+  header?: ReactNode;
+  footer?: ReactNode;
+}): ReactNode {
   return (
     <div
       className="acx-landing"
@@ -33,7 +46,7 @@ export function MarketingShell({ children, wide = false }: { children: ReactNode
       )}
     >
       <style>{MARKETING_CSS}</style>
-      <MarketingHeader />
+      {header ?? <MarketingHeader />}
       <main
         style={cssToStyle(
           `position:relative;z-index:1;flex:1;max-width:${wide ? 1160 : 820}px;width:100%;margin:0 auto;padding:0 24px;`,
@@ -41,7 +54,7 @@ export function MarketingShell({ children, wide = false }: { children: ReactNode
       >
         {children}
       </main>
-      <MarketingFooter />
+      {footer ?? <MarketingFooter />}
       <SiteAssistant />
     </div>
   );

@@ -222,7 +222,7 @@ export const ROUTES: PrerenderRoute[] = [
     out: 'website-assistant/index.html',
     title: WEBSITE_ASSISTANT_TITLE,
     description:
-      'A free AI chatbot for your website: give it your address, and it answers visitors from your pages and collects leads for your team. No API key needed.',
+      'A free AI chatbot for your website: it answers visitors from your pages, hands them to your team for a live chat, and collects leads. No API key needed.',
     component: WebsiteAssistantPage,
     sourceFiles: [
       'src/marketing/pages/WebsiteAssistantPage.tsx',

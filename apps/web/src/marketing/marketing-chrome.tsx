@@ -137,6 +137,8 @@ export const DOCS = {
   /** The no-code path: a website address in, an assistant and its script tag out. */
   websiteAssistant: `${DOCS_URL}/docs/guides/add-an-ai-assistant-to-your-website`,
   agentLeads: `${DOCS_URL}/docs/guides/collect-leads-from-your-website-agent`,
+  /** A teammate takes a website visitor's chat from the dashboard. */
+  liveChat: `${DOCS_URL}/docs/guides/chat-live-with-website-visitors`,
 } as const;
 
 /**
@@ -447,9 +449,22 @@ export function RotatingCodeCard({
  *
  * @param title - The block's `<h2>`.
  * @param body - Supporting line under the title.
+ * @param primary - The main button. Defaults to "Start free", which opens sign-up.
+ * @param secondary - The outlined link beside it, opened in a new tab. Defaults to
+ *   the docs quickstart.
  * @returns The rendered CTA section.
  */
-export function CtaSection({ title, body }: { title: string; body: string }): ReactNode {
+export function CtaSection({
+  title,
+  body,
+  primary = { label: 'Start free', to: '/signup' },
+  secondary = { label: 'Read the quickstart', href: DOCS.quickstart },
+}: {
+  title: string;
+  body: string;
+  primary?: { label: string; to: string };
+  secondary?: { label: string; href: string };
+}): ReactNode {
   return (
     <section id="cta" style={cssToStyle('padding:clamp(30px,5vw,56px) 0 clamp(48px,7vw,88px);')}>
       <div
@@ -478,17 +493,17 @@ export function CtaSection({ title, body }: { title: string; body: string }): Re
             {body}
           </p>
           <div style={cssToStyle('display:flex;flex-wrap:wrap;gap:12px;justify-content:center;')}>
-            <Link to="/signup" className="acx-hover-bright" style={cssToStyle(btnPrimary(46))}>
-              Start free
+            <Link to={primary.to} className="acx-hover-bright" style={cssToStyle(btnPrimary(46))}>
+              {primary.label}
             </Link>
             <a
-              href={DOCS.quickstart}
+              href={secondary.href}
               target="_blank"
               rel="noreferrer"
               className="acx-hover-border"
               style={cssToStyle(btnSecondary(46) + 'background:transparent;')}
             >
-              Read the quickstart
+              {secondary.label}
               <ExternalArrow />
             </a>
           </div>
@@ -498,13 +513,15 @@ export function CtaSection({ title, body }: { title: string; body: string }): Re
   );
 }
 
-const SunIcon = (): ReactNode => (
+/** Sun glyph for the theme button, shown while the dark theme is on. */
+export const SunIcon = (): ReactNode => (
   <Ic size={17}>
     <circle cx={12} cy={12} r={4} />
     <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
   </Ic>
 );
-const MoonIcon = (): ReactNode => (
+/** Moon glyph for the theme button, shown while the light theme is on. */
+export const MoonIcon = (): ReactNode => (
   <Ic size={17}>
     <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
   </Ic>
@@ -1031,42 +1048,55 @@ export function MarketingFooter(): ReactNode {
           </div>
         ))}
       </div>
-      <div
-        style={cssToStyle(
-          'max-width:1160px;margin:0 auto;padding:22px 24px 30px;border-top:1px solid var(--line-soft);display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;',
-        )}
-      >
-        <p style={cssToStyle('font-size:12.5px;color:var(--faint);margin:0;')}>
-          © {new Date().getFullYear()} AcruxCore. All rights reserved.
-        </p>
-        <div style={cssToStyle('display:flex;gap:20px;flex-wrap:wrap;')}>
-          <a
-            href={`mailto:${SUPPORT_EMAIL}`}
-            className="acx-hover-muted"
-            style={cssToStyle('font-size:12.5px;color:var(--faint);')}
-          >
-            {SUPPORT_EMAIL}
-          </a>
-          <Link to="/privacy" className="acx-foot-legal acx-hover-muted" style={cssToStyle('font-size:12.5px;color:var(--faint);')}>
-            Privacy
-          </Link>
-          <Link to="/terms" className="acx-foot-legal acx-hover-muted" style={cssToStyle('font-size:12.5px;color:var(--faint);')}>
-            Terms
-          </Link>
-          <Link to="/contact" className="acx-foot-legal acx-hover-muted" style={cssToStyle('font-size:12.5px;color:var(--faint);')}>
-            Contact
-          </Link>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event(REOPEN_COOKIE_BANNER_EVENT))}
-            className="acx-foot-legal acx-hover-muted"
-            style={cssToStyle('font-size:12.5px;color:var(--faint);background:none;border:0;padding:0;cursor:pointer;')}
-          >
-            Cookie preferences
-          </button>
-        </div>
-      </div>
+      <FooterLegalBar />
     </footer>
+  );
+}
+
+/**
+ * The footer's last row: copyright, the support address and the legal links. Both
+ * footers end with it, so a page with its own footer still links Privacy, Terms and
+ * the cookie settings.
+ *
+ * @returns The rendered row.
+ */
+export function FooterLegalBar(): ReactNode {
+  return (
+    <div
+      style={cssToStyle(
+        'max-width:1160px;margin:0 auto;padding:22px 24px 30px;border-top:1px solid var(--line-soft);display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;',
+      )}
+    >
+      <p style={cssToStyle('font-size:12.5px;color:var(--faint);margin:0;')}>
+        © {new Date().getFullYear()} AcruxCore. All rights reserved.
+      </p>
+      <div style={cssToStyle('display:flex;gap:20px;flex-wrap:wrap;')}>
+        <a
+          href={`mailto:${SUPPORT_EMAIL}`}
+          className="acx-hover-muted"
+          style={cssToStyle('font-size:12.5px;color:var(--faint);')}
+        >
+          {SUPPORT_EMAIL}
+        </a>
+        <Link to="/privacy" className="acx-foot-legal acx-hover-muted" style={cssToStyle('font-size:12.5px;color:var(--faint);')}>
+          Privacy
+        </Link>
+        <Link to="/terms" className="acx-foot-legal acx-hover-muted" style={cssToStyle('font-size:12.5px;color:var(--faint);')}>
+          Terms
+        </Link>
+        <Link to="/contact" className="acx-foot-legal acx-hover-muted" style={cssToStyle('font-size:12.5px;color:var(--faint);')}>
+          Contact
+        </Link>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(REOPEN_COOKIE_BANNER_EVENT))}
+          className="acx-foot-legal acx-hover-muted"
+          style={cssToStyle('font-size:12.5px;color:var(--faint);background:none;border:0;padding:0;cursor:pointer;')}
+        >
+          Cookie preferences
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -1134,6 +1164,12 @@ export const MARKETING_CSS = `
 
 /* Keep the sticky header from covering whatever a #hash link just scrolled to. */
 .acx-landing [id]{scroll-margin-top:82px;}
+.acx-landing .acx-wa-cta-short{display:none;}
+.acx-landing .acx-lead-pair{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-bottom:22px;align-items:start;}
+.acx-landing .acx-lead-pair > :first-child{max-width:320px;width:100%;justify-self:center;}
+@media (min-width:860px){.acx-landing .acx-lead-pair{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;}}
+@media (max-width:520px){.acx-landing .acx-wa-cta-long{display:none;}.acx-landing .acx-wa-cta-short{display:inline;}}
+@media (max-width:400px){.acx-landing .acx-wa-product,.acx-landing .acx-wa-product-sep{display:none;}}
 
 /* ── responsive nav: inline links on desktop, a burger panel below 900px ── */
 .acx-landing .acx-nav-burger{display:none;}
@@ -1195,6 +1231,41 @@ export const MARKETING_CSS = `
 @media (min-width:860px){
   .acx-landing .acx-split{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);}
   .acx-landing .acx-split-text-wide{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);}
+}
+
+/* ── /website-assistant: one live chat handover, left to right ── */
+/* Stacked on phones and tablets. From 960px the three steps sit in one row, and a
+   dashed rule runs from each step's label to the next step, across the gap, so the
+   row reads as one sequence. The middle step is wider: it holds the landscape card. */
+.acx-landing .acx-handover{display:grid;gap:40px;grid-template-columns:minmax(0,1fr);}
+.acx-landing .acx-handover-rule{display:none;}
+@media (min-width:960px){
+  .acx-landing .acx-handover{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:32px;}
+  .acx-landing .acx-handover-rule{display:block;flex:1;min-width:16px;margin-right:-32px;border-top:1px dashed color-mix(in oklch, var(--accent) 45%, var(--line));}
+}
+
+/* The Live chat page beside its text: stacked, then the screenshot gets two thirds. */
+.acx-landing .acx-live-split{display:grid;gap:clamp(22px,4vw,44px);align-items:center;grid-template-columns:minmax(0,1fr);}
+@media (min-width:900px){
+  .acx-landing .acx-live-split{grid-template-columns:minmax(0,1fr) minmax(0,2fr);}
+}
+
+/* ── /website-assistant: titled points with icons ── */
+/* One bordered panel, not four floating cards. The panel's background is the line
+   colour and the grid gap is 1px, so the cells' own background leaves a hairline
+   between them at any column count. Column counts are set, not auto-fit, so no row
+   is left with an empty, line-coloured cell. On phones the icon sits beside the
+   text, so a stacked list does not spend a row on each icon. */
+.acx-landing .acx-points{list-style:none;margin:0;padding:0;display:grid;gap:1px;grid-template-columns:minmax(0,1fr);background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+.acx-landing .acx-point{background:linear-gradient(180deg,color-mix(in oklch, var(--accent) 5%, var(--surface)),var(--surface) 140px);padding:22px 20px 24px;display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:16px;align-items:start;}
+.acx-landing .acx-point-icon{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;color:var(--accent);background:color-mix(in oklch, var(--accent) 13%, var(--surface));box-shadow:inset 0 0 0 1px color-mix(in oklch, var(--accent) 22%, transparent);}
+@media (min-width:640px){
+  .acx-landing .acx-points{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .acx-landing .acx-point{padding:28px 26px 30px;display:block;}
+  .acx-landing .acx-point-icon{margin-bottom:20px;}
+}
+@media (min-width:1040px){
+  .acx-landing .acx-points{grid-template-columns:repeat(4,minmax(0,1fr));}
 }
 
 /* ── home page: the seven parts as tabs ── */

@@ -33,3 +33,16 @@ export function safeNext(raw: string | null | undefined): string {
   if (cleaned.startsWith('//') || cleaned.startsWith('/\\')) return DEFAULT_NEXT;
   return cleaned;
 }
+
+/**
+ * The page the verification email sends a new account to. It is the welcome page,
+ * carrying `next` along when the visitor came with one, so someone who signed up
+ * from the website assistant's page continues to the website setup after clicking
+ * the link, not to the developer checklist.
+ *
+ * @param next - A target already checked by {@link safeNext}.
+ * @returns `/welcome`, or `/welcome?next=<encoded target>` when `next` is not the default.
+ */
+export function welcomeCallback(next: string): string {
+  return next === DEFAULT_NEXT ? '/welcome' : `/welcome?next=${encodeURIComponent(next)}`;
+}

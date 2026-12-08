@@ -111,7 +111,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
           [
             'AcruxCore also runs ',
             { text: 'agents', to: '/features/agents' },
-            ' on the server. An agent answers from your documents, spreadsheets and website, and one script tag puts it on your site as a chat widget that can collect leads.',
+            ' on the server. An agent answers from your documents, spreadsheets and website, and one script tag puts it on your site as a chat widget that can hand a visitor to your team and collect leads.',
           ],
           [
             'AcruxCore is licensed under ',
@@ -161,7 +161,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
             '.',
           ],
           [
-            'Turn on Collect leads, and the assistant asks a visitor who wants a person for an email address or a phone number. It saves the lead to the Leads tab and emails your team.',
+            'Turn on Live chat with your team, and a visitor who asks for a person reaches a teammate who is Available, who answers in the same chat window. Turn on Collect leads too, and when nobody is free, the assistant asks for an email address or a phone number, saves the lead to the Leads tab and emails your team.',
           ],
           [
             'The assistant is an agent with a knowledge base. A knowledge base reads up to 1000 pages from your sitemap, each with its URL, and the free plan allows 200 pages in all. The agent searches the pages, answers from them, and can link the page it used. See ',

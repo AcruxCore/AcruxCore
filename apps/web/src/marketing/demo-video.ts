@@ -60,22 +60,24 @@ export const DEMO_VIDEO: DemoVideo = {
 };
 
 /**
- * The website assistant demo on `/website-assistant` and in the landing page's website
- * section: the setup reads acruxcore.com, Collect leads is turned on, a visitor leaves
- * an email in the widget, and the lead shows on the Leads tab. Recorded on a local stack
- * on the free plan; the page-reading wait is shown 10 times faster and the chat 2 times
- * faster, and the captions say so.
+ * The website assistant demo on `/website-assistant`, filmed on a local stack with
+ * the visitor's page and the team's dashboard side by side: a visitor asks for a
+ * person, a teammate clicks Take and they talk in the same chat window; the
+ * teammate closes the chat and goes Away, and the next visitor who asks for a
+ * person leaves an email that shows on the Leads tab. It is narrated (ElevenLabs,
+ * Charlie) and each scene is timed to its line; a scene that plays faster than real
+ * time carries a "Shown Nx faster" badge. The captions are the narration.
  *
- * `url` stays empty until the MP4 is uploaded to the media bucket, so no player renders
- * before the file exists.
+ * The MP4 is uploaded as `website-assistant-handover-2026-12-08.mp4` in the media
+ * bucket. The source file is kept outside the repo, like the intro video's.
  */
 export const WEBSITE_ASSISTANT_VIDEO: DemoVideo = {
-  url: '',
-  poster: '/media/website-assistant-poster.jpg',
-  captions: '/media/website-assistant-demo.vtt',
-  durationSeconds: 42,
-  uploadDate: '2026-12-05',
-  name: 'From a website address to the first lead.',
+  url: 'https://media.acruxcore.com/website-assistant-handover-2026-12-08.mp4',
+  poster: '/media/website-assistant-handover-poster.jpg',
+  captions: '/media/website-assistant-handover.vtt',
+  durationSeconds: 43,
+  uploadDate: '2026-12-08',
+  name: 'A visitor asks for a person, and your team answers.',
   description:
-    'The setup reads acruxcore.com and builds the assistant. Collect leads is turned on, a visitor asks for a person and leaves an email, and the lead shows on the Leads tab.',
+    'A visitor asks for a person, a teammate takes the chat from the dashboard and they talk in the same window. With nobody Available, the next visitor leaves an email, and the lead shows on the Leads tab.',
 };

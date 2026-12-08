@@ -8,7 +8,7 @@ import { Button, Field, Input } from '@/ui';
 import { AuthLayout } from './AuthLayout';
 import { authClient, mapAuthError } from './authClient';
 import { GoogleSignIn } from './GoogleButton';
-import { safeNext } from './next-param';
+import { DEFAULT_NEXT, safeNext, welcomeCallback } from './next-param';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter your full name.'),
@@ -45,7 +45,7 @@ export function SignupPage() {
       password: values.password,
       name: values.name,
       marketingConsent: wantsProductUpdates,
-      callbackURL: `/welcome`,
+      callbackURL: welcomeCallback(next),
     });
     if (error) {
       setFormError(mapAuthError(error));
@@ -89,7 +89,9 @@ export function SignupPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="text-accent hover:underline">
+          <Link
+            to={next === DEFAULT_NEXT ? '/login' : `/login?next=${encodeURIComponent(next)}`}
+            className="text-accent hover:underline">
             Sign in
           </Link>
         </>

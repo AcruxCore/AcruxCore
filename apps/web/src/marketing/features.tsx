@@ -1011,15 +1011,15 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       {
         eyebrow: 'On your website',
         title: 'Put the agent on your site as a chat button.',
-        lead: 'Paste one script tag into your pages, and visitors get answers from the agent’s knowledge bases. With Collect leads on, the agent asks a visitor who wants a person for an email address or a phone number and saves the lead.',
+        lead: 'Paste one script tag into your pages, and visitors get answers from the agent’s knowledge bases. With live chat on, a visitor who asks for a person reaches a teammate in the same widget. With Collect leads on, the agent saves their email or phone number when nobody is free.',
         cards: [
           {
             title: 'Limits on what it spends',
             body: 'Set how many messages one visitor may send per hour, and a daily spend cap. At the cap, the widget stops answering until 00:00 UTC.',
           },
           {
-            title: 'Leads in the dashboard',
-            body: 'Each lead lands on the agent’s Leads tab, linked to its conversation and trace. Owners, admins and editors get an email for each new lead.',
+            title: 'A person, or a lead',
+            body: 'A teammate who is Available takes the chat from the dashboard and answers in the widget while the agent stays silent. When nobody is free, the lead lands on the Leads tab and your team gets an email.',
           },
           {
             title: 'What a visitor sees',
@@ -1028,6 +1028,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
         ],
         links: [
           { label: 'Guide: embed an agent on your website', href: DOCS.agentEmbed },
+          { label: 'Guide: chat live with website visitors', href: DOCS.liveChat },
           { label: 'Guide: collect leads from a website agent', href: DOCS.agentLeads },
         ],
       },
@@ -1045,7 +1046,7 @@ export const FEATURES: Record<FeatureSlug, Feature> = {
       'Chat with an agent and read each step: the search query, the passages, the tool arguments and the result.',
       'Test a search on a documents base, or a SELECT on a tables base.',
       'Edit a document’s text or a single chunk, and the rows of a table.',
-      'Build a website assistant from your site’s address in one step.',
+      'Build a website assistant from your site’s address in one step, and take its visitors’ chats live.',
     ],
     docs: [
       { label: 'Tutorial: build a help-desk agent from documents and a spreadsheet', href: DOCS.agentTutorial },
