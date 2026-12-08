@@ -144,15 +144,15 @@ export function LandingPage(): ReactNode {
               </p>
               <div style={cssToStyle('display:flex;flex-wrap:wrap;gap:12px;')}>
                 <Link
-                  to="/signup"
+                  to={WEBSITE_ASSISTANT_PATH}
                   className="acx-hover-bright"
                   style={cssToStyle(btnPrimary(46) + 'background:var(--ink);border-color:var(--ink);color:var(--bg);white-space:normal;')}
                 >
                   Add an assistant to my website
                 </Link>
-                <a href="#agents" className="acx-hover-border" style={cssToStyle(btnSecondary(46))}>
+                <Link to="/features/agents" className="acx-hover-border" style={cssToStyle(btnSecondary(46))}>
                   See how the agent works
-                </a>
+                </Link>
               </div>
               <LiveAssistantNote />
             </div>
