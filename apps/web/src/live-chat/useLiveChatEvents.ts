@@ -50,9 +50,17 @@ function refresh(e: LiveChatEvent): void {
   });
 }
 
+// A listener that throws (new Notification(...) does on Chrome for Android) must not stop the
+// others, nor drop the stream: an error out of the read loop would reconnect without closing it.
 function dispatch(e: LiveChatEvent): void {
   refresh(e);
-  for (const l of [...listeners]) l(e);
+  for (const l of [...listeners]) {
+    try {
+      l(e);
+    } catch (err) {
+      console.error('[live-chat] an event listener threw', err);
+    }
+  }
 }
 
 function sleep(ms: number, s: Session): Promise<void> {
@@ -90,14 +98,25 @@ async function run(s: Session): Promise<void> {
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         const parser = new SseFrameParser();
-        for (;;) {
-          // A stream that stops sending pings is dead even if its socket looks open.
-          const { value, done } = await readOrQuiet(reader);
-          if (done) break;
-          for (const frame of parser.push(decoder.decode(value, { stream: true }))) {
-            attempt = 0;
-            dispatch({ ...(frame.data as object), type: frame.event } as LiveChatEvent);
+        let ended = false;
+        try {
+          for (;;) {
+            // A stream that stops sending pings is dead even if its socket looks open.
+            const { value, done } = await readOrQuiet(reader);
+            if (done) {
+              ended = true;
+              break;
+            }
+            for (const frame of parser.push(decoder.decode(value, { stream: true }))) {
+              attempt = 0;
+              dispatch({ ...(frame.data as object), type: frame.event } as LiveChatEvent);
+            }
           }
+        } finally {
+          // Leaving the loop any other way (a bad frame, say) must close this connection before
+          // the next one opens, or the server keeps both subscriptions. The stream is being
+          // dropped either way, so a cancel that fails leaves nothing to do.
+          if (!ended && !s.closed) void reader.cancel().catch(() => undefined);
         }
       }
     } catch {

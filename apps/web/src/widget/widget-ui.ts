@@ -130,9 +130,15 @@ export class ChatWidget {
         this.setMode(conv.mode, conv.member, conv.waitingSince ? Date.parse(conv.waitingSince) : undefined);
         this.channel.open(this.state.conversationId);
       }
-    } catch {
-      // Deleted by the team, or from an older token: start a new conversation silently.
-      this.setConversation(null);
+    } catch (err) {
+      if (err instanceof WidgetRequestError && err.status >= 400 && err.status < 500 && err.status !== 429) {
+        // Deleted by the team, or from an older token: start a new conversation silently.
+        this.setConversation(null);
+      } else {
+        // A dropped connection, a deploy or a rate limit: the conversation (perhaps a live chat
+        // with a teammate) still exists, so keep it for the next reload.
+        this.addNotice('Could not load this conversation. Check your connection and reload the page.');
+      }
     } finally {
       this.busy = false;
       this.sendButton.disabled = false;

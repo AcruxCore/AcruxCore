@@ -24,7 +24,8 @@ export const MAX_SITEMAPS = 10;
 /**
  * Body of `PUT /knowledge-bases/:id/sitemap`. The sitemaps come as `urls` (a list, read in order)
  * or as `url` (one sitemap, the form older clients send); exactly one of the two. The result
- * always carries `urls`.
+ * always carries `urls`, and `fromSingleUrl` when it came as `url`: an older client that sends
+ * back the first saved sitemap (what `GET` returns as `url`) keeps the whole saved list.
  */
 export const PutSitemapSchema = z
   .object({
@@ -43,7 +44,7 @@ export const PutSitemapSchema = z
       .optional(),
   })
   .refine((b) => (b.url === undefined) !== (b.urls === undefined), { message: 'Send either url or urls, not both.', path: ['urls'] })
-  .transform(({ url, urls, ...rest }) => ({ ...rest, urls: urls ?? [url!] }));
+  .transform(({ url, urls, ...rest }) => (urls ? { ...rest, urls } : { ...rest, urls: [url!], fromSingleUrl: true as const }));
 export type PutSitemapDto = z.infer<typeof PutSitemapSchema>;
 
 /** Body of `POST /knowledge-bases/:id/sitemap/crawl`. */

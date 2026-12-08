@@ -115,4 +115,34 @@ describe('useLiveChatEvents', () => {
     expect(refreshedConversation(invalidate, 'c1')).toBe(true);
     expect(refreshedKey(invalidate, liveChatKeys.presence)).toBe(false);
   });
+
+  it('keeps the stream and the other listeners going when one listener throws', async () => {
+    // new Notification(...) throws on Chrome for Android, inside the new-chat card's listener.
+    const cancel = vi.fn();
+    const fetchSpy = vi.fn(async () => {
+      const text = 'event: chat.taken\ndata: {"handoverId":"h1","by":"Sara"}\n\n';
+      const body = new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(new TextEncoder().encode(text)), cancel });
+      return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const qc = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const second = vi.fn();
+    renderHook(
+      () => {
+        useLiveChatEvents(() => {
+          throw new TypeError('Illegal constructor');
+        });
+        useLiveChatEvents(second);
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => expect(second).toHaveBeenCalledWith({ type: 'chat.taken', handoverId: 'h1', by: 'Sara' }));
+    await new Promise((r) => setTimeout(r, RECONNECT_DELAYS_MS[0] + 200));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
 });

@@ -49,8 +49,11 @@ export class WebsiteService {
     if (dto.refreshHours === 24 && current?.refreshHours !== 24 && kb.embeddingModel?.managed && loadFreePlanConfig() !== null) {
       throw new FreePlanLockedError();
     }
+    // An older client knows one sitemap: sending back the first saved one (to change the page
+    // limit, say) must not drop the others, and the crawl that follows delete their pages.
+    const keepList = 'fromSingleUrl' in dto && current !== null && current.urls[0] === dto.urls[0];
     const data = {
-      urls: dto.urls,
+      urls: keepList ? current.urls : dto.urls,
       maxPages: dto.maxPages ?? current?.maxPages ?? DEFAULT_SITEMAP_PAGES,
       refreshHours: dto.refreshHours === undefined ? (current?.refreshHours ?? null) : dto.refreshHours,
     };

@@ -687,4 +687,57 @@ describe('the dashboard event stream', () => {
       viewerStream.close();
     }
   });
+
+  describe('once the member loses access', () => {
+    beforeEach(() => {
+      process.env.AGENT_SSE_HEARTBEAT_MS = '100';
+    });
+    afterEach(() => {
+      delete process.env.AGENT_SSE_HEARTBEAT_MS;
+    });
+
+    it('ends the stream of a member removed from the team, before any more team messages reach them', async () => {
+      const a = await arrange();
+      const ali = await teammate(a, 'editor', 'Ali Raza');
+      const stream = await openStream('/api/v1/live-chat/events', { Cookie: ali.cookie });
+      try {
+        await eventually(() => stream.frames.length >= 1);
+        await a.owner.agent.delete(`/api/v1/teams/${a.teamId}/members/${ali.userId}`).expect(204);
+
+        await eventually(() => stream.isEnded(), 3000);
+        await goAvailable(a.owner);
+        await askForPerson(a, 'My email is jo@example.com');
+        await sleep(200);
+        expect(stream.frames.map((f) => f.event)).toEqual(['presence']);
+      } finally {
+        stream.close();
+      }
+    });
+
+    it('ends the stream of a member who signed out', async () => {
+      const a = await arrange();
+      const stream = await openStream('/api/v1/live-chat/events', { Cookie: a.owner.cookie });
+      try {
+        await eventually(() => stream.frames.length >= 1);
+        await a.owner.agent.post('/api/v1/auth/sign-out').expect(200);
+        await eventually(() => stream.isEnded(), 3000);
+      } finally {
+        stream.close();
+      }
+    });
+
+    it('keeps the stream of a member who still has access open', async () => {
+      const a = await arrange();
+      const stream = await openStream('/api/v1/live-chat/events', { Cookie: a.owner.cookie });
+      try {
+        await eventually(() => stream.frames.length >= 1);
+        await sleep(500);
+        expect(stream.isEnded()).toBe(false);
+        await goAvailable(a.owner);
+        await eventually(() => stream.frames.some((f) => f.event === 'presence' && f.data['availableCount'] === 1));
+      } finally {
+        stream.close();
+      }
+    });
+  });
 });

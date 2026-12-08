@@ -344,6 +344,49 @@ describe('a website in a knowledge base', () => {
     expect(one.body).toMatchObject({ url: urls[0], urls: [urls[0]] });
   });
 
+  it('keeps a saved list of sitemaps when an older client sends back the first one as url', async () => {
+    const t = await arrange();
+    routes.set('/a.xml', { body: sitemap(['/a']), type: 'application/xml' });
+    routes.set('/b.xml', { body: sitemap(['/b']), type: 'application/xml' });
+    routes.set('/a', { body: page('Page A', 'Alpha.') });
+    routes.set('/b', { body: page('Page B', 'Bravo.') });
+    const urls = [`${origin}/a.xml`, `${origin}/b.xml`];
+    await t.agent.put(`${t.base}/sitemap`).send({ urls, maxPages: 10 }).expect(200);
+    await t.crawl();
+
+    // An older client reads the sitemap (it sees `url`, the first one) and writes it back with a new limit.
+    const read = await t.agent.get(`${t.base}/sitemap`).expect(200);
+    const raised = await t.agent.put(`${t.base}/sitemap`).send({ url: read.body.url, maxPages: 20 }).expect(200);
+    expect(raised.body).toMatchObject({ urls, maxPages: 20 });
+    const after = await t.crawl();
+    expect(after.lastSummary).toMatchObject({ listed: 2, removed: 0 });
+    expect(await t.byUrl('/b')).toMatchObject({ status: 'ready' });
+
+    // Another single URL still replaces the list, as it always did.
+    const moved = await t.agent.put(`${t.base}/sitemap`).send({ url: `${origin}/b.xml` }).expect(200);
+    expect(moved.body).toMatchObject({ urls: [`${origin}/b.xml`] });
+  });
+
+  it('reads every sitemap of an index that repeats pages an earlier sitemap listed, up to the page limit', async () => {
+    const t = await arrange();
+    // As with Yoast: a post sitemap, then the index that lists it beside the page sitemap.
+    routes.set('/post-sitemap.xml', { body: sitemap(['/x1', '/x2', '/x3']), type: 'application/xml' });
+    routes.set('/page-sitemap.xml', { body: sitemap(['/y1']), type: 'application/xml' });
+    routes.set('/sitemap_index.xml', {
+      type: 'application/xml',
+      body: `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${origin}/post-sitemap.xml</loc></sitemap><sitemap><loc>${origin}/page-sitemap.xml</loc></sitemap></sitemapindex>`,
+    });
+    for (const p of ['/x1', '/x2', '/x3', '/y1']) routes.set(p, { body: page(`Page ${p}`, `Text of ${p}.`) });
+
+    await t.agent
+      .put(`${t.base}/sitemap`)
+      .send({ urls: [`${origin}/post-sitemap.xml`, `${origin}/sitemap_index.xml`], maxPages: 4 })
+      .expect(200);
+    const done = await t.crawl();
+    expect(done.lastSummary).toMatchObject({ listed: 4, added: 4 });
+    expect(await t.byUrl('/y1')).toMatchObject({ status: 'ready' });
+  });
+
   it('keeps every page, and names the sitemap, when one of several sitemaps cannot be read', async () => {
     const t = await arrange();
     routes.set('/a.xml', { body: sitemap(['/a']), type: 'application/xml' });

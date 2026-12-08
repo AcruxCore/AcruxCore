@@ -57,9 +57,9 @@ const PLANS: Plan[] = [
     name: 'Free: with your own key',
     price: 'Free',
     priceNote: 'Connect your own provider key',
-    blurb: 'The whole platform with no free-plan limits. You pay your provider directly; we add nothing.',
+    blurb: 'The whole platform, with no free-plan limits on assistants and knowledge bases that run on your key. You pay your provider directly; we add nothing.',
     features: [
-      'No page, document or spreadsheet limits',
+      'No page or document limits on knowledge bases on your key, and no spreadsheet limits',
       "No answer limit from us, and any model. Your provider's own limits still apply.",
       'Rerank and decision models',
       'Prompts, gateway, tracing, tools, and evaluation',
@@ -108,8 +108,8 @@ const FAQ: { q: string; a: ReactNode }[] = [
       <>
         Nothing already indexed is removed. A crawl or upload stops at the limit and tells you so. When
         the {FREE.answersPerMonth} answers for the month are used, the widget on your site says it is unavailable
-        and you get an email. Connecting your own key removes the free limits, and one click moves your
-        assistants to your own model.
+        and you get an email. Connecting your own key removes the spreadsheet limits. One click then moves your
+        assistants and knowledge bases to your key, where they have no limits.
       </>
     ),
   },

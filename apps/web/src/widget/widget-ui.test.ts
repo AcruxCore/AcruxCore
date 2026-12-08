@@ -139,6 +139,27 @@ describe('ChatWidget restore', () => {
     if (shown.includes('Old question')) expect(state.conversationId).toBe('c1');
     else expect(shown).toEqual(['Hi!']);
   });
+
+  it.each([
+    ['the network fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the server answers 502', () => Promise.resolve(json({ error: { message: 'Bad gateway', code: 'BAD_GATEWAY' } }, 502))],
+    ['the visitor is rate limited', () => Promise.resolve(json({ error: { message: 'Slow down', code: 'RATE_LIMITED' } }, 429))],
+  ])('keeps the conversation, and says so, when loading it fails because %s', async (_why, answer) => {
+    vi.stubGlobal('fetch', answer);
+    const state = { visitor: 'v'.repeat(32), conversationId: 'c1' as string | null };
+    const root = mountWith(state);
+    for (let i = 0; i < 5; i++) await flush();
+    expect(state.conversationId).toBe('c1');
+    expect(root.querySelector('.notice')?.textContent).toMatch(/could not load/i);
+  });
+
+  it('starts a new conversation silently when the stored one is gone', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(json({ error: { message: 'Conversation not found.', code: 'NOT_FOUND' } }, 404)));
+    const state = { visitor: 'v'.repeat(32), conversationId: 'c1' as string | null };
+    const root = mountWith(state);
+    await vi.waitFor(() => expect(state.conversationId).toBeNull());
+    expect(texts(root)).toEqual(['Hi!']);
+  });
 });
 
 describe('ChatWidget live chat', () => {

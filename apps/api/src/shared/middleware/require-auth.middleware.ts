@@ -1,11 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import { fromNodeHeaders } from 'better-auth/node';
 import { UnauthorizedError } from '../errors';
-import { getSessionFromHeaders } from '../auth';
-import { AuthRepository } from '../../auth/auth.repository';
-import { AuthService } from '../../auth/auth.service';
-
-const authService = new AuthService(new AuthRepository());
+import { sessionTeam } from './session-team';
 
 /**
  * Authenticates a request from its Better Auth session cookie, then resolves the
@@ -32,16 +27,15 @@ export async function requireAuth(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const identity = await getSessionFromHeaders(fromNodeHeaders(req.headers));
-    if (!identity) {
+    const session = await sessionTeam(req.headers);
+    if (!session) {
       throw new UnauthorizedError('Authentication required.');
     }
 
-    const { user, teamId } = await authService.resolveActiveTeam(identity);
-    req.user = user;
-    req.teamId = teamId;
+    req.user = session.user;
+    req.teamId = session.teamId;
     req.authMethod = 'session';
-    req.emailVerified = identity.emailVerified;
+    req.emailVerified = session.emailVerified;
     next();
   } catch (err) {
     next(err);

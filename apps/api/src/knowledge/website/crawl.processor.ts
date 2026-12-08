@@ -377,7 +377,7 @@ async function listPages(sitemapUrls: string[], maxPages: number): Promise<Sitem
   const named = sitemapUrls.length > 1;
   for (const sitemapUrl of sitemapUrls) {
     if (kept.length >= maxPages) break;
-    const all = await readListed(sitemapUrl, maxPages - kept.length, named);
+    const all = await readListed(sitemapUrl, maxPages - kept.length, named, (u) => !seen.has(u.loc) && sameSite(u.loc, sitemapUrl));
     const own = all.filter((u) => sameSite(u.loc, sitemapUrl));
     if (own.length === 0) {
       const host = new URL(sitemapUrl).hostname;
@@ -400,15 +400,25 @@ async function listPages(sitemapUrls: string[], maxPages: number): Promise<Sitem
 }
 
 // Every page one sitemap lists, in order, reading a sitemap index one level deep. `wanted` stops
-// reading child sitemaps once twice that many pages are in hand.
-async function readListed(sitemapUrl: string, wanted: number, named: boolean): Promise<SitemapUrl[]> {
+// reading child sitemaps once twice that many usable pages are in hand. Only pages `usable` accepts
+// count (on the sitemap's own site, not listed by an earlier sitemap), so an index whose first child
+// repeats pages already kept still reads the children after it.
+async function readListed(
+  sitemapUrl: string,
+  wanted: number,
+  named: boolean,
+  usable: (u: SitemapUrl) => boolean,
+): Promise<SitemapUrl[]> {
   const top = await readSitemap(sitemapUrl, named);
   if (top.kind === 'urls') return top.urls;
   const all: SitemapUrl[] = [];
+  let counted = 0;
   for (const child of top.sitemaps.filter((s) => sameSite(s, sitemapUrl)).slice(0, MAX_CHILD_SITEMAPS)) {
-    if (all.length >= wanted * 2) break;
+    if (counted >= wanted * 2) break;
     const parsed = await readSitemap(child, true);
-    if (parsed.kind === 'urls') all.push(...parsed.urls);
+    if (parsed.kind !== 'urls') continue;
+    all.push(...parsed.urls);
+    counted += parsed.urls.filter(usable).length;
   }
   return all;
 }
