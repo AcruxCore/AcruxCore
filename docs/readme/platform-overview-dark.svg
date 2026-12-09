@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" role="img" aria-labelledby="acx-title acx-desc">
+<title id="acx-title">How AcruxCore fits together</title>
+<desc id="acx-desc">Top: documents, a website and spreadsheets go into knowledge bases, which an agent searches and queries on the server. The agent answers in a website chat widget, hands a visitor to a teammate in live chat, captures leads, or answers your own code through the SDK, REST API or MCP. Bottom: the agent's model calls and your own app's calls go through one AI gateway to the model providers, with prompts, a tool catalog, tracing, evaluation, an audit log and an MCP server around every call.</desc>
+<defs><style>
+    .bg { fill: #0b0e14; }
+    .surface { fill: #12161b; }
+    .elevated { fill: #171c23; }
+    .accent-soft { fill: rgba(182,244,0,0.08); }
+    .stroke { stroke: #2a323d; stroke-width: 1; }
+    .accent-stroke { stroke: #b6f400; stroke-width: 1.5; }
+    .accent-fill { fill: #b6f400; }
+    .rule { stroke: #2a323d; stroke-width: 1; }
+    .title { fill: #e6eaf0; font-weight: 650; }
+    .ink { fill: #e6eaf0; }
+    .muted { fill: #8b94a3; }
+    .accent { fill: #b6f400; }
+    .caps { text-transform: uppercase; font-weight: 600; }
+    .caps-strong { font-weight: 700; }
+    .wire { fill: none; stroke: #8b94a3; stroke-width: 1.4; }
+    .wire-accent { fill: none; stroke: #b6f400; stroke-width: 1.8; stroke-dasharray: 5 4; }
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  </style><marker id="head-wire" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8b94a3"/></marker><marker id="head-wire-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b6f400"/></marker></defs>
+<rect x="0.5" y="0.5" width="1199" height="739" rx="16" class="bg stroke"/>
+<text x="40" y="54" class="accent caps-strong caps" font-size="11.5" letter-spacing="1.4">Agents and website chat</text>
+<text x="250" y="54" class="muted" font-size="13">An agent answers from your content, on your site or from your code.</text>
+<text x="40" y="92" class="muted caps" font-size="11.5" letter-spacing="1.4">Your content</text>
+<text x="340" y="92" class="muted caps" font-size="11.5" letter-spacing="1.4">Knowledge bases</text>
+<text x="640" y="92" class="muted caps" font-size="11.5" letter-spacing="1.4">Agent</text>
+<text x="940" y="92" class="muted caps" font-size="11.5" letter-spacing="1.4">Where it answers</text>
+<rect x="40" y="104" width="250" height="84" rx="10" class="surface stroke"/>
+<text x="56" y="132" class="title" font-size="16">Documents</text>
+<text x="56" y="154" class="muted" font-size="13">PDF, Word, Markdown, text</text>
+<text x="56" y="173" class="muted" font-size="13">or pasted text</text>
+<rect x="40" y="202" width="250" height="84" rx="10" class="surface stroke"/>
+<text x="56" y="230" class="title" font-size="16">Your website</text>
+<text x="56" y="252" class="muted" font-size="13">Up to 10 sitemaps, 1000 pages,</text>
+<text x="56" y="271" class="muted" font-size="13">re-read daily or weekly</text>
+<rect x="40" y="300" width="250" height="84" rx="10" class="surface stroke"/>
+<text x="56" y="328" class="title" font-size="16">Spreadsheets</text>
+<text x="56" y="350" class="muted" font-size="13">CSV files and Excel sheets,</text>
+<text x="56" y="369" class="muted" font-size="13">one table each</text>
+<rect x="340" y="104" width="250" height="280" rx="10" class="surface stroke"/>
+<text x="356" y="132" class="title" font-size="16">Knowledge base</text>
+<rect x="354" y="148" width="222" height="104" rx="10" class="elevated stroke"/>
+<text x="370" y="176" class="title" font-size="14.5">Documents → search</text>
+<text x="370" y="198" class="muted" font-size="13">chunked and embedded,</text>
+<text x="370" y="217" class="muted" font-size="13">optional reranker</text>
+<text x="370" y="236" class="muted" font-size="13">and relevance cut-off</text>
+<rect x="354" y="264" width="222" height="106" rx="10" class="elevated stroke"/>
+<text x="370" y="292" class="title" font-size="14.5">Tables → SQL</text>
+<text x="370" y="314" class="muted" font-size="13">the agent writes a SELECT</text>
+<text x="370" y="333" class="muted" font-size="13">for counts, sums</text>
+<text x="370" y="352" class="muted" font-size="13">and filters</text>
+<rect x="640" y="104" width="250" height="280" rx="10" class="accent-soft accent-stroke"/>
+<text x="656" y="132" class="title" font-size="16">Agent</text>
+<text x="656" y="152" class="muted" font-size="13">Runs on the server</text>
+<circle cx="662" cy="183.5" r="3.5" class="accent-fill"/>
+<text x="676" y="188" class="ink" font-size="13.5">A versioned prompt</text>
+<circle cx="662" cy="213.5" r="3.5" class="accent-fill"/>
+<text x="676" y="218" class="ink" font-size="13.5">A chat model</text>
+<circle cx="662" cy="243.5" r="3.5" class="accent-fill"/>
+<text x="676" y="248" class="ink" font-size="13.5">Up to 5 knowledge bases</text>
+<circle cx="662" cy="273.5" r="3.5" class="accent-fill"/>
+<text x="676" y="278" class="ink" font-size="13.5">HTTP tools from the catalog</text>
+<line x1="656" y1="304" x2="874" y2="304" class="rule"/>
+<text x="656" y="330" class="muted" font-size="13">Searches, queries and calls tools</text>
+<text x="656" y="349" class="muted" font-size="13">until the model has its answer</text>
+<rect x="940" y="104" width="220" height="61" rx="10" class="surface stroke"/>
+<text x="956" y="132" class="title" font-size="14.5">Website chat widget</text>
+<text x="956" y="154" class="muted" font-size="13">one script tag</text>
+<rect x="940" y="177" width="220" height="61" rx="10" class="surface stroke"/>
+<text x="956" y="205" class="title" font-size="14.5">Live chat</text>
+<text x="956" y="227" class="muted" font-size="13">a teammate takes over</text>
+<rect x="940" y="250" width="220" height="61" rx="10" class="surface stroke"/>
+<text x="956" y="278" class="title" font-size="14.5">Lead capture</text>
+<text x="956" y="300" class="muted" font-size="13">email or phone, sent to you</text>
+<rect x="940" y="323" width="220" height="61" rx="10" class="surface stroke"/>
+<text x="956" y="351" class="title" font-size="14.5">Your own code</text>
+<text x="956" y="373" class="muted" font-size="13">SDK, REST API or MCP</text>
+<path d="M290 146 H334" class="wire" marker-end="url(#head-wire)"/>
+<path d="M290 244 H334" class="wire" marker-end="url(#head-wire)"/>
+<path d="M290 342 H334" class="wire" marker-end="url(#head-wire)"/>
+<path d="M590 244 H634" class="wire" marker-end="url(#head-wire)"/>
+<path d="M890 244 C912 244 912 134.5 934 134.5" class="wire" marker-end="url(#head-wire)"/>
+<path d="M890 244 C912 244 912 207.5 934 207.5" class="wire" marker-end="url(#head-wire)"/>
+<path d="M890 244 C912 244 912 280.5 934 280.5" class="wire" marker-end="url(#head-wire)"/>
+<path d="M890 244 C912 244 912 353.5 934 353.5" class="wire" marker-end="url(#head-wire)"/>
+<line x1="40" y1="424" x2="1160" y2="424" class="rule"/>
+<text x="40" y="462" class="accent caps-strong caps" font-size="11.5" letter-spacing="1.4">LLMOps platform</text>
+<text x="186" y="462" class="muted" font-size="13">The same layer runs under the agent and under your own app.</text>
+<rect x="40" y="500" width="220" height="76" rx="10" class="surface stroke"/>
+<text x="56" y="528" class="title" font-size="16">Your app</text>
+<text x="56" y="550" class="muted" font-size="13">SDK or any OpenAI client</text>
+<rect x="300" y="500" width="600" height="76" rx="10" class="accent-soft accent-stroke"/>
+<text x="600" y="531" class="title" font-size="17" text-anchor="middle">AI gateway</text>
+<text x="600" y="554" class="muted" font-size="13" text-anchor="middle">routing · fallbacks · caching · budgets · virtual keys · cost per call</text>
+<rect x="940" y="500" width="220" height="76" rx="10" class="surface stroke"/>
+<text x="956" y="528" class="title" font-size="16">Model providers</text>
+<text x="956" y="550" class="muted" font-size="13">OpenAI, Anthropic, Gemini, …</text>
+<path d="M260 538 H294" class="wire" marker-end="url(#head-wire)"/>
+<path d="M900 538 H934" class="wire" marker-end="url(#head-wire)"/>
+<path d="M765 384 V494" class="wire-accent" marker-end="url(#head-wire-accent)"/>
+<text x="776" y="482" class="muted" font-size="12">model calls</text>
+<rect x="40" y="608" width="173.33333333333334" height="90" rx="10" class="surface stroke"/>
+<text x="56" y="636" class="title" font-size="15">Prompts</text>
+<text x="56" y="658" class="muted" font-size="13">versions, aliases,</text>
+<text x="56" y="677" class="muted" font-size="13">Jinja2-style templates</text>
+<rect x="56" y="608" width="28" height="3" rx="1.5" class="accent-fill"/>
+<rect x="229.33333333333334" y="608" width="173.33333333333334" height="90" rx="10" class="surface stroke"/>
+<text x="245.33333333333334" y="636" class="title" font-size="15">Tool catalog</text>
+<text x="245.33333333333334" y="658" class="muted" font-size="13">versioned tools,</text>
+<text x="245.33333333333334" y="677" class="muted" font-size="13">run by the gateway</text>
+<rect x="245.33333333333334" y="608" width="28" height="3" rx="1.5" class="accent-fill"/>
+<rect x="418.6666666666667" y="608" width="173.33333333333334" height="90" rx="10" class="surface stroke"/>
+<text x="434.6666666666667" y="636" class="title" font-size="15">Tracing</text>
+<text x="434.6666666666667" y="658" class="muted" font-size="13">every call and</text>
+<text x="434.6666666666667" y="677" class="muted" font-size="13">every agent step</text>
+<rect x="434.6666666666667" y="608" width="28" height="3" rx="1.5" class="accent-fill"/>
+<rect x="608" y="608" width="173.33333333333334" height="90" rx="10" class="surface stroke"/>
+<text x="624" y="636" class="title" font-size="15">Evaluation</text>
+<text x="624" y="658" class="muted" font-size="13">datasets, scores,</text>
+<text x="624" y="677" class="muted" font-size="13">prompt rewrites</text>
+<rect x="624" y="608" width="28" height="3" rx="1.5" class="accent-fill"/>
+<rect x="797.3333333333334" y="608" width="173.33333333333334" height="90" rx="10" class="surface stroke"/>
+<text x="813.3333333333334" y="636" class="title" font-size="15">Audit log</text>
+<text x="813.3333333333334" y="658" class="muted" font-size="13">every change,</text>
+<text x="813.3333333333334" y="677" class="muted" font-size="13">by person or area</text>
+<rect x="813.3333333333334" y="608" width="28" height="3" rx="1.5" class="accent-fill"/>
+<rect x="986.6666666666667" y="608" width="173.33333333333334" height="90" rx="10" class="surface stroke"/>
+<text x="1002.6666666666667" y="636" class="title" font-size="15">MCP server</text>
+<text x="1002.6666666666667" y="658" class="muted" font-size="13">run it all from</text>
+<text x="1002.6666666666667" y="677" class="muted" font-size="13">any MCP client</text>
+<rect x="1002.6666666666667" y="608" width="28" height="3" rx="1.5" class="accent-fill"/>
+</svg>

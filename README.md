@@ -6,9 +6,9 @@
   </picture>
 </p>
 
-<h3 align="center">Open-source LLM tracing, gateway and prompt management</h3>
+<h3 align="center">The open-source platform for AI agents and LLMOps</h3>
 
-<p align="center">Version your prompts and the tools they call, run both through one gateway,<br>and see every call, every tool failure and every change.</p>
+<p align="center">Build an agent from your documents, spreadsheets, tools or website, and put it on your site as a chat.<br>Your own app calls models through the same gateway as the agent, with versioned prompts.<br>Every answer and every call is a trace you can open, score and fix.</p>
 
 <p align="center">
   <a href="https://acruxcore.com">Website</a> ·
@@ -28,18 +28,50 @@
 ---
 
 <p align="center">
-  <img src="product-demo.gif" width="820" alt="The AcruxCore dashboard: creating a prompt, committing a version, attaching a tool, running it through the gateway on a real model, and opening the resulting trace">
-</p>
-
-<p align="center">
-  <sub>Create a prompt · commit a version · attach a tool · run it on a real model · open the trace — one task, start to finish.</sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/platform-overview-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/platform-overview-light.svg">
+    <img src="docs/readme/platform-overview-light.svg" width="900" alt="How AcruxCore fits together. Top: documents, a website and spreadsheets go into knowledge bases, which an agent searches and queries on the server. The agent answers in a website chat widget, hands a visitor to a teammate in live chat, captures leads, or answers your own code. Bottom: the agent's model calls and your own app's calls go through one AI gateway to the model providers, with prompts, a tool catalog, tracing, evaluation, an audit log and an MCP server around every call.">
+  </picture>
 </p>
 
 ---
 
-## ⭐ Why AcruxCore
+## 🤖 Agents and website chat
+
+An agent answers from your own content. AcruxCore runs the whole loop on its servers, so your app sends one message and gets the answer back. Each search, SQL query and tool call is a span in the run's trace.
+
+<p align="center">
+  <img src="docs/readme/website-assistant-demo.gif" width="820" alt="Setting up a website assistant: the owner enters the site's address, and AcruxCore reads the pages and builds the assistant. Then a visitor on the site asks the chat widget for a person, a teammate clicks Take in the dashboard, and the two talk in the same chat window while the agent stays out of it.">
+</p>
+
+<p align="center">
+  <sub>Give it your website's address · it reads your pages and builds the assistant · a visitor asks for a person · a teammate takes the chat from the dashboard.</sub>
+</p>
+
+- 📚 **Knowledge bases (RAG)** — upload PDF, Word, Markdown or text files; the agent searches their chunks, with an optional reranker and a relevance cut-off
+- 🌐 **Your website as a source** — add up to 10 sitemaps and the crawler reads up to 1000 pages, then re-reads changed pages daily or weekly
+- 🧮 **SQL over spreadsheets** — each CSV file and Excel sheet becomes a table, and the agent writes a SELECT for counts, sums and filters
+- 🛠️ **HTTP tools** — an agent calls tools from the catalog, including [an endpoint on your own backend](https://docs.acruxcore.com/docs/guides/let-an-agent-call-your-own-backend)
+- 💬 **[Website chat widget](https://docs.acruxcore.com/docs/guides/embed-an-agent-on-your-website)** — one script tag; it runs only on the domains you list, with a per-visitor hourly limit and a daily spend cap
+- 🙋 **[Live chat](https://docs.acruxcore.com/docs/guides/chat-live-with-website-visitors)** — a visitor who asks for a person reaches a teammate who is Available, in the same widget
+- 📇 **[Lead capture](https://docs.acruxcore.com/docs/guides/collect-leads-from-your-website-agent)** — when nobody is free, the agent saves the visitor's email or phone and your team gets an email
+- 🔎 **Search from your code** — query a documents base from the SDK or the API without an agent, and get the passages back with their scores
+- 🆓 **Free models to start** — on acruxcore.com a new team builds a website assistant on our models, within monthly limits; your own key lifts them
+
+Start with the [website assistant guide](https://docs.acruxcore.com/docs/guides/add-an-ai-assistant-to-your-website) or the [help-desk agent tutorial](https://docs.acruxcore.com/docs/tutorials/build-a-help-desk-agent). Two short demos: [an agent answers from documents and a spreadsheet](https://media.acruxcore.com/agents-help-desk-run-2026-12-08.mp4), and [a website visitor is handed to a teammate](https://media.acruxcore.com/website-assistant-handover-2026-12-08.mp4).
+
+## 📈 LLMOps platform
 
 Prompt platforms version the prompt. The tools that a prompt calls usually stay in your code, with no versions, no record of who changed them, and no view of when they fail. In AcruxCore a tool has the same things a prompt has: versions, aliases, an audit trail and its own error rate.
+
+<p align="center">
+  <img src="docs/readme/prompt-to-trace.gif" width="820" alt="The AcruxCore dashboard: creating a prompt, committing a version, connecting a tool from the catalog, running the prompt with that tool in the Playground on a real model, and opening the trace with both model calls and the tool call">
+</p>
+
+<p align="center">
+  <sub>Create a prompt · commit a version · connect a tool · run it on a real model · open the trace — one task, start to finish.</sub>
+</p>
 
 ### How it differs from the others
 
@@ -47,7 +79,7 @@ Compared with Helicone, Langfuse, Laminar, MLflow, Opik and Phoenix ([full table
 
 1. **Tools are versioned and run by the platform.** The others store no tools, or store only the schema. MLflow lists MCP servers.
 2. **The audit log is free.** None of the six has one without a paid plan or Enterprise licence.
-3. **The gateway sits in the request path.** Routing, caching, budgets and virtual keys apply before the provider is called. Only Helicone and MLflow work the same way.
+3. **The gateway sits in the request path.** Routing, caching, budgets and virtual keys apply before the provider is called. Helicone and MLflow work the same way, and so does Langfuse's gateway, in beta.
 4. **Prompts are real templates.** `{% if %}` and `{% for %}` render on the server. Only MLflow also renders full Jinja2.
 5. **Prompt rewrites run from the dashboard.** A failing eval run turns into candidate rewrites that are scored and promoted. Opik and MLflow have an optimizer only in their SDK.
 
@@ -61,9 +93,7 @@ Compared with Helicone, Langfuse, Laminar, MLflow, Opik and Phoenix ([full table
 - 🌐 **AI gateway** — one endpoint in front of OpenAI, Anthropic, Gemini and more, with routing, caching and retries
 - 🔍 **Tracing** — every gateway request lands as a trace automatically, with no separate instrumentation to wire up
 - 📊 **Evaluation** — run a prompt, or a full session, against a dataset and compare scores across runs
-- 🤖 **[AI agents](https://acruxcore.com/features/agents)** — agents run on the server and answer from knowledge bases: your documents, your website's pages read from its sitemap, and SQL over your spreadsheets
-- 💬 **[Website chat widget](https://docs.acruxcore.com/docs/guides/embed-an-agent-on-your-website)** — one script tag puts an agent on your site, with a per-visitor limit and a daily spend cap
-- 🔌 **[MCP server](https://docs.acruxcore.com/docs/guides/connect-an-mcp-client)** — connect Claude Code, Claude Desktop or any Model Context Protocol client and let an assistant operate all of the above
+- 🔌 **[MCP server](https://docs.acruxcore.com/docs/guides/connect-an-mcp-client)** — connect Claude Code, Claude Desktop or any Model Context Protocol client and let an assistant operate the platform, agents and knowledge bases included
 - 🔓 **Open source, self-hostable** — Apache 2.0, no gated or enterprise-only directory, run it on your own infra against your own Postgres
 
 Hosted at [acruxcore.com](https://acruxcore.com) — or self-host it, below.
@@ -82,26 +112,36 @@ Open the `first-run` link that the last command prints, and create the owner acc
 
 You do not need to clone the repository. Compose pulls the prebuilt [`acruxcore/api`](https://hub.docker.com/r/acruxcore/api), [`acruxcore/worker`](https://hub.docker.com/r/acruxcore/worker) and [`acruxcore/web`](https://hub.docker.com/r/acruxcore/web) images from Docker Hub. If port 8080 or 3001 is taken, set `WEB_PORT` or `API_PORT` in a `.env` file next to the Compose file. To run your own changes, clone the repository and add `--build`.
 
+## 📦 Use it from code
+
+| Package | Install | What it covers |
+|---|---|---|
+| TypeScript SDK | `npm install @acruxcoreai/sdk` | Prompts, the gateway, tracing, tools, agents and knowledge bases |
+| Python SDK | `pip install acruxcore` | The same, as an async client |
+| MCP server | `npx -y @acruxcoreai/mcp-server` | Claude Code, Claude Desktop or any MCP client |
+
+The [docs](https://docs.acruxcore.com) cover each one, and the [API reference](https://docs.acruxcore.com/api-reference) lists every endpoint.
+
 ## 📊 How it compares
 
-Checked by hand against each project's own docs and a live self-hosted instance of every one of them, in **August–September 2026** — except the prompt-optimizer row, checked against each project's docs and source on 10 September 2026. Columns are alphabetical after ours; the rows we lose are in the table too, and the full write-ups are linked below it.
+Checked by hand against each project's own docs and a live self-hosted instance of every one of them, in **August–September 2026** — except the prompt-optimizer row, checked against each project's docs and source on 10 September 2026, and Langfuse's gateway and guardrails, checked against its docs on 9 December 2026. Columns are alphabetical after ours; the rows we lose are in the table too, and the full write-ups are linked below it.
 
 | # | | **AcruxCore** | Helicone | Langfuse | Laminar | MLflow | Opik | Phoenix |
 |---|---|---|---|---|---|---|---|---|
 | 1 | License | Apache 2.0 | Apache 2.0 | MIT, some parts paid-only | Apache 2.0 | Apache 2.0 | Apache 2.0 | Elastic 2.0 |
 | 2 | Self-host | ✅ 1 command | ✅ 1 command | ✅ 1 command | ✅ 1 command | ✅ 1 command | ✅ 1 command | ✅ 1 command |
-| 3 | Gateway in the request path | ✅ | ✅ | ❌ ingest-only | ❌ ingest-only | ✅ + guardrails | ❌ ingest-only | ❌ ingest-only |
+| 3 | Gateway in the request path | ✅ | ✅ | ✅ beta | ❌ ingest-only | ✅ + guardrails | ❌ ingest-only | ❌ ingest-only |
 | 4 | Versioned, executed tool catalog | ✅ | ❌ | ⚠️ schema only | ⚠️ schema only | ⚠️ MCP servers | ❌ | ❌ |
 | 5 | `{% if %}` / `{% for %}` in prompts | ✅ | ❌ substitution | ❌ substitution | ❌ no registry | ✅ full Jinja2 | ⚠️ SDK only | ❌ substitution |
 | 6 | Prompt optimizer (auto-rewrite from eval results) | ✅ | ❌ | ❌ | ❌ | ✅ SDK, experimental | ✅ SDK | ⚠️ separate repo |
 | 7 | Audit log without paying | ✅ | ❌ | ❌ Enterprise | ❌ | ❌ | ❌ | ❌ |
-| 8 | Built-in guardrails (PII / safety) | ❌ | ✅ | ⚠️ SDK hook | ✅ PII only | ✅ | ✅ | ❌ 3rd-party |
+| 8 | Built-in guardrails (PII / safety) | ❌ | ✅ | ✅ in its gateway, beta | ✅ PII only | ✅ | ✅ | ❌ 3rd-party |
 | 9 | Alerts to Slack or webhooks | ❌ email only | ✅ | ✅ | ✅ | ✅ spend only | ✅ | ❌ paid AX only |
 | 10 | Human labeling queue | ❌ | ❌ | ✅ | ✅ | ❌ paid host only | ✅ | ⚠️ no queue |
 | 11 | Organization → project hierarchy | ❌ single team | ⚠️ org only | ✅ | ✅ workspace | ❌ | ❌ | ❌ |
 | 12 | GitHub stars | new project | 6.1k | 34.3k | 3.2k | 27.8k | 21.8k | 11.3k |
 
-**Where they beat us.** Four rows go the other way. We ship no built-in guardrails, while Helicone, MLflow, Opik and Laminar (PII only) all do. Our alerts are email only — every platform except Phoenix can post to Slack or a webhook. There is no human labeling queue; Langfuse, Laminar and Opik have one. And there is no organization layer above the team, which Langfuse and Laminar both have. MLflow also matches us on two of our own rows: its gateway sits in the request path, and its prompt registry renders full Jinja2. Every project here is older than us and has a much larger community.
+**Where they beat us.** Four rows go the other way. We ship no built-in guardrails, while Helicone, MLflow, Opik, Langfuse (in its beta gateway) and Laminar (PII only) all do. Our alerts are email only — every platform except Phoenix can post to Slack or a webhook. There is no human labeling queue; Langfuse, Laminar and Opik have one. And there is no organization layer above the team, which Langfuse and Laminar both have. MLflow also matches us on two of our own rows: its gateway sits in the request path, and its prompt registry renders full Jinja2. Langfuse's gateway sits in the request path too, in beta. Every project here is older than us and has a much larger community.
 
 
 One app built and measured on three platforms: **[AcruxCore vs Langfuse vs LangSmith](https://acruxcore.com/blog/acruxcore-vs-langfuse-vs-langsmith)**. Hands-on comparisons, each built by running the same prompt on both platforms: **[Langfuse](https://acruxcore.com/blog/acruxcore-vs-langfuse)** · **[LangSmith](https://acruxcore.com/blog/acrux-core-vs-langsmith)** · **[Helicone](https://acruxcore.com/blog/acruxcore-vs-helicone)** · **[Laminar](https://acruxcore.com/blog/acruxcore-vs-laminar)** · **[MLflow](https://acruxcore.com/blog/acruxcore-vs-mlflow)** · **[Opik](https://acruxcore.com/blog/acruxcore-vs-opik)** · **[Phoenix](https://acruxcore.com/blog/acruxcore-vs-phoenix)** — or the [side-by-side matrix](https://acruxcore.com/compare).
@@ -124,28 +164,7 @@ docker compose pull
 docker compose up -d --no-build --wait
 ```
 
-The [self-hosting guide](https://docs.acruxcore.com/docs/getting-started/self-host-with-docker) covers the reverse proxy, email, the owner account and upgrades.
-
-Auth is in-app (Better Auth) — accounts, sessions and password hashes all live in your own Postgres. There's no identity vendor to sign up for, and the API applies pending migrations on boot.
-
-**Free plan settings.** Set `PLATFORM_OPENROUTER_API_KEY` and new teams can use models you provide, within limits. Leave it unset and there is no free plan. Both the `api` and `worker` containers read these variables. Each limit has a default; `unlimited` turns one limit off, and `0` allows none.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `PLATFORM_OPENROUTER_API_KEY` | unset | Turns the free plan on. Unset means no free plan |
-| `FREE_PLAN_CHAT_MODEL` | `deepseek/deepseek-v4-flash` | OpenRouter model for answers |
-| `FREE_PLAN_EMBEDDING_MODEL` | `openai/text-embedding-3-small` | OpenRouter model for indexing and search |
-| `FREE_PLAN_BASE_URL` | `https://openrouter.ai/api/v1` | Where the platform key is sent |
-| `FREE_PLAN_ANSWERS_PER_MONTH` | `100` | Answers per team per month |
-| `FREE_PLAN_WEBSITE_PAGES` | `200` | Website pages per team |
-| `FREE_PLAN_DOCUMENTS` | `20` | Documents per team |
-| `FREE_PLAN_PDF_PAGES` | `50` | Pages per PDF |
-| `FREE_PLAN_SPREADSHEET_FILES` | `5` | Spreadsheet tables per team, one per CSV file or XLSX sheet |
-| `FREE_PLAN_SPREADSHEET_MB` | `5` | Spreadsheet megabytes per team |
-
-A team leaves the free limits by connecting its own provider key with the **Unlock with your own key** button in the dashboard.
-
-**Pin a release.** Both Compose files pull `latest` unless you set `ACRUXCORE_IMAGE_TAG` in `.env`, for example `ACRUXCORE_IMAGE_TAG=2026.11.1`. Each [release](https://github.com/AcruxCore/AcruxCore/releases) lists the database migrations, new environment variables and SDK versions it brings, so read the notes of every release between yours and the new one before you upgrade.
+The [self-hosting guide](https://docs.acruxcore.com/docs/getting-started/self-host-with-docker) covers the reverse proxy, email, the owner account, the free plan and upgrades.
 
 ## 🧑‍💻 Contributing
 

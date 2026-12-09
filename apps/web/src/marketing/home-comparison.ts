@@ -56,7 +56,7 @@ export const HOME_COMPARISON_ROWS: HomeComparisonRow[] = [
     label: 'A gateway in the request path',
     acruxCore: { verdict: 'Yes', note: 'Routing, caching, budgets and virtual keys' },
     competitors: {
-      langfuse: { verdict: 'Partial', note: 'Public beta, for OpenAI and Anthropic' },
+      langfuse: { verdict: 'Partial', note: 'Public beta: budgets and guardrails, no fallbacks' },
       mlflow: { verdict: 'Yes', note: 'More than 60 providers, with content guardrails' },
       opik: { verdict: 'No', note: 'Receives the trace after the call' },
       phoenix: { verdict: 'No', note: 'Your client calls the provider directly' },
