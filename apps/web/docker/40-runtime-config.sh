@@ -1,6 +1,6 @@
 #!/bin/sh
 # Writes /runtime-config.js from the container's environment, so the published
-# web image carries no install's Sentry DSN or GA4 ID inside its bundle. The
+# web image carries no install's Sentry DSN, GA4 ID or pixel id inside its bundle. The
 # official nginx image runs every executable *.sh in /docker-entrypoint.d/
 # before nginx starts; src/lib/runtime-config.ts reads what this file sets.
 #
@@ -31,4 +31,12 @@ if [ -n "$assistant" ] && ! printf '%s' "$assistant" | grep -Eq '^emb_[A-Za-z0-9
   assistant=""
 fi
 
-printf 'window.__ACRUXCORE_CONFIG__ = {"sentryWebDsn":"%s","ga4MeasurementId":"%s","siteAssistantEmbedId":"%s"};\n' "$dsn" "$ga4" "$assistant" > "$out"
+# The Meta Pixel id acruxcore.com measures its ads with. Unset on a self-hosted
+# install: Meta's script never loads.
+pixel="${META_PIXEL_ID:-}"
+if [ -n "$pixel" ] && ! printf '%s' "$pixel" | grep -Eq '^[0-9]{6,20}$'; then
+  echo "runtime-config: META_PIXEL_ID is not a numeric id; the Meta Pixel is off" >&2
+  pixel=""
+fi
+
+printf 'window.__ACRUXCORE_CONFIG__ = {"sentryWebDsn":"%s","ga4MeasurementId":"%s","siteAssistantEmbedId":"%s","metaPixelId":"%s"};\n' "$dsn" "$ga4" "$assistant" "$pixel" > "$out"

@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { Button, Field, Input } from '@/ui';
 import { AuthLayout } from './AuthLayout';
 import { authClient, mapAuthError } from './authClient';
+import { trackCompleteRegistration } from '@/lib/meta-pixel';
 import { GoogleSignIn } from './GoogleButton';
 import { DEFAULT_NEXT, safeNext, welcomeCallback } from './next-param';
 
@@ -51,6 +52,9 @@ export function SignupPage() {
       setFormError(mapAuthError(error));
       return;
     }
+    // Counted here, in the browser that saw the ad, not when the verification
+    // link is opened (often in another browser or the phone's mail app).
+    trackCompleteRegistration('email');
     // Whether a session comes back is decided by the SERVER, not this page: with
     // a mail transport configured the address must be verified first and no
     // session is issued, while a self-hosted install with EMAIL_TRANSPORT=none

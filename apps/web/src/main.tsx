@@ -8,8 +8,10 @@ import { AuthProvider } from '@/auth/AuthContext';
 import { ToastProvider, CookieConsentBanner } from '@/ui';
 import { initTheme } from '@/lib/theme';
 import { initAnalytics } from '@/lib/analytics';
+import { initMetaPixel } from '@/lib/meta-pixel';
 import { readRuntimeConfig } from '@/lib/runtime-config';
 import { App } from '@/app/App';
+import { MetaPixelPageViews } from '@/app/MetaPixelPageViews';
 import '@/styles/tokens.css';
 
 // The DSN comes from /runtime-config.js, which the web container writes at
@@ -32,6 +34,7 @@ if (sentryWebDsn && import.meta.env.PROD) {
 
 initTheme();
 initAnalytics();
+initMetaPixel();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root element not found');
@@ -44,6 +47,7 @@ createRoot(root).render(
           <AuthProvider>
             <ToastProvider>
               <App />
+              <MetaPixelPageViews />
               <CookieConsentBanner />
             </ToastProvider>
           </AuthProvider>

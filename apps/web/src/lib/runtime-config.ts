@@ -18,6 +18,12 @@ export interface RuntimeConfig {
    * per-visitor limit and its daily spend cap decide what it can be used for.
    */
   siteAssistantEmbedId: string;
+  /**
+   * Meta Pixel id (digits only), or `''` when the install runs no ad
+   * measurement. acruxcore.com sets its own; a self-hosted install leaves it
+   * empty and never loads Meta's script.
+   */
+  metaPixelId: string;
 }
 
 declare global {
@@ -35,7 +41,7 @@ function asString(value: unknown): string {
  *
  * Never throws. A missing file, a missing key, or a non-string value all read
  * as `''`, which every caller treats as "feature off" — the same result as an
- * install that never configured Sentry, GA4 or the site assistant.
+ * install that never configured Sentry, GA4, the site assistant or the Meta Pixel.
  *
  * @returns Every value, each a string and possibly empty.
  */
@@ -45,5 +51,6 @@ export function readRuntimeConfig(): RuntimeConfig {
     sentryWebDsn: asString(source?.sentryWebDsn),
     ga4MeasurementId: asString(source?.ga4MeasurementId),
     siteAssistantEmbedId: asString(source?.siteAssistantEmbedId),
+    metaPixelId: asString(source?.metaPixelId),
   };
 }

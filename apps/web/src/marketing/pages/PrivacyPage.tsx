@@ -19,7 +19,7 @@ export function PrivacyPage(): ReactNode {
         eyebrow="Legal"
         title="Privacy Policy"
         lead="This policy explains what information AcruxCore collects, how we use it, and the choices you have. It applies to the AcruxCore hosted platform and website."
-        updated="December 7, 2026"
+        updated="December 9, 2026"
       />
       <div className="acx-prose">
         <h2>1. Who we are</h2>
@@ -74,7 +74,15 @@ export function PrivacyPage(): ReactNode {
           browser, but only after you accept it in the cookie banner shown on first visit; declining, or
           taking no action, keeps that cookie switched off. You can change your choice at any time from
           the "Cookie preferences" link in the site footer. This consent is shared across acruxcore.com
-          and docs.acruxcore.com, so you are not asked twice. We do not use cookies for advertising.
+          and docs.acruxcore.com, so you are not asked twice.
+        </p>
+        <p>
+          On acruxcore.com we also use the Meta Pixel to measure our own ads on Facebook and
+          Instagram: it tells Meta that a visitor who clicked one of our ads viewed a page or created
+          an account, so we can see which ads work. Like Google Analytics, it loads only after you
+          accept the cookie banner, and declining keeps it off. Meta processes this data under its own
+          privacy policy. We do not show third-party ads on our sites, and the pixel never runs inside
+          the dashboard data you store with us — prompts, traces and model calls are never sent to Meta.
         </p>
 
         <h2>4. How we use information</h2>

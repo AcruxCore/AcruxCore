@@ -55,13 +55,15 @@ export function consentCookieDomain(hostname: string): string | undefined {
 }
 
 /**
- * Extracts the stored consent value from a raw `document.cookie` string.
+ * Extracts a stored consent value from a raw `document.cookie` string.
  *
  * @param cookieHeader - The full `document.cookie` value.
+ * @param name - Which consent cookie to read; the analytics one unless the
+ *   caller keeps its own (the Meta Pixel's advertising consent does).
  * @returns `'granted'` or `'denied'` if present, otherwise `null`.
  */
-export function parseConsentCookie(cookieHeader: string): ConsentValue | null {
-  const match = cookieHeader.match(new RegExp(`(?:^|; )${ANALYTICS_CONSENT_COOKIE}=(granted|denied)`));
+export function parseConsentCookie(cookieHeader: string, name: string = ANALYTICS_CONSENT_COOKIE): ConsentValue | null {
+  const match = cookieHeader.match(new RegExp(`(?:^|; )${name}=(granted|denied)`));
   return match ? (match[1] as ConsentValue) : null;
 }
 
@@ -71,12 +73,18 @@ export function parseConsentCookie(cookieHeader: string): ConsentValue | null {
  * @param value - `'granted'` or `'denied'`.
  * @param hostname - `window.location.hostname`, used to pick the cookie domain.
  * @param isHttps - `window.location.protocol === 'https:'`; adds `Secure` when true.
+ * @param name - Which consent cookie to write; the analytics one by default.
  * @returns The full cookie string, ready to assign to `document.cookie`.
  */
-export function buildConsentCookie(value: ConsentValue, hostname: string, isHttps: boolean): string {
+export function buildConsentCookie(
+  value: ConsentValue,
+  hostname: string,
+  isHttps: boolean,
+  name: string = ANALYTICS_CONSENT_COOKIE,
+): string {
   const domain = consentCookieDomain(hostname);
   const parts = [
-    `${ANALYTICS_CONSENT_COOKIE}=${value}`,
+    `${name}=${value}`,
     'path=/',
     `max-age=${CONSENT_MAX_AGE_SECONDS}`,
     'SameSite=Lax',

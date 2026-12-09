@@ -70,7 +70,10 @@ function GoogleButton({
     const callbackURL = next
       ? `/auth/callback?next=${encodeURIComponent(next)}`
       : '/auth/callback';
-    const { error } = await authClient.signIn.social({ provider: 'google', callbackURL });
+    // Better Auth sends a brand-new account to `newUserCallbackURL` instead, so
+    // the callback page can count a sign-up for the ads without counting logins.
+    const newUserCallbackURL = `${callbackURL}${next ? '&' : '?'}new=1`;
+    const { error } = await authClient.signIn.social({ provider: 'google', callbackURL, newUserCallbackURL });
     if (error) {
       onError(mapAuthError(error));
       setLoading(false);
