@@ -10,6 +10,7 @@ import { initTheme } from '@/lib/theme';
 import { initAnalytics } from '@/lib/analytics';
 import { initMetaPixel } from '@/lib/meta-pixel';
 import { readRuntimeConfig } from '@/lib/runtime-config';
+import { SENTRY_DENY_URLS, SENTRY_IGNORE_ERRORS } from '@/lib/sentry-noise-filters';
 import { App } from '@/app/App';
 import { MetaPixelPageViews } from '@/app/MetaPixelPageViews';
 import '@/styles/tokens.css';
@@ -29,6 +30,8 @@ if (sentryWebDsn && import.meta.env.PROD) {
     environment: 'production',
     integrations: [Sentry.browserTracingIntegration()],
     tracesSampleRate: 0.1,
+    ignoreErrors: SENTRY_IGNORE_ERRORS,
+    denyUrls: SENTRY_DENY_URLS,
   });
 }
 
