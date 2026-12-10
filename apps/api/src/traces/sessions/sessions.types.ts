@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 import { MAX_SEARCH_TERM_LENGTH } from '../filters/filters.types';
 
 /**
@@ -11,7 +12,7 @@ import { MAX_SEARCH_TERM_LENGTH } from '../filters/filters.types';
 export const SessionListQuerySchema = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   // Same ceiling as the trace search: `q` becomes an unindexed `ILIKE '%q%'`.
   q: z

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 import { TraceFilterQuerySchema } from '../filters';
 import type { TraceFilters } from '../filters';
 import type { RetrievalView } from './retrieval/retrieval.types';
@@ -12,7 +13,7 @@ import { FeedbackDto } from '../feedback';
  * service to the last 30 days; `limit` is capped at 100.
  */
 export const TraceListQuerySchema = TraceFilterQuerySchema.extend({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 /** Parsed query params for GET /traces (wire/snake_case shape, post-coercion). */
@@ -20,7 +21,7 @@ export type TraceListQuery = z.infer<typeof TraceListQuerySchema>;
 
 /** Query params for GET /prompts/:id/versions/:n/traces (pagination only). */
 export const PromptVersionTracesQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 /** Parsed query params for GET /prompts/:id/versions/:n/traces. */

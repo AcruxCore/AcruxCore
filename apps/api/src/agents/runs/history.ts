@@ -1,6 +1,6 @@
 import { sanitizeForReplay } from '../../evaluations/datasets/history.builder';
 import type { ChatMessage } from '../../gateway/providers/types';
-import { sliceWhole } from './storable-text';
+import { sliceWhole } from '../../shared/validation';
 
 /**
  * The messages a run sends on its first model call: the prompt's leading system

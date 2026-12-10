@@ -35,7 +35,7 @@ import type { AgentWithRelations } from '../agents.types';
 import { AgentRunsRepository } from './agent-runs.repository';
 import { isTeamLine, TEAM_LINES_NOTE } from '../../live-chat/team-lines';
 import { buildRunMessages, capConversationHistory, capToolResult, MAX_CONVERSATION_HISTORY_BYTES, stripNul } from './history';
-import { sliceWhole } from './storable-text';
+import { sliceWhole } from '../../shared/validation';
 import {
   AGENT_RUN_DEADLINE_MS,
   MAX_TOOL_CALLS_PER_STEP,

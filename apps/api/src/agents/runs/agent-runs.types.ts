@@ -3,7 +3,7 @@ import type { AgentRun } from '@prisma/client';
 import type { ChatMessage } from '../../gateway/providers/types';
 import type { GatewayCallContext } from '../../gateway/completions/completions.types';
 import type { LiveChatMode } from '../../live-chat/live-chat.types';
-import { holdsOnlyStorableText, isStorableText, sliceWhole } from './storable-text';
+import { holdsOnlyStorableText, isStorableText, pageParam, sliceWhole } from '../../shared/validation';
 
 /** Longest a run may take, start to finish (300 s). */
 export const AGENT_RUN_DEADLINE_MS = 300_000;
@@ -38,7 +38,7 @@ export type StartRunDto = z.infer<typeof StartRunSchema>;
 
 /** Query of `GET /agents/:id/runs`. */
 export const ListRunsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 

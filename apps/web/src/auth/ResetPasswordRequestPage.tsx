@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { Button, Field, Input } from '@/ui';
 import { AuthLayout } from './AuthLayout';
 import { authClient, mapAuthError } from './authClient';
+import { useAuthCapabilities } from './useAuthCapabilities';
+import { TurnstileWidget, type TurnstileHandle } from './TurnstileWidget';
 
 const schema = z.object({ email: z.string().email('Enter a valid email address.') });
 type Form = z.infer<typeof schema>;
@@ -18,6 +20,9 @@ type Form = z.infer<typeof schema>;
 export function ResetPasswordRequestPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const siteKey = useAuthCapabilities()?.turnstile_site_key ?? null;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstile = useRef<TurnstileHandle>(null);
 
   const {
     register,
@@ -30,7 +35,9 @@ export function ResetPasswordRequestPage() {
     const { error } = await authClient.requestPasswordReset({
       email: values.email,
       redirectTo: '/reset-password/update',
+      fetchOptions: captchaToken ? { headers: { 'x-captcha-response': captchaToken } } : undefined,
     });
+    turnstile.current?.reset();
     if (error) {
       setFormError(mapAuthError(error));
       return;
@@ -74,8 +81,21 @@ export function ResetPasswordRequestPage() {
         <Field label="Email" htmlFor="email" error={errors.email?.message}>
           <Input id="email" type="email" autoComplete="email" {...register('email')} />
         </Field>
+        {siteKey && (
+          <TurnstileWidget
+            ref={turnstile}
+            siteKey={siteKey}
+            action="password-reset"
+            onToken={setCaptchaToken}
+          />
+        )}
         {formError && <p className="text-[13px] text-danger">{formError}</p>}
-        <Button type="submit" variant="primary" disabled={isSubmitting} className="mt-1">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={isSubmitting || (!!siteKey && !captchaToken)}
+          className="mt-1"
+        >
           {isSubmitting ? 'Sending…' : 'Send reset link'}
         </Button>
       </form>

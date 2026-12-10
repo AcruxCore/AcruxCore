@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 import { ToolVersion } from '@prisma/client';
 
 // ── DB row type (Prisma inferred) ─────────────────────────────────────────────
@@ -129,7 +130,7 @@ export type CreateToolVersionDto = z.infer<typeof CreateToolVersionBodySchema>;
 
 /** Validated query params for GET /tools/:id/versions */
 export const ListToolVersionsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type ListToolVersionsQueryDto = z.infer<typeof ListToolVersionsQuerySchema>;

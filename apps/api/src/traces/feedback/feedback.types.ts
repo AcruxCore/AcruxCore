@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 import { BooleanParamSchema, TraceFilterQuerySchema, toTraceFilters } from '../filters';
 import type { TraceFilters } from '../filters';
 
@@ -164,7 +165,7 @@ export type FeedbackFilterQuery = z.infer<typeof FeedbackFilterSchema>;
  * pagination; `limit` capped at 100 like the other list surfaces.
  */
 export const FeedbackListQuerySchema = FeedbackFilterSchema.extend({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type FeedbackListQuery = z.infer<typeof FeedbackListQuerySchema>;

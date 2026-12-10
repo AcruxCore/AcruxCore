@@ -13,6 +13,8 @@ export interface AuthCapabilities {
   google: boolean;
   /** Whether a new account must confirm its address before it can sign in. */
   email_verification_required: boolean;
+  /** Cloudflare Turnstile's public site key, or null when sign-up needs no challenge. */
+  turnstile_site_key: string | null;
 }
 
 /**

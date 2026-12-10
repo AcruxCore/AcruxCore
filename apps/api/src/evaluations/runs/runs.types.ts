@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 
 /**
  * One frozen dataset example inside `ExperimentRun.exampleSnapshot`. Captured
@@ -97,7 +98,7 @@ export const RunListQuerySchema = z.object({
   status: z.enum(['queued', 'running', 'succeeded', 'failed']).optional(),
   dataset_id: z.string().uuid().optional(),
   prompt_id: z.string().uuid().optional(),
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 /** Parsed query params for `GET /runs` (wire/snake_case shape, post-coercion). */

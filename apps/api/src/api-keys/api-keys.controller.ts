@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ApiKeysService } from './api-keys.service';
 import { CreateApiKeySchema } from './api-keys.types';
-import { ValidationError } from '../shared/errors';
+import { ForbiddenError, ValidationError } from '../shared/errors';
 
 /**
  * HTTP handlers for API key management.
@@ -31,10 +31,20 @@ export class ApiKeysController {
   /**
    * GET /api/v1/api-keys
    * Lists active keys for the current user+team. Full key value is never returned.
+   *
+   * @throws {ForbiddenError} `TEAM_KEY_NOT_PERMITTED` when the caller is a
+   *   team-scoped key: personal keys belong to a person, and a team key has none.
+   *   The route is open to every role, so no `requireRole` turns it away first.
    */
   list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.service.list(req.user!.id, req.teamId!);
+      if (!req.user) {
+        throw new ForbiddenError(
+          'TEAM_KEY_NOT_PERMITTED',
+          'Team API keys cannot list personal API keys. Use a personal key or sign in.',
+        );
+      }
+      const result = await this.service.list(req.user.id, req.teamId!);
       res.status(200).json(result);
     } catch (err) {
       next(err);

@@ -71,6 +71,21 @@ describe('NUL characters in document text', () => {
     expect((await prisma.knowledgeDocument.findUniqueOrThrow({ where: { id: doc.id } })).text).toBe('sku,name\n1,mug\n2,cup\n');
   });
 
+  it('still refuses with a 400 what these routes do not strip', async () => {
+    // Only document text and row values are stripped. A NUL anywhere else (a name,
+    // a filename) or half an emoji anywhere reached Postgres and came back as a 500.
+    const { agent, kbId, url } = await arrange();
+    const cases: Array<[string, () => Promise<import('supertest').Response>]> = [
+      ['rename the base', () => agent.patch(`/api/v1/knowledge-bases/${kbId}`).send({ name: 'a\u0000b' })],
+      ['filename of pasted text', () => agent.post(url).send({ filename: 'a\u0000.txt', text: 'fine' })],
+      ['half an emoji in pasted text', () => agent.post(url).send({ filename: 'a.txt', text: 'half \ud83d' })],
+    ];
+    for (const [label, call] of cases) {
+      const res = await call();
+      expect({ label, status: res.status, code: res.body?.error?.code }).toEqual({ label, status: 400, code: 'VALIDATION_ERROR' });
+    }
+  });
+
   it('treats text that is only NUL and whitespace as empty', async () => {
     const { agent, url } = await arrange();
     const res = await agent.post(url).send({ filename: 'a.txt', text: '\u0000 \u0000' }).expect(400);

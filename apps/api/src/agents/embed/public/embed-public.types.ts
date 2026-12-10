@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { RatingSchema } from '../../../traces/feedback/feedback.types';
-import { isStorableText } from '../../runs/storable-text';
+import { isStorableText } from '../../../shared/validation';
 import type { LiveChatMemberRef, LiveChatMode } from '../../../live-chat/live-chat.types';
 
 /** The header that carries the visitor's token. */

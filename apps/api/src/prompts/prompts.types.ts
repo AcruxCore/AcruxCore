@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../shared/validation';
 
 /** Shape of a prompt returned in create/get/update responses. */
 export interface PromptResponseDto {
@@ -68,7 +69,7 @@ export type UpdatePromptDto = z.infer<typeof UpdatePromptSchema>;
 /** Zod schema for GET /prompts query params. */
 export const ListPromptsQuerySchema = z.object({
   search: z.string().optional(),
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 

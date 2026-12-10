@@ -47,7 +47,7 @@ import { websiteSetupRouter } from './src/website-setup';
 import { knowledgeRouter, documentsRouter, websiteRouter } from './src/knowledge';
 import { agentsRouter, agentRunsRouter, agentConversationsRouter, agentEmbedRouter, agentLeadsRouter, embedPublicRouter } from './src/agents';
 import { liveChatRouter } from './src/live-chat';
-import { errorMiddleware } from './src/shared/middleware';
+import { errorMiddleware, rejectUnstorableText } from './src/shared/middleware';
 
 /**
  * Maximum accepted JSON request body on an ordinary route.
@@ -149,6 +149,11 @@ export function createApp(): express.Application {
 
   // 5. Body parsing for every other route.
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
+
+  // 6. Text Postgres cannot store (a NUL, half an emoji) is refused here, once, as a
+  //    400 — otherwise it reaches a query and fails it as a 500. After every parser
+  //    above, so each JSON body is already parsed; before every router below.
+  app.use(rejectUnstorableText);
 
   // ── Routers ───────────────────────────────────────────────────────────────
   // Health: GET /api/v1/health — unauthenticated on purpose, for load

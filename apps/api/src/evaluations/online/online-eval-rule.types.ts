@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 
 /** Match conditions for an online-eval rule, all ANDed. Empty matches every `llm` span. */
 export const EvalRuleFilterSchema = z
@@ -61,7 +62,7 @@ export interface EvalRuleResponse {
 }
 
 export const RuleScoreListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   minScore: z.coerce.number().int().min(0).max(100).optional(),
   maxScore: z.coerce.number().int().min(0).max(100).optional(),

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AgentConversationMessage, AgentHandover } from '@prisma/client';
-import { isStorableText } from '../../agents/runs/storable-text';
+import { isStorableText } from '../../shared/validation';
 
 /** Lists on the Live chat page: the queue, your chats, teammates' chats, and chats nobody took. */
 export const CHAT_VIEWS = ['waiting', 'mine', 'others', 'missed'] as const;

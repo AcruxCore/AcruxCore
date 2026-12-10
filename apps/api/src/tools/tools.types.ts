@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../shared/validation';
 import { Tool } from '@prisma/client';
 
 /**
@@ -109,7 +110,7 @@ export type UpdateToolDto = z.infer<typeof UpdateToolSchema>;
 /** Zod schema for GET /tools query params. */
 export const ListToolsQuerySchema = z.object({
   search: z.string().optional(),
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type ListToolsQuery = z.infer<typeof ListToolsQuerySchema>;

@@ -13,18 +13,41 @@ export function isStorableText(text: string): boolean {
   return !text.includes('\u0000') && !LONE_SURROGATE.test(text);
 }
 
+/** Options for {@link holdsOnlyStorableText}. */
+export interface StorableTextOptions {
+  /**
+   * Accept NUL and check only for lone surrogates. For a value the route strips NUL
+   * from itself before storing it.
+   */
+  allowNul?: boolean;
+}
+
 /**
  * Whether every string inside a JSON-like value (object keys included) is storable, per
  * {@link isStorableText}.
  *
+ * Walks with an explicit stack rather than by recursion: a request body is caller-shaped,
+ * and a 10 KB body nested 5,000 levels deep would otherwise overflow the call stack.
+ *
  * @param value - A parsed JSON value: a string, number, boolean, null, array or plain object.
+ * @param options - `allowNul` to accept NUL; see {@link StorableTextOptions}.
  * @returns False when any string in it, at any depth, is not storable.
  */
-export function holdsOnlyStorableText(value: unknown): boolean {
-  if (typeof value === 'string') return isStorableText(value);
-  if (Array.isArray(value)) return value.every(holdsOnlyStorableText);
-  if (value !== null && typeof value === 'object') {
-    return Object.entries(value).every(([k, v]) => isStorableText(k) && holdsOnlyStorableText(v));
+export function holdsOnlyStorableText(value: unknown, options: StorableTextOptions = {}): boolean {
+  const ok = options.allowNul ? (text: string) => !LONE_SURROGATE.test(text) : isStorableText;
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (typeof next === 'string') {
+      if (!ok(next)) return false;
+    } else if (Array.isArray(next)) {
+      for (const item of next) pending.push(item);
+    } else if (next !== null && typeof next === 'object') {
+      for (const [key, child] of Object.entries(next)) {
+        if (!ok(key)) return false;
+        pending.push(child);
+      }
+    }
   }
   return true;
 }

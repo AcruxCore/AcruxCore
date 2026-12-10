@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import { isEmailDisabled, loadEmailConfig } from '../../email/email.config';
 import { DEV_SECRET_FILE_NAME, loadOrCreateDevSecret } from './dev-secret';
+import { resolveBlockedEmailDomains } from './blocked-email-domains';
 
 const Schema = z.object({
   secret: z.string().min(16),
@@ -17,6 +18,10 @@ const Schema = z.object({
   rateLimitEnabled: z.boolean(),
   trustedProxies: z.array(z.string().min(1)),
   ipAddressHeaders: z.array(z.string().min(1)).min(1),
+  blockedEmailDomains: z.array(z.string().min(1)),
+  blockDisposableEmails: z.boolean(),
+  turnstileSiteKey: z.string().min(1).optional(),
+  turnstileSecretKey: z.string().min(1).optional(),
 });
 
 /** Validated auth configuration for this process. */
@@ -168,6 +173,23 @@ export function loadAuthConfig(): AuthConfig {
       process.env.NODE_ENV !== 'test' || process.env.AUTH_RATE_LIMIT_IN_TEST === 'true',
     trustedProxies: csvEnv(process.env.AUTH_TRUSTED_PROXIES) ?? DEFAULT_TRUSTED_PROXIES,
     ipAddressHeaders: csvEnv(process.env.AUTH_IP_HEADERS) ?? DEFAULT_IP_HEADERS,
+    // Domains no account may sign up from: `DEFAULT_BLOCKED_EMAIL_DOMAINS` plus
+    // any extras listed here.
+    blockedEmailDomains: resolveBlockedEmailDomains(
+      process.env.AUTH_BLOCKED_EMAIL_DOMAINS,
+      process.env.NODE_ENV,
+    ),
+    // The bundled disposable-email list, with no setting: on in production only.
+    // In development it would refuse the temporary inboxes used to test email
+    // flows by hand, and under test it stays off unless a test opts in, the same
+    // way the rate limiter does.
+    blockDisposableEmails:
+      isProduction ||
+      (process.env.NODE_ENV === 'test' && process.env.AUTH_BLOCK_DISPOSABLE_IN_TEST === 'true'),
+    // Cloudflare Turnstile on sign-up and password-reset requests; see
+    // `isTurnstileEnabled`. Both or neither, like the Google pair.
+    turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || undefined,
+    turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY || undefined,
   });
 
   if (!parsed.success) {
@@ -193,6 +215,20 @@ export function loadAuthConfig(): AuthConfig {
 export function isGoogleEnabled(): boolean {
   const c = loadAuthConfig();
   return !!c.googleClientId && !!c.googleClientSecret;
+}
+
+/**
+ * True when both Turnstile keys are present.
+ *
+ * Both-or-neither for the same reason as {@link isGoogleEnabled}: a site key
+ * alone would render a challenge the server never checks, and a secret alone
+ * would demand a token no page can produce, locking every sign-up out.
+ *
+ * @returns Whether sign-up and password-reset requests must carry a Turnstile token.
+ */
+export function isTurnstileEnabled(): boolean {
+  const c = loadAuthConfig();
+  return !!c.turnstileSiteKey && !!c.turnstileSecretKey;
 }
 
 /**

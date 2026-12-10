@@ -244,6 +244,9 @@ describe('POST /embed/:publicId/messages', () => {
       const res = await send(publicId, { message }, { 'x-acrux-visitor': visitor() });
       expect(res.status).toBe(400);
       expect(JSON.parse(res.text).error.code).toBe('VALIDATION_ERROR');
+      // Without the CORS header the browser hides the 400, and the widget can only
+      // report a network error.
+      expect(res.headers.get('access-control-allow-origin')).toBe(SITE);
     }
   });
 

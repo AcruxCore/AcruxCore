@@ -1,4 +1,6 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
+import { captcha } from 'better-auth/plugins';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import prisma from '../db/client';
 import { AuthRepository } from '../../auth/auth.repository';
@@ -17,9 +19,10 @@ import {
 // naming them directly keeps the cycle from forming.
 import { deliverToCapture } from '../../auth/reset-link/reset-link';
 import { isFirstRunClaim } from '../../auth/first-run/claim-context';
-import { isGoogleEnabled, loadAuthConfig } from './auth.config';
+import { isGoogleEnabled, isTurnstileEnabled, loadAuthConfig } from './auth.config';
 import { ensureManagedModels } from '../../free-plan/ensure-managed-models';
 import { RedisRateLimitStorage } from './rate-limit.storage';
+import { isBlockedEmailDomain, isDisposableEmailDomain } from './blocked-email-domains';
 
 /** Where Better Auth's own endpoints live, under the versioned API prefix. */
 export const AUTH_BASE_PATH = '/api/v1/auth';
@@ -35,6 +38,9 @@ export const AUTH_BASE_PATH = '/api/v1/auth';
 const RATE_LIMIT_MAX = 20;
 /** Rate-limit window, in seconds. */
 const RATE_LIMIT_WINDOW = 60;
+
+/** Better Auth paths, under {@link AUTH_BASE_PATH}, that need a Turnstile token. */
+export const TURNSTILE_ENDPOINTS = ['/sign-up/email', '/request-password-reset'];
 
 const authRepo = new AuthRepository();
 
@@ -186,6 +192,20 @@ function buildAuth() {
         }
       : {},
 
+    // Cloudflare Turnstile: a scripted client cannot create accounts or trigger
+    // reset emails without solving it. Sign-in is left out on purpose: it is
+    // already rate-limited per identity, and SDK tests and scripts sign in
+    // programmatically. The plugin reads the token from `x-captcha-response`.
+    plugins: isTurnstileEnabled()
+      ? [
+          captcha({
+            provider: 'cloudflare-turnstile',
+            secretKey: config.turnstileSecretKey!,
+            endpoints: TURNSTILE_ENDPOINTS,
+          }),
+        ]
+      : [],
+
     rateLimit: {
       enabled: config.rateLimitEnabled,
       window: RATE_LIMIT_WINDOW,
@@ -214,6 +234,20 @@ function buildAuth() {
       user: {
         create: {
           before: async (user) => {
+            // Checked here rather than on the sign-up route so it covers every way an
+            // account is created: the email form and Google sign-in alike. Throwing
+            // an APIError is what makes Better Auth answer 400 with this body
+            // instead of a generic failure.
+            if (
+              isBlockedEmailDomain(user.email, config.blockedEmailDomains) ||
+              (config.blockDisposableEmails && isDisposableEmailDomain(user.email))
+            ) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'EMAIL_DOMAIN_NOT_ALLOWED',
+                message: 'Sign-ups from this email domain are not accepted. Use a different email address.',
+              });
+            }
+
             // Stamped unconditionally: the signup UI disables every path that
             // creates an account (the email/password submit button and the
             // "Sign up with Google" button) until the Terms checkbox is

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 
 /** Dimension the usage aggregate is grouped by. */
 export const GroupBySchema = z.enum(['day', 'model', 'virtual_key', 'provider']);
@@ -22,7 +23,7 @@ export type UsageQuery = z.infer<typeof UsageQuerySchema>;
  * `limit` is capped at 100.
  */
 export const RequestListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   virtual_key_id: z.string().uuid().optional(),
   model: z.string().min(1).optional(),

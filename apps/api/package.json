@@ -77,7 +77,8 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "reset-password": "tsx scripts/reset-password.ts"
+    "reset-password": "tsx scripts/reset-password.ts",
+    "update:disposable-domains": "tsx scripts/update-disposable-email-domains.ts"
   },
   "dependencies": {
     "@acruxcoreai/mcp-server": "*",

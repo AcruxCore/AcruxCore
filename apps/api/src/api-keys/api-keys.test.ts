@@ -65,6 +65,24 @@ describe('POST /api/v1/api-keys', () => {
 // ── GET /api-keys ──────────────────────────────────────────────────────────
 
 describe('GET /api/v1/api-keys', () => {
+  // Personal keys belong to a person, and a team-scoped key has none: it reached the
+  // handler with no user and crashed reading `req.user.id`, a 500 in production.
+  it('refuses a team-scoped key with a 403 instead of crashing', async () => {
+    const ctx = await signupTestUser(app);
+    const { body: teamKey } = await request(app)
+      .post(`/api/v1/teams/${ctx.teamId}/api-keys`)
+      .set(authHeaders(ctx))
+      .send({ name: 'team key' })
+      .expect(201);
+
+    const res = await request(app)
+      .get('/api/v1/api-keys')
+      .set('Authorization', `Bearer ${teamKey.key}`);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('TEAM_KEY_NOT_PERMITTED');
+  });
+
   it('returns a list with lastFour only — full key value is never included', async () => {
     const ctx = await signupTestUser(app);
 

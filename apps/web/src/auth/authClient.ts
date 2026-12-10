@@ -60,6 +60,16 @@ export function mapAuthError(
       return 'An account with this email already exists. Try signing in instead.';
     case 'PASSWORD_TOO_SHORT':
       return 'Use at least 8 characters.';
+    case 'EMAIL_DOMAIN_NOT_ALLOWED':
+      return 'Sign-ups from this email domain are not accepted. Use a different email address.';
+    case 'MISSING_RESPONSE':
+      // The submit button stays disabled while the check is on screen and unsolved,
+      // so this only comes back when the check never appeared (the page could not
+      // load its settings). Pointing at a check "above" would send the user looking
+      // for something that is not there.
+      return 'The security check did not load. Reload the page and try again.';
+    case 'VERIFICATION_FAILED':
+      return 'The security check failed. It has been reset; try again.';
     case 'INVALID_TOKEN':
     case 'TOKEN_EXPIRED':
       return 'That link is no longer valid. Request a new one.';

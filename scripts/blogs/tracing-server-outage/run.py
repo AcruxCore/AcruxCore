@@ -156,7 +156,7 @@ class Acrux(Tool):
         api = "http://localhost:43001/api/v1"
         hdr = {"Content-Type": "application/json", "Origin": "http://localhost:8080"}
         req = urllib.request.Request(f"{api}/auth/sign-up/email", data=json.dumps(
-            {"email": "bench@example.com", "password": "bench-password-0001", "name": "Bench"}).encode(), headers=hdr)
+            {"email": "bench@acruxcore.test", "password": "bench-password-0001", "name": "Bench"}).encode(), headers=hdr)
         with urllib.request.urlopen(req, timeout=60) as r:
             cookie = next(v.split(";")[0] for k, v in r.getheaders()
                           if k.lower() == "set-cookie" and "session_token" in v)

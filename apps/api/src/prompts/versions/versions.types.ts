@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../../shared/validation';
 import { PromptVersion } from '@prisma/client';
 import type { ResolvedToolDefinition } from '../../tools/resolver';
 import { hasTemplateSyntax } from './nunjucks.utils';
@@ -154,7 +155,7 @@ export type PreviewDraftDto = z.infer<typeof PreviewDraftBodySchema>;
 
 /** Validated query params for GET /prompts/:id/versions */
 export const ListVersionsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 

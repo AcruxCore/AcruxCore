@@ -163,6 +163,162 @@ describe('EMAIL_TRANSPORT=none (self-host, no mail)', () => {
   });
 });
 
+describe('blocked email domains (AUTH_BLOCKED_EMAIL_DOMAINS)', () => {
+  // Scripted sign-ups came from a disposable-inbox domain and from example.com,
+  // which can never receive mail. The suite's own fixtures use example.com, so the
+  // list is empty under test unless a test names it, as these do.
+  it('refuses a sign-up from a listed domain or its subdomain, in any case, and creates nothing', async () => {
+    process.env.AUTH_BLOCKED_EMAIL_DOMAINS = 'euploading.com, example.com';
+    const app = rebuildApp();
+
+    for (const email of [
+      `pt-${randomUUID()}@euploading.com`,
+      `pt-${randomUUID()}@mail.euploading.com`,
+      `PT-${randomUUID()}@EUPLOADING.COM`,
+      `pt-${randomUUID()}@example.com`,
+    ]) {
+      const res = await request(app)
+        .post('/api/v1/auth/sign-up/email')
+        .send({ email, password: PASSWORD, name: 'Blocked' });
+      expect({ email, status: res.status }).toEqual({ email, status: 400 });
+      expect(res.body.code).toBe('EMAIL_DOMAIN_NOT_ALLOWED');
+      expect(res.body.message).toMatch(/use a different email/i);
+    }
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('still accepts a domain that only ends with a listed one', async () => {
+    process.env.AUTH_BLOCKED_EMAIL_DOMAINS = 'example.com';
+    process.env.EMAIL_TRANSPORT = 'none';
+    const app = rebuildApp();
+
+    // `notexample.com` is somebody else's domain, not a subdomain of example.com.
+    await request(app)
+      .post('/api/v1/auth/sign-up/email')
+      .send({ email: `ok-${randomUUID()}@notexample.com`, password: PASSWORD, name: 'Fine' })
+      .expect(200);
+  });
+});
+
+describe('disposable email domains (the bundled list, on in production)', () => {
+  it('refuses a sign-up from a throwaway inbox or its subdomain, and creates nothing', async () => {
+    // Production turns this on with no setting; the suite opts in, as for the rate limiter.
+    process.env.AUTH_BLOCK_DISPOSABLE_IN_TEST = 'true';
+    const app = rebuildApp();
+
+    for (const email of [
+      `bot-${randomUUID()}@mailinator.com`,
+      `bot-${randomUUID()}@yopmail.com`,
+      `bot-${randomUUID()}@euploading.com`,
+      `bot-${randomUUID()}@in.mailinator.com`,
+    ]) {
+      const res = await request(app)
+        .post('/api/v1/auth/sign-up/email')
+        .send({ email, password: PASSWORD, name: 'Bot' });
+      expect({ email, status: res.status, code: res.body.code }).toEqual({
+        email,
+        status: 400,
+        code: 'EMAIL_DOMAIN_NOT_ALLOWED',
+      });
+    }
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('accepts an ordinary address while the list is on', async () => {
+    process.env.AUTH_BLOCK_DISPOSABLE_IN_TEST = 'true';
+    process.env.EMAIL_TRANSPORT = 'none';
+    const app = rebuildApp();
+
+    await request(app)
+      .post('/api/v1/auth/sign-up/email')
+      .send({ email: `real-${randomUUID()}@gmail.com`, password: PASSWORD, name: 'Real' })
+      .expect(200);
+  });
+});
+
+describe('Cloudflare Turnstile (TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY)', () => {
+  // Cloudflare's published test keys, checked against the real siteverify endpoint:
+  // https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+  const TEST_SITE_KEY = '1x00000000000000000000AA';
+  const ALWAYS_PASSES = '1x0000000000000000000000000000000AA';
+  const ALWAYS_FAILS = '2x0000000000000000000000000000000AA';
+  /** What a page rendered with a test site key hands back as its token. */
+  const DUMMY_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+
+  function withTurnstile(secret: string): Application {
+    process.env.TURNSTILE_SITE_KEY = TEST_SITE_KEY;
+    process.env.TURNSTILE_SECRET_KEY = secret;
+    process.env.EMAIL_TRANSPORT = 'none';
+    return rebuildApp();
+  }
+
+  it('refuses a sign-up or a reset request that carries no token, and creates nothing', async () => {
+    const app = withTurnstile(ALWAYS_PASSES);
+    const email = `bot-${randomUUID()}@acme.io`;
+
+    const signUp = await request(app)
+      .post('/api/v1/auth/sign-up/email')
+      .send({ email, password: PASSWORD, name: 'Bot' });
+    expect(signUp.status).toBe(400);
+    // The plugin answers without a Content-Type, so the body arrives as text.
+    expect(JSON.parse(signUp.text).code).toBe('MISSING_RESPONSE');
+    expect(await prisma.user.count()).toBe(0);
+
+    const reset = await request(app).post('/api/v1/auth/request-password-reset').send({ email });
+    expect(reset.status).toBe(400);
+    expect(JSON.parse(reset.text).code).toBe('MISSING_RESPONSE');
+  });
+
+  it('refuses a sign-up whose token Cloudflare rejects', async () => {
+    const app = withTurnstile(ALWAYS_FAILS);
+
+    const res = await request(app)
+      .post('/api/v1/auth/sign-up/email')
+      .set('x-captcha-response', DUMMY_TOKEN)
+      .send({ email: `bot-${randomUUID()}@acme.io`, password: PASSWORD, name: 'Bot' });
+
+    expect(res.status).toBe(403);
+    expect(JSON.parse(res.text).code).toBe('VERIFICATION_FAILED');
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('creates the account when Cloudflare accepts the token, and leaves sign-in ungated', async () => {
+    const app = withTurnstile(ALWAYS_PASSES);
+    const email = `human-${randomUUID()}@acme.io`;
+
+    await request(app)
+      .post('/api/v1/auth/sign-up/email')
+      .set('x-captcha-response', DUMMY_TOKEN)
+      .send({ email, password: PASSWORD, name: 'Human' })
+      .expect(200);
+    expect(await prisma.user.count({ where: { email } })).toBe(1);
+
+    // Sign-in is rate-limited instead, and SDK tests and scripts sign in with no
+    // browser to solve a challenge.
+    const signIn = await request(app)
+      .post('/api/v1/auth/sign-in/email')
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    expect(String(signIn.headers['set-cookie'])).toContain('session_token');
+  });
+
+  it('publishes the site key only when both keys are set', async () => {
+    let app = withTurnstile(ALWAYS_PASSES);
+    let res = await request(app).get('/api/v1/auth/capabilities').expect(200);
+    expect(res.body.turnstile_site_key).toBe(TEST_SITE_KEY);
+
+    // A site key alone would render a challenge nobody checks; report it off.
+    delete process.env.TURNSTILE_SECRET_KEY;
+    app = rebuildApp();
+    res = await request(app).get('/api/v1/auth/capabilities').expect(200);
+    expect(res.body.turnstile_site_key).toBeNull();
+    await request(app)
+      .post('/api/v1/auth/sign-up/email')
+      .send({ email: `plain-${randomUUID()}@acme.io`, password: PASSWORD, name: 'Plain' })
+      .expect(200);
+  });
+});
+
 describe('GET /auth/capabilities', () => {
   it('reports Google as unavailable when it is not configured', async () => {
     delete process.env.GOOGLE_CLIENT_ID;

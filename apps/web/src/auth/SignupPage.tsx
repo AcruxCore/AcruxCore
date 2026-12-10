@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,6 +10,8 @@ import { authClient, mapAuthError } from './authClient';
 import { trackCompleteRegistration } from '@/lib/meta-pixel';
 import { GoogleSignIn } from './GoogleButton';
 import { DEFAULT_NEXT, safeNext, welcomeCallback } from './next-param';
+import { useAuthCapabilities } from './useAuthCapabilities';
+import { TurnstileWidget, type TurnstileHandle } from './TurnstileWidget';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter your full name.'),
@@ -30,6 +32,10 @@ export function SignupPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [wantsProductUpdates, setWantsProductUpdates] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  // Null when the server asks for no challenge; then the form needs no token.
+  const siteKey = useAuthCapabilities()?.turnstile_site_key ?? null;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstile = useRef<TurnstileHandle>(null);
 
   const {
     register,
@@ -47,7 +53,10 @@ export function SignupPage() {
       name: values.name,
       marketingConsent: wantsProductUpdates,
       callbackURL: welcomeCallback(next),
+      fetchOptions: captchaToken ? { headers: { 'x-captcha-response': captchaToken } } : undefined,
     });
+    // A token is accepted once, whatever the outcome, so ask for a new one now.
+    turnstile.current?.reset();
     if (error) {
       setFormError(mapAuthError(error));
       return;
@@ -155,11 +164,14 @@ export function SignupPage() {
               </Link>
             </span>
           </label>
+          {siteKey && (
+            <TurnstileWidget ref={turnstile} siteKey={siteKey} action="signup" onToken={setCaptchaToken} />
+          )}
           {formError && <p className="text-[13px] text-danger">{formError}</p>}
           <Button
             type="submit"
             variant="primary"
-            disabled={isSubmitting || !agreedToTerms}
+            disabled={isSubmitting || !agreedToTerms || (!!siteKey && !captchaToken)}
             className="mt-1"
           >
             {isSubmitting ? 'Creating…' : 'Create account'}

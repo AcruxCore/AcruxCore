@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AuthService } from './auth.service';
 import { SwitchTeamSchema } from './auth.types';
 import { ValidationError } from '../shared/errors';
-import { isGoogleEnabled, loadAuthConfig } from '../shared/auth';
+import { isGoogleEnabled, isTurnstileEnabled, loadAuthConfig } from '../shared/auth';
 
 /**
  * HTTP handlers for the auth domain.
@@ -29,6 +29,9 @@ export class AuthController {
       res.status(200).json({
         google: isGoogleEnabled(),
         email_verification_required: loadAuthConfig().requireEmailVerification,
+        // Public by design: Cloudflare's site key is what the page renders the
+        // challenge with. Null when Turnstile is off, so the page shows none.
+        turnstile_site_key: isTurnstileEnabled() ? loadAuthConfig().turnstileSiteKey : null,
       });
     } catch (err) {
       next(err);

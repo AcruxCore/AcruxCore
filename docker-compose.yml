@@ -147,6 +147,14 @@ services:
       # button rather than one that fails at the provider.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Extra email domains no account may sign up from, on top of the built-in
+      # ones (about 11,000 disposable-inbox domains, plus example.com/.net/.org).
+      # Optional; blank adds nothing.
+      AUTH_BLOCKED_EMAIL_DOMAINS: ${AUTH_BLOCKED_EMAIL_DOMAINS:-}
+      # Optional Cloudflare Turnstile on sign-up and password-reset requests.
+      # Both or neither — half a pair leaves the check off.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # Outbound product email. `ses` needs SES_*, `smtp` needs SMTP_HOST/PORT,
       # and either way the API fails fast at boot when they are missing.
       EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-ses}

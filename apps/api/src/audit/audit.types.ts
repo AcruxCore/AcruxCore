@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageParam } from '../shared/validation';
 import { AuditEvent } from '@prisma/client';
 
 /**
@@ -6,7 +7,7 @@ import { AuditEvent } from '@prisma/client';
  * Defaults: page=1, limit=20. Max limit is capped at 100.
  */
 export const AuditQuerySchema = z.object({
-  page:  z.coerce.number().int().min(1).default(1),
+  page:  pageParam(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
