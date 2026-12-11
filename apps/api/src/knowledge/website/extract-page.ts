@@ -6,8 +6,13 @@ import TurndownService from 'turndown';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { gfm } = require('turndown-plugin-gfm') as { gfm: TurndownService.Plugin };
 
-/** Fewer words than this and a page counts as unread (`needs_content`): usually built with JavaScript. */
-export const MIN_PAGE_WORDS = 50;
+/**
+ * Fewer words of main text than this and a page counts as unread (`needs_content`). A page that
+ * builds its text with JavaScript keeps 0 or 1 words here (an empty root `<div>`, "Loading...";
+ * the `<noscript>` notice is dropped), while a short page of plain HTML, such as a shop's
+ * contact or team page, keeps 20 or more. The bar sits between the two, so short pages are read.
+ */
+export const MIN_PAGE_WORDS = 10;
 
 /** Above this share of link text, Defuddle may have fallen back to the whole page, menus included. */
 const LINK_HEAVY_SHARE = 0.5;

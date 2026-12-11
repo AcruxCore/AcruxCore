@@ -108,6 +108,26 @@ describe('extractPage', () => {
     expect(page.words).toBeGreaterThanOrEqual(MIN_PAGE_WORDS);
   });
 
+  it('counts a short page of plain HTML as read: a contact page is short, not unread', async () => {
+    const html = `<!doctype html><html><head><title>Contact us | Bike Shop</title></head><body>
+<nav><a href="/">Home</a> <a href="/repairs">Repairs</a> <a href="/contact">Contact</a></nav>
+<main><h1>Contact us</h1><p>We are at 214 Alder Street, Millbrook. Call (503) 555-0142 or email hello@shop.example.</p>
+<p>We are open Tuesday to Saturday.</p></main><footer>Bike Shop</footer></body></html>`;
+    const page = await extractPage(html, 'https://shop.example/contact');
+    expect(page.markdown).toContain('214 Alder Street');
+    expect(page.words).toBeLessThan(25);
+    expect(page.words).toBeGreaterThanOrEqual(MIN_PAGE_WORDS);
+  });
+
+  it.each([
+    ['Create React App', '<!doctype html><html><head><title>React App</title></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div><script src="/static/js/main.js"></script></body></html>'],
+    ['Vue CLI', '<!DOCTYPE html><html><head><title>Shop</title></head><body><noscript><strong>We\'re sorry but shop doesn\'t work properly without JavaScript enabled. Please enable it to continue.</strong></noscript><div id="app"></div></body></html>'],
+    ['a loading spinner', '<html><head><title>Store</title></head><body><header><nav><a href="/">Home</a><a href="/shop">Shop</a><a href="/cart">Cart</a></nav></header><main><div class="spinner">Loading...</div></main><footer>© 2026 Store. All rights reserved.</footer><script src="/app.js"></script></body></html>'],
+  ])('still counts a %s shell as unread', async (_name, html) => {
+    const page = await extractPage(html, 'https://shop.example/app');
+    expect(page.words).toBeLessThan(MIN_PAGE_WORDS);
+  });
+
   it('finds almost no words on a page that builds its text with JavaScript', async () => {
     const html = '<!doctype html><html><head><title>Shop</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>';
     const page = await extractPage(html, 'https://shop.example/app');

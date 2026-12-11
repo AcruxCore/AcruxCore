@@ -18,8 +18,10 @@ const WELL_KNOWN_PATHS = ['/sitemap.xml', '/sitemap_index.xml'] as const;
 
 /**
  * Finds a website's sitemap, for the setup screen (spec section 6). In order: the address itself
- * when it has a path (a person may paste the sitemap's own URL), the `Sitemap:` lines of the
- * site's `robots.txt`, then `/sitemap.xml`, then `/sitemap_index.xml`. The first one that answers
+ * when it has a path (a person may paste the sitemap's own URL); `sitemap.xml` then
+ * `sitemap_index.xml` in each folder of the address's path, nearest first and the root excluded
+ * (a site that lives under a path, such as a GitHub Pages project site at `/shop/`); the
+ * `Sitemap:` lines of the site's `robots.txt`; then `/sitemap.xml`, then `/sitemap_index.xml`. The first one that answers
  * 2xx with a `<urlset>` or `<sitemapindex>` wins; a page that is not a sitemap does not count, so
  * a single-page app that answers every path with its HTML shell is not mistaken for one.
  *
@@ -47,6 +49,13 @@ export async function discoverSitemap(siteUrl: string): Promise<DiscoverSitemapR
     if (await attempt(site.toString())) return { sitemapUrl: site.toString(), tried };
   }
 
+  for (const folder of pathFolders(site.pathname)) {
+    for (const file of WELL_KNOWN_PATHS) {
+      const url = `${site.origin}${folder}${file}`;
+      if (await attempt(url)) return { sitemapUrl: url, tried };
+    }
+  }
+
   const robotsUrl = `${site.origin}/robots.txt`;
   tried.push(robotsUrl);
   for (const url of (await robotsSitemaps(robotsUrl)).slice(0, MAX_ROBOTS_SITEMAPS)) {
@@ -58,6 +67,16 @@ export async function discoverSitemap(siteUrl: string): Promise<DiscoverSitemapR
     if (await attempt(url)) return { sitemapUrl: url, tried };
   }
   return { sitemapUrl: null, tried };
+}
+
+/**
+ * @param pathname - A URL's path, such as `/shop/repairs/prices.html`.
+ * @returns Every folder above the last `/`, nearest first, without the root and without a
+ *   trailing slash: `['/shop/repairs', '/shop']`. A path with one segment (`/about`) has none.
+ */
+function pathFolders(pathname: string): string[] {
+  const parts = pathname.split('/').slice(1, -1).filter(Boolean);
+  return parts.map((_, i) => `/${parts.slice(0, parts.length - i).join('/')}`);
 }
 
 /** @returns The http(s) URLs the robots.txt lists on `Sitemap:` lines; none when it cannot be read. */

@@ -38,7 +38,7 @@ export const WEBSITE_ASSISTANT_FAQ: FaqItem[] = [
     question: 'Which pages can it not read?',
     answer: [
       [
-        'The crawler does not run JavaScript. A page with fewer than 50 words of main text is marked Needs text, and you can send its text through the API. ',
+        'The crawler does not run JavaScript. A page with fewer than 10 words of main text is marked Needs text, and you can send its text through the API. ',
         { text: 'How the crawler reads a site', href: DOCS.agentWebsite },
         '.',
       ],

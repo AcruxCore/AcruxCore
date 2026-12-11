@@ -206,6 +206,25 @@ describe('a website in a knowledge base', () => {
     expect(embedded).not.toContain('Alpha');
   });
 
+  it('indexes a short page of plain HTML, and search finds it', async () => {
+    const t = await arrange();
+    routes.set('/sitemap.xml', { body: sitemap(['/contact', '/size-guide']), type: 'application/xml' });
+    routes.set('/contact', {
+      body: `<!doctype html><html><head><title>Contact us</title></head><body>
+<nav><a href="/">Home</a> <a href="/tents">Tents</a></nav>
+<main><h1>Contact us</h1><p>Visit us at 214 Alder Street, Millbrook. Call (503) 555-0142.</p></main>
+<footer>Copyright Gear Shop</footer></body></html>`,
+    });
+    routes.set('/size-guide', { body: JS_ONLY });
+    await t.agent.put(`${t.base}/sitemap`).send({ url: `${origin}/sitemap.xml` }).expect(200);
+
+    const after = await t.crawl();
+    expect(after.lastSummary).toMatchObject({ listed: 2, added: 1, needsContent: 1 });
+    expect(await t.byUrl('/contact')).toMatchObject({ status: 'ready', source: 'sitemap' });
+    expect(await t.byUrl('/size-guide')).toMatchObject({ status: 'needs_content' });
+    expect((await t.search('Alder Street')).join(' ')).toContain('214 Alder Street');
+  });
+
   it('lists a page it cannot read, and the team pushes that page by URL; crawls leave a pushed page alone', async () => {
     const t = await arrange();
     routes.set('/sitemap.xml', { body: sitemap(['/size-guide', '/returns']), type: 'application/xml' });

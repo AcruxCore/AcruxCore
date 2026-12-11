@@ -98,6 +98,30 @@ describe('POST /api/v1/website-setup/discover', () => {
     expect(res.body.tried).toEqual([`${origin}/about`, `${origin}/robots.txt`, `${origin}/sitemap.xml`]);
   });
 
+  it('finds the sitemap of a site that lives under a path, before looking at the domain root', async () => {
+    // A GitHub Pages project site: the shop is at /bike-shop/, and the root has nothing.
+    serveSite('/bike-shop/sitemap.xml');
+    const { agent } = await authedAgent(app);
+
+    const home = await agent.post('/api/v1/website-setup/discover').send({ url: `${origin}/bike-shop/` }).expect(200);
+    expect(home.body).toEqual({
+      sitemapUrl: `${origin}/bike-shop/sitemap.xml`,
+      tried: [`${origin}/bike-shop/`, `${origin}/bike-shop/sitemap.xml`],
+    });
+
+    // A page deeper in the site finds it too, from the nearest folder outwards.
+    const deep = await agent.post('/api/v1/website-setup/discover').send({ url: `${origin}/bike-shop/repairs/prices.html` }).expect(200);
+    expect(deep.body).toEqual({
+      sitemapUrl: `${origin}/bike-shop/sitemap.xml`,
+      tried: [
+        `${origin}/bike-shop/repairs/prices.html`,
+        `${origin}/bike-shop/repairs/sitemap.xml`,
+        `${origin}/bike-shop/repairs/sitemap_index.xml`,
+        `${origin}/bike-shop/sitemap.xml`,
+      ],
+    });
+  });
+
   it('accepts a sitemap URL as the address', async () => {
     serveSite('/feeds/all.xml');
     const { agent } = await authedAgent(app);
