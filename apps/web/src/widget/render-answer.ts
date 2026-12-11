@@ -14,21 +14,29 @@ const INLINE =
 const FENCE = /^```[^\n]*\n([\s\S]*?)(?:\n```[ \t]*$|(?![\s\S]))/gm;
 /** Punctuation that ends a sentence rather than a bare URL. */
 const TRAILING = /[.,;:!?)\]]+$/;
+/**
+ * The row under a pipe table's header: cells of dashes, each with optional alignment colons
+ * (`:---:`), split by `|`, with the outer pipes optional. Alignment is not rendered.
+ */
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /**
  * Turns an agent's answer into DOM nodes for the widget.
  *
  * The answer comes from a model that may have read untrusted documents, so it is never
  * parsed as HTML: every piece of text goes in as a text node, and the only elements made
- * are `p`, `br`, `ul`/`ol`/`li`, `pre`, `strong`, `code` and `a`. A link's `href` is http(s), opened
- * in a new tab with `rel="noopener noreferrer"`, a `mailto:` address or a `tel:` number.
+ * are `p`, `br`, `ul`/`ol`/`li`, `table`/`thead`/`tbody`/`tr`/`th`/`td`, `pre`, `strong`, `code`
+ * and `a`. A link's `href` is http(s), opened in a new tab with `rel="noopener noreferrer"`, a
+ * `mailto:` address or a `tel:` number.
  *
  * A fenced code block (three backticks) becomes one `pre` block that keeps its blank lines and
  * indentation; a fence still open at the end of the text runs to the end, so a streaming
  * answer shows its code as code. Outside fences, blocks are separated by blank lines. A block
  * whose lines all start with `- ` or `* ` is a
- * bulleted list; one whose lines all start with `1. ` style numbers is a numbered list;
- * anything else is a paragraph whose single line breaks are kept.
+ * bulleted list; one whose lines all start with `1. ` style numbers is a numbered list; one
+ * whose lines all hold a `|` and whose second line is a separator row (`|---|:---:|`) with as
+ * many cells as the first is a table, its first line the header (see {@link table}); anything
+ * else is a paragraph whose single line breaks are kept.
  *
  * @param text - The answer text.
  * @param doc - The document to create nodes in.
@@ -64,7 +72,9 @@ function appendBlocks(doc: Document, frag: DocumentFragment, text: string): void
   for (const block of blocks) {
     const lines = block.split('\n').filter((l) => l.trim() !== '');
     if (lines.length === 0) continue;
-    if (lines.every((l) => /^\s*[-*]\s+/.test(l))) {
+    if (isTable(lines)) {
+      frag.appendChild(table(doc, lines));
+    } else if (lines.every((l) => /^\s*[-*]\s+/.test(l))) {
       frag.appendChild(list(doc, 'ul', lines.map((l) => l.replace(/^\s*[-*]\s+/, ''))));
     } else if (lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
       frag.appendChild(list(doc, 'ol', lines.map((l) => l.replace(/^\s*\d+[.)]\s+/, ''))));
@@ -77,6 +87,73 @@ function appendBlocks(doc: Document, frag: DocumentFragment, text: string): void
       frag.appendChild(p);
     }
   }
+}
+
+/**
+ * Whether a block's lines form a GFM pipe table: at least a header and a separator row, every
+ * line holding a `|`, and the separator having as many cells as the header (as GFM requires).
+ *
+ * @param lines - The block's non-blank lines.
+ * @returns True when the block should render as a table.
+ */
+function isTable(lines: string[]): boolean {
+  const [header, separator] = lines;
+  if (header === undefined || separator === undefined) return false;
+  if (!lines.every((l) => l.includes('|')) || !TABLE_SEPARATOR.test(separator)) return false;
+  return splitRow(header).length === splitRow(separator).length;
+}
+
+/**
+ * Splits a table row into trimmed cell texts, dropping the optional outer pipes. A `\|`
+ * escape is not supported, so a pipe inside a cell starts a new cell.
+ *
+ * @param line - One row of a pipe table.
+ * @returns The cell texts, left to right.
+ */
+function splitRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+/**
+ * Builds a table from a block {@link isTable} accepted. The header row's cell count sets the
+ * width: a shorter body row is padded with empty cells and a longer one is cut, as in GFM.
+ *
+ * @param doc - The document to create nodes in.
+ * @param lines - The block's lines: header, separator, then body rows.
+ * @returns A `table` with a `thead` row of `th` cells and, when there are body rows, a `tbody`.
+ */
+function table(doc: Document, lines: string[]): HTMLTableElement {
+  const [header = '', , ...rows] = lines;
+  const heads = splitRow(header);
+  const el = doc.createElement('table');
+  const thead = doc.createElement('thead');
+  thead.appendChild(tableRow(doc, 'th', heads));
+  el.appendChild(thead);
+  if (rows.length > 0) {
+    const tbody = doc.createElement('tbody');
+    for (const row of rows) {
+      const cells = splitRow(row).slice(0, heads.length);
+      while (cells.length < heads.length) cells.push('');
+      tbody.appendChild(tableRow(doc, 'td', cells));
+    }
+    el.appendChild(tbody);
+  }
+  return el;
+}
+
+function tableRow(doc: Document, tag: 'th' | 'td', cells: string[]): HTMLTableRowElement {
+  const tr = doc.createElement('tr');
+  for (const text of cells) {
+    const cell = doc.createElement(tag);
+    appendInline(doc, cell, text);
+    tr.appendChild(cell);
+  }
+  return tr;
 }
 
 function list(doc: Document, tag: 'ul' | 'ol', items: string[]): HTMLElement {

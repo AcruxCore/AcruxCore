@@ -24,6 +24,10 @@ export const WIDGET_CSS = `
 .msg code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: rgba(0,0,0,.06); padding: 1px 4px; border-radius: 4px; }
 .msg pre { margin: 6px 0; padding: 8px 10px; background: rgba(0,0,0,.06); border-radius: 6px; overflow-x: auto; white-space: pre; }
 .msg pre code { background: none; padding: 0; border-radius: 0; font-size: 12px; }
+.msg table { display: block; max-width: 100%; overflow-x: auto; margin: 6px 0; border-collapse: collapse; font-size: 12.5px; overflow-wrap: normal; word-wrap: normal; }
+.msg:has(table) { max-width: 100%; }
+.msg th, .msg td { border: 1px solid #d0d7de; padding: 4px 6px; text-align: left; vertical-align: top; }
+.msg th { background: rgba(0,0,0,.04); font-weight: 600; }
 .msg a { color: inherit; text-decoration: underline; }
 .bot { align-self: flex-start; background: #fff; border: 1px solid #e3e6ea; }
 .user { align-self: flex-end; background: var(--acx-accent); color: var(--acx-on-accent); white-space: pre-wrap; }

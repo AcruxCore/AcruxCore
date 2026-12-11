@@ -115,4 +115,73 @@ describe('renderAnswer', () => {
     expect(div.querySelector('a')).toBeNull();
     expect(div.querySelector('strong')!.textContent).toBe('[x](javascript:alert(1))');
   });
+
+  describe('pipe tables', () => {
+    const answer = [
+      'Here are the bikes we have in stock with a medium frame and under $800:',
+      '',
+      '| Model | Type | Price | In Stock | Colour |',
+      '|---|---|---|---|---|',
+      '| **Alder Commute** | Hybrid | $649 | 3 | Navy |',
+      '| **Moraine Ridge** | Mountain | $749 | 2 | Teal |',
+      '',
+      'Both are available now! Come by the shop in Millbrook to take a look.',
+    ].join('\n');
+
+    function cells(row: Element, tag: 'th' | 'td'): string[] {
+      return Array.from(row.querySelectorAll(tag)).map((c) => c.textContent ?? '');
+    }
+
+    it('renders a header row and body rows, with no separator row as text', () => {
+      const div = html(answer);
+      const table = div.querySelector('table')!;
+      expect(table).not.toBeNull();
+      const head = table.querySelectorAll('thead > tr');
+      expect(head).toHaveLength(1);
+      expect(cells(head[0]!, 'th')).toEqual(['Model', 'Type', 'Price', 'In Stock', 'Colour']);
+      const body = table.querySelectorAll('tbody > tr');
+      expect(body).toHaveLength(2);
+      expect(cells(body[0]!, 'td')).toEqual(['Alder Commute', 'Hybrid', '$649', '3', 'Navy']);
+      expect(cells(body[1]!, 'td')).toEqual(['Moraine Ridge', 'Mountain', '$749', '2', 'Teal']);
+      for (const row of body) expect(row.querySelector('td:first-child > strong')).not.toBeNull();
+      expect(div.textContent).not.toContain('|');
+      expect(div.textContent).not.toContain('---');
+      expect(Array.from(div.querySelectorAll('p')).map((p) => p.textContent)).toEqual([
+        'Here are the bikes we have in stock with a medium frame and under $800:',
+        'Both are available now! Come by the shop in Millbrook to take a look.',
+      ]);
+    });
+
+    it('keeps pipe lines with no separator row as line 2 as a paragraph', () => {
+      const div = html('| a | b |\n| c | d |');
+      expect(div.querySelector('table')).toBeNull();
+      expect(div.querySelector('p')!.textContent).toBe('| a | b || c | d |');
+    });
+
+    it('puts cell text in as text, never as HTML', () => {
+      const div = html('| a | b |\n|---|---|\n| <img src=x onerror=alert(1)> | <script>x</script> |');
+      expect(div.querySelector('table')).not.toBeNull();
+      expect(div.querySelector('img, script')).toBeNull();
+      expect(div.querySelector('tbody td')!.textContent).toBe('<img src=x onerror=alert(1)>');
+    });
+
+    it('pads short rows and truncates long rows to the header width', () => {
+      const div = html('| a | b | c |\n|---|---|---|\n| 1 |\n| 1 | 2 | 3 | 4 | 5 |');
+      const rows = div.querySelectorAll('tbody > tr');
+      expect(cells(rows[0]!, 'td')).toEqual(['1', '', '']);
+      expect(cells(rows[1]!, 'td')).toEqual(['1', '2', '3']);
+    });
+
+    it('accepts rows without leading and trailing pipes', () => {
+      const div = html('a | b\n--- | ---\n1 | 2');
+      expect(cells(div.querySelector('thead > tr')!, 'th')).toEqual(['a', 'b']);
+      expect(cells(div.querySelector('tbody > tr')!, 'td')).toEqual(['1', '2']);
+    });
+
+    it('accepts alignment colons in the separator row', () => {
+      const div = html('| a | b | c |\n|:---|:---:|---:|\n| 1 | 2 | 3 |');
+      expect(cells(div.querySelector('thead > tr')!, 'th')).toEqual(['a', 'b', 'c']);
+      expect(cells(div.querySelector('tbody > tr')!, 'td')).toEqual(['1', '2', '3']);
+    });
+  });
 });
