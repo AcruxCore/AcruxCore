@@ -208,6 +208,8 @@ describe('POST /api/v1/website-setup', () => {
     expect(system).not.toContain('owner of');
     expect(system.split(host)).toHaveLength(2);
     expect(system).toContain('If you can take their contact details or pass them to a person, offer that');
+    // A page that does not mention something is not a "no" (issue #975).
+    expect(system).toContain('A page not mentioning something does not mean we do not do it');
 
     const agentRow = (await a.agent.get(`/api/v1/agents/${agentId}`).expect(200)).body;
     expect(agentRow).toMatchObject({ name: `${host} assistant`, promptId, promptAlias: 'production', modelId: freeChat.id });
