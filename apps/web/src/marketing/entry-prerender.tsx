@@ -287,7 +287,7 @@ export const ROUTES: PrerenderRoute[] = [
   {
     path: '/compare',
     out: 'compare/index.html',
-    title: 'LLM Observability Tools Compared (2026) | AcruxCore',
+    title: 'LLM Observability Tools Compared (2027) | AcruxCore',
     description:
       'AcruxCore vs Langfuse, Phoenix, Opik, Helicone, MLflow, Laminar and Agenta on license, self-hosting, pricing, team structure and community, sourced and dated.',
     component: ComparePage,
@@ -310,7 +310,7 @@ export const ROUTES: PrerenderRoute[] = [
   {
     path: '/best-open-source-llmops-platforms',
     out: 'best-open-source-llmops-platforms/index.html',
-    title: 'Best Open-Source LLMOps Platforms in 2026 | AcruxCore',
+    title: 'Best Open-Source LLMOps Platforms in 2027 | AcruxCore',
     description:
       'Eight open-source LLMOps platforms compared: Langfuse, MLflow, Opik, Phoenix, Helicone, Agenta, Laminar and AcruxCore, each self-hosted and run for real.',
     component: BestLlmOpsPlatformsPage,

@@ -34,9 +34,9 @@ export function BestLlmOpsPlatformsPage(): ReactNode {
     <MarketingShell>
       <ContentHeader
         eyebrow="Comparison"
-        title="8 best open-source LLMOps and observability platforms in 2026"
+        title="8 best open-source LLMOps and observability platforms in 2027"
         lead="We compared eight open-source and source-available platforms for prompt management, LLM gateways, tracing, and evaluation. We self-hosted each one and ran the same prompt through it. This page shows how each one handles prompts, tools, teams, audit logs, and licensing."
-        docTitle="Best Open-Source LLMOps Platforms in 2026 | AcruxCore"
+        docTitle="Best Open-Source LLMOps Platforms in 2027 | AcruxCore"
       />
 
       <section

@@ -205,7 +205,7 @@ const tdAcruxStyle = cssToStyle(TD_BASE + ACRUX_WASH);
  * @returns The rendered comparison matrix.
  */
 export function ComparePage(): ReactNode {
-  useDocumentTitle('LLM Observability Tools Compared (2026) | AcruxCore');
+  useDocumentTitle('LLM Observability Tools Compared (2027) | AcruxCore');
 
   return (
     <MarketingShell wide>
