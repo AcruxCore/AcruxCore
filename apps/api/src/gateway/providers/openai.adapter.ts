@@ -8,6 +8,7 @@ import { estimateTokens } from './token-estimate';
 import { isAnthropicModel } from './models';
 import { parseSseStream } from './sse-parse';
 import { guardedFetch } from './guarded-fetch';
+import { parseDsmlToolCalls } from './dsml-tool-calls';
 
 /** One SSE frame from the OpenAI streaming API (`chat.completion.chunk`). */
 interface OpenAiStreamFrame {
@@ -323,20 +324,32 @@ export class OpenAiAdapter implements ProviderAdapter {
 
       const data = (await readJsonBody(res, this.label)) as OpenAiResponseBody;
       if (!Array.isArray(data.choices)) throw errorFromSuccessBody(data, this.label);
+      const offered = new Set((req.tools ?? []).map((t) => t.function.name));
       return {
         id: data.id,
         model: data.model,
         object: data.object ?? 'chat.completion',
         created: data.created ?? Math.floor(Date.now() / 1000),
-        choices: data.choices.map((c) => ({
-          index: c.index,
-          message: {
-            role: 'assistant' as const,
-            content: c.message.content ?? '',
-            ...(c.message.tool_calls ? { tool_calls: c.message.tool_calls } : {}),
-          },
-          finish_reason: c.finish_reason,
-        })),
+        choices: data.choices.map((c) => {
+          // A DeepSeek upstream can write its tool calls as DSML text (issue #929).
+          const dsml = c.message.tool_calls?.length || !c.message.content ? null : parseDsmlToolCalls(c.message.content, offered);
+          if (dsml) {
+            return {
+              index: c.index,
+              message: { role: 'assistant' as const, content: dsml.content, tool_calls: dsml.toolCalls },
+              finish_reason: 'tool_calls',
+            };
+          }
+          return {
+            index: c.index,
+            message: {
+              role: 'assistant' as const,
+              content: c.message.content ?? '',
+              ...(c.message.tool_calls ? { tool_calls: c.message.tool_calls } : {}),
+            },
+            finish_reason: c.finish_reason,
+          };
+        }),
         usage: {
           prompt_tokens: data.usage.prompt_tokens,
           completion_tokens: data.usage.completion_tokens,
