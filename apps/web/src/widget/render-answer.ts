@@ -1,10 +1,11 @@
 /**
- * Inline tokens: **bold**, `code`, [label](https://…), [label](mailto:name@host) and bare
- * http(s) URLs. A markdown link to any other scheme (`javascript:`, `data:`) does not match,
- * so it stays plain text. A mailto address may hold no colon, so no scheme can follow it.
+ * Inline tokens: **bold**, `code`, [label](https://…), [label](mailto:name@host),
+ * [label](tel:+15035550142) and bare http(s) URLs. A markdown link to any other scheme
+ * (`javascript:`, `data:`) does not match, so it stays plain text. A mailto address may hold
+ * no colon, and a tel: number only digits, dashes and a leading `+`, so no scheme can follow.
  */
 const INLINE =
-  /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\((?:https?:\/\/[^\s)]+|mailto:[^\s():@]+@[^\s():@]+)\)|https?:\/\/[^\s<>"']+)/g;
+  /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\((?:https?:\/\/[^\s)]+|mailto:[^\s():@]+@[^\s():@]+|tel:\+?[\d-]+)\)|https?:\/\/[^\s<>"']+)/g;
 /**
  * A fenced code block: a line starting with three backticks (and an optional language), up
  * to a line that is only three backticks, or to the end of the text while an answer is
@@ -20,7 +21,7 @@ const TRAILING = /[.,;:!?)\]]+$/;
  * The answer comes from a model that may have read untrusted documents, so it is never
  * parsed as HTML: every piece of text goes in as a text node, and the only elements made
  * are `p`, `br`, `ul`/`ol`/`li`, `pre`, `strong`, `code` and `a`. A link's `href` is http(s), opened
- * in a new tab with `rel="noopener noreferrer"`, or a `mailto:` address.
+ * in a new tab with `rel="noopener noreferrer"`, a `mailto:` address or a `tel:` number.
  *
  * A fenced code block (three backticks) becomes one `pre` block that keeps its blank lines and
  * indentation; a fence still open at the end of the text runs to the end, so a streaming
@@ -88,6 +89,10 @@ function list(doc: Document, tag: 'ul' | 'ol', items: string[]): HTMLElement {
   return el;
 }
 
+/**
+ * Appends a line's inline tokens. Text inside `**bold**` goes through the same pass, so a link
+ * or code in bold still renders; it can hold no `*`, so bold never nests.
+ */
 function appendInline(doc: Document, parent: HTMLElement, text: string): void {
   let last = 0;
   for (const m of text.matchAll(INLINE)) {
@@ -97,7 +102,7 @@ function appendInline(doc: Document, parent: HTMLElement, text: string): void {
     last = at + token.length;
     if (token.startsWith('**')) {
       const strong = doc.createElement('strong');
-      strong.textContent = token.slice(2, -2);
+      appendInline(doc, strong, token.slice(2, -2));
       parent.appendChild(strong);
     } else if (token.startsWith('`')) {
       const code = doc.createElement('code');
@@ -120,7 +125,7 @@ function link(doc: Document, href: string, label: string): HTMLAnchorElement {
   const a = doc.createElement('a');
   a.href = href;
   a.textContent = label;
-  if (href.startsWith('mailto:')) return a;
+  if (href.startsWith('mailto:') || href.startsWith('tel:')) return a;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   return a;

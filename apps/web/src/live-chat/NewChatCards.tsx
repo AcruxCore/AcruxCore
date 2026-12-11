@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { usePresence, useTakeChat } from '@/api/live-chat';
 import type { ChatListItem, LiveChatEvent } from '@/api/live-chat';
 import { useAuth } from '@/auth/AuthContext';
+import { useWidgetPreviewOpen } from '@/agents/widget-preview-open';
 import { Button } from '@/ui';
 import { playChatSound } from './chat-sound';
 import { waitedFor } from './chat-time';
@@ -11,6 +12,12 @@ import { takeErrorMessage } from './take-error';
 import { useLiveChatEnabled } from './useLiveChatEnabled';
 import { useLiveChatEvents } from './useLiveChatEvents';
 import { useWaitingChats } from './useWaitingChats';
+
+/**
+ * Right offset while a widget preview is open: the widget's panel (370px wide, 20px from the
+ * edge) plus a 16px gap, so neither its chat button nor its panel covers a card's buttons.
+ */
+const BESIDE_PREVIEW = 'right-[406px]';
 
 /** Path of the Live chat page, where the cards would only repeat its Waiting list. */
 const LIVE_CHAT_PATH = '/live-chat';
@@ -59,6 +66,7 @@ function Cards() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [taking, setTaking] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const previewOpen = useWidgetPreviewOpen();
   const available = useRef(false);
   available.current = presence.data?.me.available ?? false;
 
@@ -113,7 +121,7 @@ function Cards() {
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex max-h-[calc(100vh-6rem)] w-80 flex-col-reverse gap-2 overflow-y-auto" aria-label="New chats">
+    <div className={`pointer-events-none fixed bottom-4 ${previewOpen ? BESIDE_PREVIEW : 'right-4'} z-50 flex max-h-[calc(100vh-6rem)] w-80 flex-col-reverse gap-2 overflow-y-auto`} aria-label="New chats">
       {cards.map(({ chat: c, error }) => (
         <div
           key={waitKey(c)}

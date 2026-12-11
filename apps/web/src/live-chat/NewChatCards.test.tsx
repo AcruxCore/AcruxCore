@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatListItem } from '@/api/live-chat';
+import { WidgetPreview } from '@/agents/WidgetPreview';
 import { NewChatCards } from './NewChatCards';
 
 vi.mock('@/auth/AuthContext', () => ({
@@ -40,6 +41,7 @@ interface Setup {
   take?: () => Response;
   events?: () => Response | Promise<Response>;
   path?: string;
+  preview?: boolean;
 }
 
 function Where() {
@@ -47,8 +49,10 @@ function Where() {
   return <p data-testid="where">{loc.pathname + loc.search}</p>;
 }
 
-function setup({ waiting = [chat('h1'), chat('h2', { agentName: 'Sales bot', reason: 'Pricing question', lastVisitorMessage: 'Is there a discount?' })], take, events, path = '/prompts' }: Setup = {}) {
+function setup({ waiting = [chat('h1'), chat('h2', { agentName: 'Sales bot', reason: 'Pricing question', lastVisitorMessage: 'Is there a discount?' })], take, events, path = '/prompts', preview = false }: Setup = {}) {
   const calls: string[] = [];
+  // jsdom has no CSS.escape, which the preview's cleanup uses.
+  if (preview) vi.stubGlobal('CSS', { escape: (v: string) => v });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -71,6 +75,7 @@ function setup({ waiting = [chat('h1'), chat('h2', { agentName: 'Sales bot', rea
             element={
               <>
                 <NewChatCards />
+                {preview && <WidgetPreview publicId="pub1" />}
                 <Where />
               </>
             }
@@ -89,6 +94,20 @@ afterEach(() => {
 });
 
 describe('NewChatCards', () => {
+  it('moves left of the widget preview, which sits in the same corner, while the preview is open (issue #960)', async () => {
+    setup({ preview: true });
+    await screen.findAllByTestId('new-chat-card');
+    const stack = screen.getByLabelText('New chats');
+    expect(stack.className).toContain('right-[406px]');
+    expect(stack.className).not.toContain('right-4');
+  });
+
+  it('sits in the bottom-right corner when no widget preview is open', async () => {
+    setup();
+    await screen.findAllByTestId('new-chat-card');
+    expect(screen.getByLabelText('New chats').className).toContain('right-4');
+  });
+
   it('shows one card per waiting chat with the agent, reason, last message and wait time', async () => {
     setup();
     const cards = await screen.findAllByTestId('new-chat-card');

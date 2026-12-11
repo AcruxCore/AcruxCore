@@ -47,6 +47,17 @@ describe('renderAnswer', () => {
     expect(div.querySelector('a')).toBeNull();
   });
 
+  it('links a markdown tel: link, also inside bold text, without opening a new tab', () => {
+    const a = html('Call **[+1 (503) 555-0142](tel:+15035550142)** today.').querySelector('strong a')!;
+    expect(a.getAttribute('href')).toBe('tel:+15035550142');
+    expect(a.textContent).toBe('+1 (503) 555-0142');
+    expect(a.hasAttribute('target')).toBe(false);
+  });
+
+  it('makes no link for a tel: target holding anything but a number', () => {
+    expect(html('[x](tel:javascript:alert(1))').querySelector('a')).toBeNull();
+  });
+
   it('renders bold and inline code', () => {
     const div = html('It is **30 days** with code `REFUND30`.');
     expect(div.querySelector('strong')!.textContent).toBe('30 days');
@@ -89,5 +100,19 @@ describe('renderAnswer', () => {
     const div = html('```html\n<script>alert(1)</script>\n```');
     expect(div.querySelector('script')).toBeNull();
     expect(div.querySelector('pre > code')!.textContent).toBe('<script>alert(1)</script>');
+  });
+
+  it('links a markdown link inside bold text, keeping it bold (issue #904)', () => {
+    const div = html('Email **[support@acruxcore.com](mailto:support@acruxcore.com)** now.');
+    const a = div.querySelector('strong a');
+    expect(a?.getAttribute('href')).toBe('mailto:support@acruxcore.com');
+    expect(a?.textContent).toBe('support@acruxcore.com');
+    expect(div.textContent).toBe('Email support@acruxcore.com now.');
+  });
+
+  it('keeps a javascript: link inside bold text as plain bold text', () => {
+    const div = html('**[x](javascript:alert(1))**');
+    expect(div.querySelector('a')).toBeNull();
+    expect(div.querySelector('strong')!.textContent).toBe('[x](javascript:alert(1))');
   });
 });
