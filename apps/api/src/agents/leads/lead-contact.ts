@@ -88,3 +88,19 @@ export function findTypedPhone(phone: string, messages: string[]): string | null
   // The visitor's exact form wins over a differently prefixed one typed elsewhere.
   return typed.find((t) => t === phone) ?? typed.find((t) => samePhone(t, phone)) ?? null;
 }
+
+/**
+ * Splits the one `contact` value that an "email or phone" agent's tool takes (issue #959)
+ * into the address and the number in it. A visitor who gave both may have both passed, in
+ * any order and with any words around them.
+ *
+ * @param raw - The contact as the model passed it.
+ * @returns The first address-shaped run, without trailing sentence punctuation, and the
+ *   first number-shaped run outside it; each null when absent. Neither is validated here.
+ */
+export function splitContact(raw: string): { email: string | null; phone: string | null } {
+  const email = raw.match(EMAIL_TOKEN)?.[0]?.replace(/[.!?]+$/, '') ?? null;
+  const rest = raw.replace(EMAIL_TOKEN, ' ');
+  const phone = rest.match(PHONE_TOKEN)?.[0] ?? null;
+  return { email, phone };
+}

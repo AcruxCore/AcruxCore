@@ -11,7 +11,7 @@ export const MAX_LEAD_FIELDS = 5;
 export const MAX_LEADS_PER_SCOPE = 3;
 
 /** Parameter names the tool always owns, so a custom field may not take them. */
-export const RESERVED_LEAD_KEYS = ['email', 'phone', 'name', 'topic', 'handoff'] as const;
+export const RESERVED_LEAD_KEYS = ['email', 'phone', 'contact', 'name', 'topic', 'handoff'] as const;
 
 /** Longest `name` kept; longer text is cut, not refused. */
 export const MAX_LEAD_NAME_CHARS = 200;

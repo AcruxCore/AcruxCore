@@ -201,6 +201,13 @@ describe('POST /api/v1/website-setup', () => {
     expect(prompt.name).toBe(`${host} assistant`);
     const production = (await a.agent.get('/api/v1/prompt-versions').query({ name: prompt.name, alias: 'production' }).expect(200)).body;
     expect(production.messages).toEqual([{ role: 'system', content: expect.stringContaining(host) }]);
+    // The assistant speaks as the business, never about "the owner of <host>" from outside.
+    const system = String(production.messages[0].content);
+    expect(system).toContain('Speak as the business');
+    expect(system).toContain('not its web address');
+    expect(system).not.toContain('owner of');
+    expect(system.split(host)).toHaveLength(2);
+    expect(system).toContain('If you can take their contact details or pass them to a person, offer that');
 
     const agentRow = (await a.agent.get(`/api/v1/agents/${agentId}`).expect(200)).body;
     expect(agentRow).toMatchObject({ name: `${host} assistant`, promptId, promptAlias: 'production', modelId: freeChat.id });

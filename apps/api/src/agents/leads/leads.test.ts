@@ -149,8 +149,8 @@ describe('the tool the model is offered', () => {
     fake.onChat(() => ({ content: 'hello' }));
     await run(agent, agentId, 'and again');
     tool = offeredTool()!;
-    expect(Object.keys(tool.parameters.properties)).toEqual(['email', 'phone', 'name', 'topic', 'handoff']);
-    expect(tool.parameters.required).toEqual(['topic', 'handoff']);
+    expect(Object.keys(tool.parameters.properties)).toEqual(['contact', 'name', 'topic', 'handoff']);
+    expect(tool.parameters.required).toEqual(['contact', 'topic', 'handoff']);
     expect(tool.description).toContain('email address or phone number');
   });
 
@@ -247,6 +247,7 @@ describe('lead settings', () => {
   it.each([
     ['six fields', { fields: Array.from({ length: 6 }, (_, i) => ({ key: `f${i}`, label: 'L', hint: 'H' })) }, /At most 5/],
     ['a reserved key', { fields: [{ key: 'email', label: 'L', hint: 'H' }] }, /may not be one of/],
+    ['the reserved key contact', { fields: [{ key: 'contact', label: 'L', hint: 'H' }] }, /may not be one of/],
     ['a duplicate key', { fields: [{ key: 'a', label: 'L', hint: 'H' }, { key: 'a', label: 'M', hint: 'H' }] }, /unique/],
     ['a bad key', { fields: [{ key: 'Team Size', label: 'L', hint: 'H' }] }, /lowercase letters/],
     ['an unknown contact', { contact: 'fax' }, /email|phone|either/],
@@ -317,6 +318,42 @@ describe('the Leads tab routes', () => {
     await stranger.agent.patch(`/api/v1/agents/${agentId}/leads/${lead.id}`).send({ status: 'closed' }).expect(404);
     await stranger.agent.delete(`/api/v1/agents/${agentId}/leads/${lead.id}`).expect(404);
     expect(await prisma.agentLead.findUnique({ where: { id: lead.id } })).not.toBeNull();
+  });
+});
+
+describe('"email or phone" takes one required contact (issue #959)', () => {
+  const either = { leadCapture: true, leadSettings: { contact: 'either', fields: [] } };
+
+  it('saves a phone number passed in contact, as the visitor typed it', async () => {
+    const { agent, agentId } = await arrange(either);
+    scriptCapture({ contact: '(503) 555-0199', name: 'Dana', topic: 'Wants a call back about a repair', handoff: true });
+    await run(agent, agentId, "Sure, I'm Dana, my phone is (503) 555-0199.");
+    expect(toolResult()).toMatchObject({ saved: true });
+    expect(await prisma.agentLead.findFirstOrThrow({ where: { agentId } })).toMatchObject({ phone: '5035550199', email: null, name: 'Dana' });
+  });
+
+  it('saves both when the visitor gave an email and a phone number in one contact', async () => {
+    const { agent, agentId } = await arrange(either);
+    scriptCapture({ contact: 'ali@acme.io, 0300 1234567', topic: 'Wants a demo', handoff: false });
+    await run(agent, agentId, 'Mail ali@acme.io or call 0300 1234567');
+    expect(toolResult()).toMatchObject({ saved: true });
+    expect(await prisma.agentLead.findFirstOrThrow({ where: { agentId } })).toMatchObject({ email: 'ali@acme.io', phone: '03001234567' });
+  });
+
+  it('refuses a contact that is neither, and says to pass it in contact', async () => {
+    const { agent, agentId } = await arrange(either);
+    scriptCapture({ contact: 'Dana', topic: 'x', handoff: true });
+    await run(agent, agentId, "I'm Dana, get me a person");
+    expect(String(toolResult()['error'])).toBe(
+      '"Dana" is not an email address or phone number. Ask the visitor for their email address or phone number, then call capture_lead again with it in contact.',
+    );
+    fake.reset();
+    scriptCapture({ topic: 'x', handoff: true });
+    await run(agent, agentId, 'get me a person');
+    expect(String(toolResult()['error'])).toBe(
+      'No email address or phone number was given. Ask the visitor for their email address or phone number, then call capture_lead again with it in contact.',
+    );
+    expect(await prisma.agentLead.count({ where: { agentId } })).toBe(0);
   });
 });
 

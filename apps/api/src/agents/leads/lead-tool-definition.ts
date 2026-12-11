@@ -11,9 +11,10 @@ const CONTACT_WORDS: Record<LeadContact, string> = {
 /**
  * Builds the `capture_lead` function the model sees, from an agent's lead settings.
  *
- * The contact method decides which of `email` and `phone` exist and which is required.
- * With `either`, neither is listed as required (JSON Schema cannot say "one of"); the server
- * checks for one when the tool is called. Each custom field becomes a string parameter named
+ * The contact method decides the one required contact parameter: `email`, `phone`, or for
+ * `either` a single `contact` that the server splits into an address and a number. Two optional
+ * fields under `either` (JSON Schema cannot say "one of") let a small model leave both out
+ * (issue #959). Each custom field becomes a string parameter named
  * by its key and described by its hint. Nothing here goes into the team's prompt.
  *
  * When the same run also offers `request_human`, the description sends a visitor who wants a
@@ -29,14 +30,15 @@ export function leadToolDefinition(settings: LeadSettings, opts: { liveChat?: bo
   const properties: Record<string, { type: string; description: string }> = {};
   const required: string[] = [];
 
-  if (settings.contact !== 'phone') {
-    properties['email'] = { type: 'string', description: 'The email address exactly as the visitor typed it.' };
+  if (settings.contact === 'either') {
+    properties['contact'] = {
+      type: 'string',
+      description: "The visitor's email address or phone number, exactly as they typed it. If they gave both, include both.",
+    };
+  } else {
+    properties[settings.contact] = { type: 'string', description: `The ${contact} exactly as the visitor typed it.` };
   }
-  if (settings.contact !== 'email') {
-    properties['phone'] = { type: 'string', description: 'The phone number exactly as the visitor typed it.' };
-  }
-  if (settings.contact === 'email') required.push('email');
-  if (settings.contact === 'phone') required.push('phone');
+  required.push(settings.contact === 'either' ? 'contact' : settings.contact);
 
   properties['name'] = { type: 'string', description: "The visitor's name, if they gave it." };
   properties['topic'] = { type: 'string', description: 'One sentence on what the visitor needs.' };
@@ -44,6 +46,9 @@ export function leadToolDefinition(settings: LeadSettings, opts: { liveChat?: bo
   required.push('topic', 'handoff');
 
   for (const f of settings.fields) {
+    // `contact` became reserved with issue #959; a field saved under it before then reads the
+    // contact the tool already asks for rather than replacing it.
+    if (Object.hasOwn(properties, f.key)) continue;
     properties[f.key] = { type: 'string', description: f.hint };
     if (f.required) required.push(f.key);
   }

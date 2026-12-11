@@ -1,5 +1,5 @@
 /** Parameter names the `capture_lead` tool owns; a custom field may not take them. */
-export const RESERVED_LEAD_KEYS = ['email', 'phone', 'name', 'topic', 'handoff'];
+export const RESERVED_LEAD_KEYS = ['email', 'phone', 'contact', 'name', 'topic', 'handoff'];
 
 /** Most custom fields one agent may ask for. */
 export const MAX_LEAD_FIELDS = 5;

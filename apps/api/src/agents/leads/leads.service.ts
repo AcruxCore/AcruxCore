@@ -4,7 +4,7 @@ import { NotFoundError, ValidationError } from '../../shared/errors';
 import { appLink } from '../../email/email.service';
 import { notify } from '../../notifications/notify';
 import { MembersRepository } from '../../teams/members/members.repository';
-import { emailAppearsIn, findTypedPhone, normalizeEmail, normalizePhone } from './lead-contact';
+import { emailAppearsIn, findTypedPhone, normalizeEmail, normalizePhone, splitContact } from './lead-contact';
 import { AgentsRepository } from '../agents.repository';
 import { decodeLeadCursor, encodeLeadCursor } from './lead-cursor';
 import { LeadsRepository } from './leads.repository';
@@ -71,7 +71,9 @@ export class LeadsService {
    * Handles one `capture_lead` call. Never throws for a bad call: the failure goes back to
    * the model as an error naming what to ask the visitor for, so it can ask again.
    *
-   * Checks, in order: the contact the settings require is present, it is a valid email or
+   * With `either`, the address and number are read out of `contact` (and `email` or `phone`,
+   * if the model sent them anyway). Checks, in order: the contact the settings require is
+   * present, it is a valid email or
    * phone number, it appears in one of the visitor's own messages, every required custom
    * field is present. Then text is cut to length and unknown parameters are dropped. An
    * `eval` run stops there and reports success without saving or alerting.
@@ -83,12 +85,21 @@ export class LeadsService {
    * @throws Only for a database failure, which the runner hands to the model as an error.
    */
   async capture(ctx: LeadCallContext, settings: LeadSettings, args: Record<string, unknown>): Promise<LeadCallResult> {
-    const rawEmail = settings.contact !== 'phone' ? text(args['email'], 400) : null;
-    const rawPhone = settings.contact !== 'email' ? text(args['phone'], 100) : null;
+    let rawEmail = settings.contact !== 'phone' ? text(args['email'], 400) : null;
+    let rawPhone = settings.contact !== 'email' ? text(args['phone'], 100) : null;
+    const param = settings.contact === 'either' ? 'contact' : settings.contact;
     const want = settings.contact === 'either' ? 'email address or phone number' : settings.contact === 'email' ? 'email address' : 'phone number';
-    if (!rawEmail && !rawPhone) {
-      return { ok: false, error: `No ${want} was given. Ask the visitor for their ${want}, then call ${LEAD_TOOL_NAME} again.` };
+    const askAgain = `Ask the visitor for their ${want}, then call ${LEAD_TOOL_NAME} again with it in ${param}.`;
+    // "Email or phone" offers one required `contact` (issue #959): a small model left an optional
+    // `phone` out even after being told to add it. `email` and `phone`, if sent anyway, still count.
+    const contact = settings.contact === 'either' ? text(args['contact'], 500) : null;
+    if (contact) {
+      const split = splitContact(contact);
+      if (!split.email && !split.phone) return { ok: false, error: `"${contact}" is not an ${want}. ${askAgain}` };
+      rawEmail ??= split.email;
+      rawPhone ??= split.phone;
     }
+    if (!rawEmail && !rawPhone) return { ok: false, error: `No ${want} was given. ${askAgain}` };
 
     const emailCheck = rawEmail ? checkEmail(rawEmail, ctx.visitorMessages) : null;
     const phoneCheck = rawPhone ? checkPhone(rawPhone, ctx.visitorMessages) : null;

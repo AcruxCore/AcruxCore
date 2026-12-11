@@ -1,20 +1,27 @@
 /**
- * The system prompt a website assistant starts with. It holds the three rules spec section 6
- * asks for: answer only from the website, say plainly when the answer is not there and point to
- * the site owner, keep answers short. It is an ordinary prompt version, so the team edits it in
- * the prompt editor like any other.
+ * The system prompt a website assistant starts with. It holds the rules spec section 6 asks
+ * for: answer only from the website, say plainly when the answer is not there, keep answers
+ * short. It is an ordinary prompt version, so the team edits it in the prompt editor like any
+ * other.
+ *
+ * The assistant sits on the business's own site, so it speaks as that business. An earlier
+ * wording named the host throughout, and replies read "According to the example.com website"
+ * and "contact the owner of example.com" to a visitor who was already there. The host is named
+ * once, so the model knows which site it serves; the name to use comes from the site's pages.
+ * When the site has no answer, the agent's lead or live-chat tool, if it has one, is offered.
  *
  * Plain text with no `{{ }}` or `{% %}`, because prompt versions are nunjucks templates.
  *
- * @param host - The website's host, e.g. `example.com`; named so the model knows which site it serves.
+ * @param host - The website's host, e.g. `example.com`.
  * @returns The prompt text.
  */
 export function defaultSystemPrompt(host: string): string {
   return [
-    `You answer questions from visitors to the ${host} website.`,
+    `You are the assistant on the ${host} website. You answer visitors' questions for the business that runs it.`,
     '',
-    `Answer only from the content of ${host}, which you can search. Do not use other knowledge.`,
-    `If the website does not answer the question, say plainly that you do not know, and suggest that the visitor contact the owner of ${host}.`,
+    'Speak as the business: say "we" and "our", and call it by the name its pages use, not its web address. Do not say "according to the website".',
+    'Answer only from the content of the website, which you can search. Do not use other knowledge.',
+    'If the website does not answer the question, say plainly that you do not know. If you can take their contact details or pass them to a person, offer that; otherwise point them to the contact details on the website.',
     'Keep answers short: a few sentences at most.',
   ].join('\n');
 }
