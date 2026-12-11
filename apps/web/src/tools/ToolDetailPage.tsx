@@ -16,6 +16,7 @@ import { parseAliasVersionInput, toolStatus } from './catalog';
 import { CommitVersionDialog } from './CommitVersionDialog';
 import { ToolSettingsDialog } from './ToolSettingsDialog';
 import { ToolAuditTab } from './audit/ToolAuditTab';
+import { ToolTestPanel } from './ToolTestPanel';
 
 const TABS: TabItem[] = [
   { value: 'versions', label: 'Versions' },
@@ -275,6 +276,16 @@ export function ToolDetailPage() {
                 ))}
               </ul>
             </>
+          )}
+
+          {canWrite && versionNumbers.length > 0 && (
+            <ToolTestPanel
+              // Remount on a new default so a freshly promoted production version is what opens.
+              key={liveVersion?.versionNumber ?? versionNumbers[0]}
+              toolId={id}
+              versionNumbers={versionNumbers}
+              defaultVersion={liveVersion?.versionNumber ?? versionNumbers[0]!}
+            />
           )}
 
           {canWrite && versionNumbers.length > 0 && (

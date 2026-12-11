@@ -1713,6 +1713,10 @@ export interface ExecuteResult {
   status: number;
   latencyMs: number;
   toolVersionId: string;
+  /** Present when the call counts as failed: a 4xx/5xx, `failureWhen`, or a result-schema error. */
+  error?: { type: string; message: string };
+  /** Present when a check fired but the call still counts as a success (result-schema `warn`). */
+  warning?: { type: string; message: string };
 }
 
 // ── Secrets (TC4) ────────────────────────────────────────────────────────────

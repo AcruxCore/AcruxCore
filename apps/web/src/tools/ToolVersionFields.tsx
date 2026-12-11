@@ -5,6 +5,7 @@ import type { ParamRow, ParamType } from './param-schema';
 import { PARAM_TYPES, builderAvailability, rowsToSchema, schemaRejectsUnknown, schemaToRows } from './param-schema';
 import type { VersionFormField, VersionFormState } from './version-form';
 import { EMPTY_SCHEMA_TEXT, HTTP_METHODS, advancedSectionOpen } from './version-form';
+import { urlArgumentHint } from './test-request';
 
 /** One editable name/value row (used for both headers and query params). */
 interface KeyValueRowsProps {
@@ -175,6 +176,11 @@ export function ToolVersionFields({ form, onChange, error }: ToolVersionFieldsPr
   // not touched the toggle, so the section follows whether the version has anything in it.
   const [advancedOverride, setAdvancedOverride] = useState<boolean | null>(null);
   const advancedOpen = advancedSectionOpen(advancedOverride, form);
+  // In JSON mode the builder rows can be stale, so read the names off the schema text.
+  const urlHint = useMemo(
+    () => urlArgumentHint(form.schemaMode === 'builder' ? form.paramRows : (schemaToRows(safeParse(form.schemaText)) ?? [])),
+    [form.schemaMode, form.paramRows, form.schemaText],
+  );
 
   /** Switch to raw-JSON mode, seeding it from the current builder rows. */
   function switchToJson() {
@@ -328,7 +334,7 @@ export function ToolVersionFields({ form, onChange, error }: ToolVersionFieldsPr
             {/* A real, reachable host. The URL is DNS-resolved at commit time and a host
                 that does not exist is rejected, so a placeholder like api.example.com sent
                 anyone who copied it straight into a rejection on their first tool. */}
-            <Field label="URL" htmlFor="cv-url" className="flex-1">
+            <Field label="URL" htmlFor="cv-url" className="flex-1" hint={urlHint}>
               <Input
                 id="cv-url"
                 value={form.url}

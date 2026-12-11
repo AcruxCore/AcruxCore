@@ -120,4 +120,29 @@ describe('ToolDetailPage', () => {
 
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/aliases'))).toBe(false);
   });
+
+  it('offers a Test request on the version production points at', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/v1/auth/me') return fakeResponse(ME);
+      if (url === '/api/v1/tools/tool-1') return fakeResponse(TOOL);
+      if (url === '/api/v1/tools/tool-1/versions/2') {
+        return fakeResponse({
+          ...VERSIONS[0],
+          parametersSchema: { type: 'object', properties: { city: { type: 'string' } } },
+          executor: { type: 'http', method: 'GET', url: 'https://api.example.com/{{arg.city}}' },
+        });
+      }
+      if (url.startsWith('/api/v1/tools/tool-1/versions')) {
+        return fakeResponse({ data: VERSIONS, total: 2, page: 1, limit: 100 });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderPage();
+
+    expect(await screen.findByLabelText('city')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send test request' })).toBeTruthy();
+    expect((screen.getByLabelText('Version to test') as HTMLSelectElement).value).toBe('2');
+  });
 });
