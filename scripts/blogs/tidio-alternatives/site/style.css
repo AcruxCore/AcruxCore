@@ -1,0 +1,4 @@
+body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px;line-height:1.5;color:#222}
+.notice{font-size:13px;color:#555;background:#f3f3f3;padding:6px 10px;border-radius:4px}
+nav a{margin-right:10px;font-size:14px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 10px;text-align:left}
+footer{margin-top:32px;font-size:13px;color:#555;border-top:1px solid #ddd;padding-top:8px}

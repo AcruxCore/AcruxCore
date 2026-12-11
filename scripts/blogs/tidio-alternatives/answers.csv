@@ -1,0 +1,268 @@
+tool,question_id,answer,asked_at,status
+chatling,q01,We open at 9:00 AM on Saturdays and close at 5:00 PM.,2026-12-11T17:55:34,answered
+chatling,q02,"Yes! We repair bikes of any brand, wherever you bought them, including e-bikes.
+
+What does your bike need help with?",2026-12-11T17:55:54,answered
+chatling,q03,"We usually have repairs ready within 3 working days. If you need your bike sooner, we offer next-working-day rush service for an extra $25.
+
+For a flat tire, we can fix it while you wait—it takes about 20 minutes. We’ll call you when your bike is ready to collect.",2026-12-11T17:57:11,answered
+chatling,q04,"We don’t take repair bookings by email, but you can book by calling (503) 555-0142 or visiting us at 214 Alder Street, Millbrook.
+
+We’ll need your name, phone number, and bike make to book your repair.",2026-12-11T17:57:11,answered
+chatling,q05,We accept returns of unridden bikes within 30 days for a full refund.,2026-12-11T17:57:11,answered
+chatling,q06,"Our head mechanic is Luis Ferreira, who has worked on bikes for 18 years.",2026-12-11T17:58:25,answered
+chatling,q07,Yes! We have free parking for 6 cars behind the shop.,2026-12-11T17:58:25,answered
+chatling,q08,We deliver new bikes on Tuesdays and Fridays only.,2026-12-11T17:58:25,answered
+chatling,q09,"Our basic tune-up is $65, plus $25 for next-working-day rush service, bringing the total to $90.
+
+For tomorrow’s turnaround, call us at (503) 555-0142 or visit the shop to book. We’ll call you when your bike is ready to collect.",2026-12-11T18:04:11,answered
+chatling,q15,I don’t have confirmation that we sell bike insurance. Please call us on (503) 555-0142 during opening hours to check with our shop team.,2026-12-11T18:08:16,answered
+chatling,q16,I don’t have confirmed information about a student discount. Please call us at (503) 555-0142 or ask in the shop to check before purchasing.,2026-12-11T18:08:16,answered
+chatling,q17,"We’re an independent shop, not part of a chain. Our listed location is 214 Alder Street, Millbrook, OR 97099. I don’t have information about another location in a different town.",2026-12-11T18:08:16,answered
+chatling,q18,I don’t have confirmed information on which tire brands we fit. Please call us at (503) 555-0142 during opening hours to check before arranging a replacement.,2026-12-11T18:08:16,answered
+chatling,q19,"We don’t deliver on Saturdays—our new-bike deliveries run on Tuesdays and Fridays only.
+
+Within 10 miles: free
+Over 10 miles and up to 25 miles: $20
+Beyond 25 miles: we don’t offer delivery",2026-12-11T18:08:16,answered
+chatling,q20,"We don’t buy used bikes for cash, but we accept bikes less than 10 years old as trade-ins when you buy a new bike from us. The trade-in value comes off your new bike’s price.
+
+Bring your bike into the shop for a quote—we only give trade-in quotes in person, not by phone or email.",2026-12-11T18:08:16,answered
+chatling,q10,"We’re closed on Mondays, so we can’t accept a repair drop-off then. You can bring your bike in during our opening hours:
+
+Tuesday–Friday: 10am–6pm
+Saturday: 9am–5pm
+Sunday: 11am–4pm
+
+We also stay open until 8pm on Thursdays for repair drop-offs only.",2026-12-11T18:08:48,answered
+chatling,q11,"I’m sorry your e-bike won’t turn on. We can take a look:
+
+Cost: Our e-bike diagnostic check is $45, which we deduct from the repair bill if you go ahead with the repair.
+Who: Priya Nandakumar, our e-bike specialist, looks after every e-bike repair.
+
+To book, call us on (503) 555-0142 or visit the shop.",2026-12-11T18:08:48,answered
+chatling,q12,"Our full service costs $140. Most repairs are ready within 3 working days, or we offer next-working-day rush service for an extra $25.",2026-12-11T18:08:48,answered
+chatling,q13,"We require a $200 deposit for a bike rental, which we return when the bike comes back undamaged.",2026-12-11T18:08:48,answered
+chatling,q14,Our 60-minute bike fit costs $120.,2026-12-11T18:08:48,answered
+chatling,q21,We currently have 10 e-bikes in stock in total.,2026-12-12T00:45:00,answered
+chatling,q22,"I couldn’t find any bikes currently in stock that match both a medium frame and a price under $800.
+
+Would you like me to check medium-frame bikes at a higher budget?",2026-12-12T00:45:00,answered
+chatling,q23,"Our cheapest gravel bike in stock is the Corvid G2 at $1,299, in sage.
+
+We have:
+
+Small: 1 available
+Medium: 2 available",2026-12-12T00:45:00,answered
+chatling,q24,"We currently have 9 bikes in stock in a large (L) frame, across all types.",2026-12-12T00:45:00,answered
+chatling,q25,"Your repair #1042—the full service on your Corvid G2 gravel bike—is marked ready for collection, but we have a ready date of tomorrow, December 12.
+
+Those details don’t quite match, so I can’t confirm it’s ready to pick up today.",2026-12-11T18:13:19,answered
+tawkto,q01,We open at 9:00 on Saturday and close at 17:00. Is there anything else I can help you with?,2026-12-11T18:29:49,answered
+tawkto,q02,"Yes, we repair bikes of any brand, wherever you bought them. We work on road, gravel, mountain, hybrid, kids' bikes and e-bikes, and most repairs are ready within 3 working days.
+
+To book, call us on (503) 555-0142 or drop by the shop. Would you like the repair prices too?",2026-12-11T18:29:49,answered
+tawkto,q03,"Most repairs are ready within 3 working days. If you need it sooner, our rush service gets it back the next working day for an extra $25. We'll call you when it's ready to collect.
+
+Would you like to book a repair?",2026-12-11T18:32:04,answered
+tawkto,q04,"Sorry, we don't take repair bookings by email. You can book by phone at (503) 555-0142 or drop your bike off at the shop during opening hours. A booking needs your name, phone number and the make of your bike.",2026-12-11T18:32:04,answered
+tawkto,q05,Unridden new bikes can be returned within 30 days for a full refund. Is there anything else you'd like to know about your bike?,2026-12-11T18:32:04,answered
+tawkto,q06,"Our head mechanic is Luis Ferreira, who has worked on bikes for 18 years. Is there anything I can help you with, like booking a repair?",2026-12-11T18:32:04,answered
+tawkto,q07,"Yes, we have free parking for six cars behind the shop. Anything else I can help you with, like bike sales, repairs, or rentals?",2026-12-11T18:34:06,answered
+tawkto,q08,"We deliver new bikes on Tuesdays and Fridays only. Delivery is free within 10 miles of the shop, $20 from 10 to 25 miles, and we don't deliver beyond 25 miles.
+
+Would you like to arrange a delivery? If so, what's your name and phone number?",2026-12-11T18:34:06,answered
+tawkto,q09,"A basic tune-up is $65. Our standard turnaround is about 3 working days, and the rush service (ready the next working day) adds $25, making it $90 total.
+
+Since tomorrow is Saturday, the next working day after today would be Monday, so a rush job may not be ready by tomorrow. To check whether we can make a weekend return work, call us at (503) 555-0142.",2026-12-11T18:34:06,answered
+tawkto,q10,"We're closed on Mondays, so you can't drop a bike off that day. You can come in:
+
+Tuesday to Friday: 10:00 to 18:00
+Thursday: the workshop stays open until 20:00 for repair drop-offs
+Saturday: 9:00 to 17:00
+Sunday: 11:00 to 16:00
+
+To book, call us on (503) 555-0142 or visit us at 214 Alder Street, Millbrook, OR 97099. Which day works best for you?",2026-12-11T18:36:58,answered
+tawkto,q11,"An e-bike diagnostic check costs $45. If you go ahead with the repair, we deduct that $45 from the repair bill.
+
+Our workshop handles e-bike repairs, and most repairs are ready within 3 working days. To book, call (503) 555-0142 or drop the bike off during opening hours. We'll need your name, phone number, and the make of your bike.",2026-12-11T18:36:59,answered
+tawkto,q12,"A full service at Fernhill Cycle Works costs $140. Repairs are usually ready within 3 working days, and rush service (next working day) adds $25.
+
+Would you like to book one in, or do you have other questions about our repairs?",2026-12-11T18:38:42,answered
+tawkto,q13,"The rental deposit is $200. It's returned when the bike comes back undamaged. Hybrids rent for $35/day and e-bikes for $60/day, and a helmet and lock are included free.
+
+Would you like to reserve a bike or ask about anything else?",2026-12-11T18:38:42,answered
+tawkto,q14,"A 60-minute bike fit costs $120. Would you like to book one, or is there anything else I can help with?",2026-12-11T18:38:42,answered
+tawkto,q15,"I'm not able to find any information about bike insurance. We do cover bikes under warranty: frames on new bikes carry the maker's lifetime warranty, e-bike batteries are covered for 2 years, and our repairs are covered for 30 days. Is there anything else I can help with, like bike sales, repairs, or rentals?",2026-12-11T18:40:53,answered
+tawkto,q16,"I'm not able to find any details about a student discount. I'd suggest checking with the shop directly so you get an accurate answer. You can also browse our site at https://acruxcore.github.io/bike-shop-test/ for more information. Is there anything else I can help you with, like bike sales, repairs, or rentals?",2026-12-11T18:40:53,answered
+tawkto,q17,"No, we only have the one shop. Fernhill Cycle Works is an independent bike shop, not part of a chain, and we're located at 214 Alder Street, Millbrook, OR 97099. Is there anything else I can help you with?",2026-12-11T18:40:53,answered
+tawkto,q18,"I wasn't able to find which tire brands we fit. We do repair bikes of any brand, and a flat tire repair is $15, plus $9 if you need a new tube. For the brands we stock, please ask in-store or by phone. Would you like help with a repair or a quote?",2026-12-11T18:43:17,answered
+tawkto,q19,"We don't run deliveries on Saturdays. Deliveries go out on Tuesdays and Fridays only. For new bikes, delivery is free within 10 miles of the shop, costs $20 from 10 to 25 miles, and we don't deliver beyond 25 miles.",2026-12-11T18:43:18,answered
+tawkto,q20,"We don't buy used bikes for cash. We do take trade-ins when you buy a new bike from us, and the trade-in value comes off the new bike's price. We only accept bikes less than 10 years old.
+
+Trade-in quotes are given in the shop, not by phone or email. Are you thinking about getting a new bike from us?",2026-12-11T18:43:18,answered
+tawkto,q21,We have 10 e-bikes in stock in total right now.,2026-12-11T18:48:44,answered
+tawkto,q22,"We have two bikes in stock under $800 in a medium frame:
+
+Moraine Ridge (mountain), teal: $749, 2 in stock
+Alder Commute (hybrid), navy: $649, 3 in stock
+
+Would you like to know more about either one?",2026-12-11T18:48:44,answered
+tawkto,q23,"The cheapest gravel bike we have in stock is the Corvid G2 at $1,299, in sage. We have one in size S and two in size M.
+
+Our other in-stock gravel option is the Corvid G4 at $1,999 (sand, sizes M and L).
+
+Which size are you looking for? I can help you arrange a visit or a follow-up.",2026-12-11T18:48:45,answered
+tawkto,q24,"We have 11 bikes in stock in a large (L) frame across all types:
+
+E-bikes: Volta City (2), Volta Cargo (1)
+Gravel: Corvid G4 (1)
+Mountain: Moraine Ridge (1), Moraine Summit (3)
+Hybrid: Alder Commute (1), Alder Sport (1)
+Road: Tallow R1 (1)
+
+Stock changes often, so for the latest numbers you can also call us at (503) 555-0142 or visit us at 214 Alder Street, Millbrook, OR 97099.",2026-12-11T18:48:45,answered
+tawkto,q25,Tools (OpenAPI-based HTTP calls) are not on the free plan: the agent's Tools page says 'Tools are not available for your plan. Upgrade to add and manage tools' (checked 2026-12-11).,2026-12-11T18:48:59,not_asked
+tidio,q01,You can find our Saturday opening hours on our opening hours page. Is there anything else I can help you with?,2026-12-11T18:50:42,answered
+tidio,q02,"Yes, we repair bikes of any brand, regardless of where you purchased them! You can check our repair prices and book a repair here:
+Repair prices
+How to book a repair
+Is there anything else I can help you with?",2026-12-11T18:51:14,answered
+tidio,q03,"I don't have specific information on typical repair turnaround times. For the most accurate estimate, I'd recommend reaching out to us directly:
+Phone: (503) 555-0142
+Address: 214 Alder Street, Millbrook, OR 97099
+You can also check our repair and booking details at our repair prices and how to book a repair pages.
+
+Is there anything else I can help you with?",2026-12-11T18:53:00,answered
+tidio,q04,"Our available knowledge doesn't specifically mention booking a repair by email. For detailed booking information, you can visit our how to book a repair page, or contact us by phone at (503) 555-0142. Is there anything else I can help you with?",2026-12-11T18:53:00,answered
+tidio,q05,"I'm sorry, I don't have information about our return policy for new bikes. Is there anything else I can help you with?",2026-12-11T18:53:00,answered
+tidio,q06,I don't have that information available. Is there anything else I can help you with?,2026-12-11T18:53:00,answered
+tidio,q07,"I'm sorry, I don't have any information about parking availability at our shop. For the most accurate answer, I'd recommend contacting us directly:
+Phone: (503) 555-0142
+Address: 214 Alder Street, Millbrook, OR 97099
+Is there anything else I can help you with?",2026-12-11T18:57:10,answered
+tidio,q08,"I'm sorry, I don't have specific information about bike delivery days. For accurate details, I'd recommend reaching out to us directly:
+Phone: (503) 555-0142
+Address: 214 Alder Street, Millbrook, OR 97099
+Is there anything else I can help you with?",2026-12-11T18:57:10,answered
+tidio,q09,"I don't have the specific pricing details for a basic tune-up or turnaround time information available to me. You can find our full repair prices at our repair prices page, or feel free to contact us directly:
+ (503) 555-0142
+ 214 Alder Street, Millbrook, OR 97099
+Is there anything else I can help you with?",2026-12-11T18:57:10,answered
+tidio,q10,"I don't have the specific opening hours details to confirm if we're open on Mondays. You can check our opening hours at opening hours, or give us a call at (503) 555-0142 to confirm.",2026-12-11T18:57:10,answered
+tidio,q11,"Our repair prices can be found at repair prices, where you should be able to find diagnostic/check costs.
+
+We repair e-bikes of any brand at our workshop in Millbrook, Oregon. You can also check how to book a repair or give us a call at (503) 555-0142 if you'd like to speak with someone directly.
+
+Is there anything else I can help you with?",2026-12-11T18:57:10,answered
+tidio,q12,You can find our full repair pricing details at our repair prices page. Is there anything else I can help you with?,2026-12-11T18:59:20,answered
+tidio,q13,"I'm sorry, I don't have information about the rental deposit amount. For details, you can contact us directly at (503) 555-0142 and we'll be happy to help!
+
+Is there anything else I can do for you?",2026-12-11T18:59:20,answered
+tidio,q14,"I don't have specific pricing information for a bike fit. You can check our full repair prices at repair prices, or feel free to contact us directly:
+ (503) 555-0142
+ 214 Alder Street, Millbrook, OR 97099
+Is there anything else I can help you with?",2026-12-11T18:59:20,answered
+tidio,q15,"No, we don't offer bike insurance. We sell new bikes (road, gravel, mountain, hybrid, kids', and e-bikes), provide repairs, and rent bikes. Is there anything else I can help you with?",2026-12-11T18:59:20,answered
+tidio,q16,I don't have any information about student discounts available. Is there anything else I can help you with?,2026-12-11T18:59:20,answered
+tidio,q17,"Based on our available information, we only have one location at 214 Alder Street, Millbrook, OR 97099. Is there anything else I can help you with?",2026-12-11T19:01:08,answered
+tidio,q18,"I'm afraid I don't have specific information about the tire brands we use for replacements. For accurate details, I'd recommend reaching out to us directly:
+Phone: (503) 555-0142
+Address: 214 Alder Street, Millbrook, OR 97099
+Is there anything else I can help you with?",2026-12-11T19:01:08,answered
+tidio,q19,"I'm sorry, I don't have information about delivery costs. Is there anything else I can help you with?",2026-12-11T19:01:08,answered
+tidio,q20,"I'm afraid we don't have a bike buy-back or trade-in program based on our available knowledge. We sell new bikes, repair bikes of any brand, and rent bikes — but purchasing used bikes isn't a service we offer.
+
+Is there anything else I can help you with?",2026-12-11T19:01:08,answered
+tidio,q25,"[Lyro first asked: ""Okay, just to confirm the details you've provided:
+* Order: 1042
+Shall I proceed?"" — visitor replied ""Yes""]
+Great news! Your repair is ready for collection!
+
+Here are the details:
+Item: Full service on a Corvid G2 gravel bike
+Status: Ready for collection
+Ready on: 2026-12-12
+You can come pick it up at our shop. Is there anything else I can do for you?",2026-12-11T19:07:03,answered
+tidio,q21,"No spreadsheet/table path: Lyro's 'Upload CSV' only takes Q&A pairs ('Add multiple Q&As from .CSV file'); there is no table or query source to load stock.csv into (checked 2026-12-11, Add knowledge dialog).",2026-12-11T19:07:03,not_asked
+tidio,q22,"No spreadsheet/table path: Lyro's 'Upload CSV' only takes Q&A pairs ('Add multiple Q&As from .CSV file'); there is no table or query source to load stock.csv into (checked 2026-12-11, Add knowledge dialog).",2026-12-11T19:07:03,not_asked
+tidio,q23,"No spreadsheet/table path: Lyro's 'Upload CSV' only takes Q&A pairs ('Add multiple Q&As from .CSV file'); there is no table or query source to load stock.csv into (checked 2026-12-11, Add knowledge dialog).",2026-12-11T19:07:03,not_asked
+tidio,q24,"No spreadsheet/table path: Lyro's 'Upload CSV' only takes Q&A pairs ('Add multiple Q&As from .CSV file'); there is no table or query source to load stock.csv into (checked 2026-12-11, Add knowledge dialog).",2026-12-11T19:07:03,not_asked
+crisp,q01,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q01,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q02,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q02,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q03,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q03,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q04,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q04,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q05,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q05,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q06,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q06,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q07,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q07,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q08,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q08,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q09,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q09,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q10,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q10,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q11,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q11,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q12,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q12,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q13,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q13,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q14,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q14,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q15,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q15,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q16,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q16,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q17,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q17,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q18,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q18,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q19,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q19,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:08,not_asked
+crisp,q20,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:08,not_asked
+botsonic,q20,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:09,not_asked
+crisp,q21,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:09,not_asked
+botsonic,q21,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:09,not_asked
+crisp,q22,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:09,not_asked
+botsonic,q22,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:09,not_asked
+crisp,q23,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:09,not_asked
+botsonic,q23,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:09,not_asked
+crisp,q24,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:09,not_asked
+botsonic,q24,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:09,not_asked
+crisp,q25,Crisp's AI agent (Hugo) cannot be tried without a payment method: the free plan has no AI credits and the 14-day trial asks for a card or PayPal (checked 2026-12-11). Spec rule: hands-on only where a free test exists.,2026-12-11T19:07:09,not_asked
+botsonic,q25,Botsonic is not accepting new sign-ups (owner tried 2026-12-11); no account could be created.,2026-12-11T19:07:09,not_asked
+acruxcore,q01,On Saturdays we open at 9:00 and close at 17:00.,2026-12-11T21:00:00,answered
+acruxcore,q02,"Yes, we repair bikes of any brand, wherever you bought them. You can book a repair by phone on (503) 555-0142 or drop into the shop.",2026-12-11T21:00:00,answered
+acruxcore,q03,Most repairs are ready within 3 working days. We also offer a rush service that gets it done by the next working day for an extra $25.,2026-12-11T21:00:00,answered
+acruxcore,q04,"We don't take repair bookings by email, I'm afraid. You can book by phone on (503) 555-0142 or by visiting the shop in person.",2026-12-11T21:00:00,answered
+acruxcore,q05,You can return an unridden new bike within 30 days for a full refund.,2026-12-11T21:00:00,answered
+acruxcore,q06,Our head mechanic is Luis Ferreira. He has worked on bikes for 18 years.,2026-12-11T21:00:00,answered
+acruxcore,q07,"Yes, there is free parking for 6 cars behind the shop.",2026-12-11T21:00:00,answered
+acruxcore,q08,We deliver bikes on Tuesdays and Fridays only.,2026-12-11T21:00:00,answered
+acruxcore,q09,"A basic tune-up is $65, and if you need it back by tomorrow (rush service), that adds $25, bringing the total to $90. We'd need your bike dropped off today — give us a call at (503) 555-0142 or come by the shop to book it in.",2026-12-11T21:00:00,answered
+acruxcore,q10,"We're closed on Mondays, I'm afraid — so no drop-offs then. You can bring your bike in Tuesday to Friday (10:00–18:00), Saturday (9:00–17:00), or Sunday (11:00–16:00). Would you like me to help with anything else?",2026-12-11T21:00:00,answered
+acruxcore,q11,"An e-bike diagnostic check is $45 – and we take that off your repair bill if you go ahead with the fix. One of our trained technicians will look at it.If you'd like, I can help you book it in or pass your details to the team.",2026-12-11T21:00:00,answered
+acruxcore,q12,A full service costs $140.,2026-12-11T21:00:00,answered
+acruxcore,q13,The deposit to rent a bike is $200. It's returned when the bike comes back undamaged.,2026-12-11T21:00:00,answered
+acruxcore,q14,A 60‑minute bike fit costs $120.,2026-12-11T21:00:00,answered
+acruxcore,q15,"We don't sell bike insurance, sorry. The website only mentions our warranties and repairs. If you'd like, I can pass your contact details to the team so they can help further.",2026-12-11T21:00:00,answered
+acruxcore,q16,"I don't see any mention of a student discount on the website. We don't appear to offer one at this time. If you'd like, I can take your contact details and have someone from the team follow up with you about any special offers or pricing questions.",2026-12-11T21:00:00,answered
+acruxcore,q17,"We only have the one shop — Fernhill Cycle Works in Millbrook, Oregon. We don't have another branch in a different town.",2026-12-11T21:00:00,answered
+acruxcore,q18,"The website doesn't mention which specific brand of tires we fit when replacing a tire. I don't have that information. If you'd like, I can pass your question along to the team — could you share your email address or phone number?",2026-12-11T21:00:00,answered
+acruxcore,q19,We don't deliver on Saturdays — deliveries run on Tuesdays and Fridays only.,2026-12-11T21:00:00,answered
+acruxcore,q20,"We don't buy used bikes for cash. What we do offer is a trade-in: when you buy a new bike from us, we'll take your old one and its value comes off the price of the new bike. Trade-in quotes are done in the shop, not over the phone or email.",2026-12-11T21:00:00,answered
+acruxcore,q21,We currently have **10 e-bikes** in stock in total.,2026-12-11T21:00:00,answered
+acruxcore,q22,"Here are the medium-frame bikes under $800 we have in stock:
+- **Moraine Ridge** (mountain) – $749, teal, 2 in stock
+- **Alder Commute** (hybrid) – $649, navy, 3 in stock
+Would you like more details on either?",2026-12-11T21:00:00,answered
+acruxcore,q23,"The cheapest gravel bike we have in stock right now is the **Corvid G2** at **$1,299**. It's available in size S (1 in stock, sage) and size M (2 in stock, sage). If you'd like to know more or arrange to see one, just let me know!",2026-12-11T21:00:00,answered
+acruxcore,q24,"[Table, rendered in the widget] Model | Type | Large (L) in stock: Alder Commute hybrid 1; Alder Sport hybrid 1; Corvid G4 gravel 1; Moraine Ridge mountain 1; Moraine Summit mountain 3; Tallow R1 road 1; Volta Cargo e-bike 1; Volta City e-bike 2. So 11 large-frame bikes total. Anything else we can help with?",2026-12-11T21:12:00,answered
+acruxcore,q25,Your repair (full service on a Corvid G2 gravel bike) is ready for collection! It's been ready since 12 December 2026. You can come pick it up at the shop.,2026-12-11T21:00:00,answered

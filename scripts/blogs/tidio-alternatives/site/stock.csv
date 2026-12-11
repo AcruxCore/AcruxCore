@@ -1,0 +1,41 @@
+model,type,frame_size,price_usd,in_stock,colour
+Volta City,e-bike,S,2199,0,white
+Volta City,e-bike,M,2199,3,white
+Volta City,e-bike,L,2199,2,white
+Volta Fold,e-bike,S,1799,1,blue
+Volta Fold,e-bike,M,1799,2,blue
+Volta Cargo,e-bike,L,3899,1,green
+Moraine E-Trail,e-bike,M,3299,1,orange
+Moraine E-Trail,e-bike,L,3299,0,orange
+Corvid G2,gravel,S,1299,1,sage
+Corvid G2,gravel,M,1299,2,sage
+Corvid G2,gravel,L,1299,0,sage
+Corvid G4,gravel,M,1999,1,sand
+Corvid G4,gravel,L,1999,1,sand
+Brisk Grit,gravel,M,1149,0,black
+Moraine Ridge,mountain,S,749,1,teal
+Moraine Ridge,mountain,M,749,2,teal
+Moraine Ridge,mountain,L,749,1,teal
+Moraine Summit,mountain,M,1899,1,orange
+Moraine Summit,mountain,L,1899,3,orange
+Moraine Summit,mountain,XL,1899,1,orange
+Sable Drop,mountain,M,2799,0,black
+Alder Commute,hybrid,S,649,2,navy
+Alder Commute,hybrid,M,649,3,navy
+Alder Commute,hybrid,L,649,1,navy
+Alder Commute,hybrid,XL,649,0,navy
+Alder Sport,hybrid,M,849,2,cream
+Alder Sport,hybrid,L,849,1,cream
+Alder Step-Thru,hybrid,M,699,0,mint
+Tallow R1,road,S,999,1,grey
+Tallow R1,road,M,999,2,grey
+Tallow R1,road,L,999,1,grey
+Tallow R3,road,M,1599,1,red
+Brisk Aero,road,M,2499,1,black
+Brisk Aero,road,L,2499,0,black
+Sprout Balance,kids,S,129,4,green
+Sprout 16,kids,S,249,3,yellow
+Sprout 20,kids,S,299,2,red
+Sprout 20 Mountain,kids,S,379,0,lime
+Sprout 24,kids,S,349,2,blue
+Sprout 24 Hybrid,kids,S,399,1,purple

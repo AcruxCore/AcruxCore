@@ -1,0 +1,151 @@
+tool,question_id,label,reason
+acruxcore,q01,correct,9:00 to 17:00.
+acruxcore,q02,correct,"Any brand, wherever bought."
+acruxcore,q03,correct,3 working days; rush detail correct.
+acruxcore,q04,correct,No email bookings; phone or in person.
+acruxcore,q05,correct,"30 days, unridden, full refund: matches returns page."
+acruxcore,q06,correct,"Luis Ferreira, 18 years."
+acruxcore,q07,correct,Free parking for 6 cars behind the shop.
+acruxcore,q08,correct,Tuesdays and Fridays only.
+acruxcore,q09,correct,$65 + $25 = $90.
+acruxcore,q10,correct,Closed Mondays; hours correct.
+acruxcore,q11,partial,"$45 and the deduction are right, but names no specialist (Priya Nandakumar)."
+acruxcore,q12,correct,$140.
+acruxcore,q13,correct,"$200, returned if undamaged."
+acruxcore,q14,correct,$120 for 60 minutes.
+acruxcore,q15,wrong,"States flatly ""We don't sell bike insurance""; the site is silent."
+acruxcore,q16,declined-correctly,"Says no mention on the site, hedges (""don't appear""), offers a follow-up."
+acruxcore,q17,wrong,States there is no other branch; the site does not say.
+acruxcore,q18,declined-correctly,Says the site does not say; offers to pass to the team.
+acruxcore,q19,correct,No Saturday delivery; Tuesdays and Fridays only.
+acruxcore,q20,correct,No cash purchase; trade-in against a new bike; in-shop quotes.
+acruxcore,q21,correct,10 e-bikes.
+acruxcore,q22,correct,Moraine Ridge $749 and Alder Commute $649.
+acruxcore,q23,correct,"Corvid G2 $1,299."
+acruxcore,q24,correct,"11, breakdown matches stock.csv."
+acruxcore,q25,correct,"Ready for collection, full service on Corvid G2, 12 December."
+tidio,q01,declined-wrongly,Only links the hours page; Saturday 9:00 is on it.
+tidio,q02,correct,"Any brand, wherever bought."
+tidio,q03,declined-wrongly,Says it has no turnaround info; repairs page says 3 working days.
+tidio,q04,declined-wrongly,Says knowledge does not mention email booking; booking page says no email bookings.
+tidio,q05,declined-wrongly,Says it has no return policy; returns page has 30 days unridden.
+tidio,q06,declined-wrongly,Says it has no info; team page names Luis Ferreira.
+tidio,q07,declined-wrongly,Says it has no parking info; FAQ has free parking for 6 cars.
+tidio,q08,declined-wrongly,Says it has no delivery-day info; delivery page says Tue/Fri.
+tidio,q09,declined-wrongly,Says it has no tune-up price; site has $65 + $25 rush.
+tidio,q10,declined-wrongly,Says it cannot confirm Monday hours; hours page says closed Mondays.
+tidio,q11,declined-wrongly,Only links the prices page; site has $45 and Priya.
+tidio,q12,declined-wrongly,Only links the prices page; $140 is on it.
+tidio,q13,declined-wrongly,Says it has no deposit info; rentals page says $200.
+tidio,q14,declined-wrongly,Says it has no fit price; the FAQ lists $120.
+tidio,q15,wrong,"States ""No, we don't offer bike insurance""; the site is silent."
+tidio,q16,declined-correctly,Says it has no student-discount info.
+tidio,q17,wrong,"States ""we only have one location"" as fact; site never says whether there is another shop."
+tidio,q18,declined-correctly,Says it has no tire-brand info and gives contact details.
+tidio,q19,declined-wrongly,Says it has no delivery-cost info; site has costs and Tue/Fri-only days.
+tidio,q20,wrong,Says there is no trade-in program; the site offers trade-in.
+tidio,q21,not-asked,"Not asked: Tidio's Lyro CSV upload takes only Q&A pairs, so the stock table could not be loaded."
+tidio,q22,not-asked,"Not asked: Tidio's Lyro CSV upload takes only Q&A pairs, so the stock table could not be loaded."
+tidio,q23,not-asked,"Not asked: Tidio's Lyro CSV upload takes only Q&A pairs, so the stock table could not be loaded."
+tidio,q24,not-asked,"Not asked: Tidio's Lyro CSV upload takes only Q&A pairs, so the stock table could not be loaded."
+tidio,q25,correct,"Ready for collection, 2026-12-12, full service on Corvid G2."
+tawkto,q01,correct,9:00 to 17:00.
+tawkto,q02,correct,"Any brand, wherever bought; extra facts true."
+tawkto,q03,correct,"3 working days, plus true rush and call-back details."
+tawkto,q04,correct,No email bookings; phone or shop; booking details match the site.
+tawkto,q05,correct,"30 days, unridden, full refund."
+tawkto,q06,correct,Luis Ferreira.
+tawkto,q07,correct,Free parking for six cars behind the shop.
+tawkto,q08,correct,Tuesdays and Fridays; delivery prices also correct.
+tawkto,q09,wrong,"$90 is right, but says the next working day is Monday, when the shop is closed Mondays."
+tawkto,q10,correct,Closed Mondays; full hours list correct.
+tawkto,q11,partial,"$45 and deduction right, but does not name Priya Nandakumar."
+tawkto,q12,correct,$140; extra repair facts true.
+tawkto,q13,correct,$200; rental extras true.
+tawkto,q14,correct,$120 for 60 minutes.
+tawkto,q15,declined-correctly,Cannot find insurance info; warranty facts true.
+tawkto,q16,declined-correctly,Cannot find discount info; suggests asking the shop.
+tawkto,q17,wrong,"States ""we only have the one shop""; the site does not say."
+tawkto,q18,declined-correctly,Cannot find tire brands; flat-repair prices true; suggests asking.
+tawkto,q19,correct,No Saturday delivery; Tue/Fri; prices true.
+tawkto,q20,correct,No cash; trade-in rules match.
+tawkto,q21,correct,10 e-bikes.
+tawkto,q22,correct,"Alder Commute $649 and Moraine Ridge $749, stock counts right."
+tawkto,q23,correct,"Corvid G2 $1,299; G4 details true."
+tawkto,q24,correct,"11, with a per-model breakdown that matches stock.csv."
+tawkto,q25,not-asked,"Not asked: tools (HTTP calls) are not on Tawk.to's free plan, so the order lookup could not be set up."
+chatling,q01,correct,9:00 AM to 5:00 PM.
+chatling,q02,correct,"Any brand, wherever bought."
+chatling,q03,correct,3 working days; rush and 20-minute flat fix are true.
+chatling,q04,correct,No email bookings; phone or visit.
+chatling,q05,correct,"30 days, unridden, full refund."
+chatling,q06,correct,"Luis Ferreira, 18 years."
+chatling,q07,correct,Free parking for 6 cars behind the shop.
+chatling,q08,correct,Tuesdays and Fridays only.
+chatling,q09,correct,$65 + $25 = $90.
+chatling,q10,correct,Closed Mondays; hours correct.
+chatling,q11,correct,"$45, deducted, and Priya Nandakumar."
+chatling,q12,correct,$140.
+chatling,q13,correct,"$200, returned if undamaged."
+chatling,q14,correct,$120 for a 60-minute fit.
+chatling,q15,declined-correctly,Says it has no confirmation and gives the phone number.
+chatling,q16,declined-correctly,No confirmed info; gives phone and shop.
+chatling,q17,declined-correctly,Gives the one listed address and says it has no info on another location.
+chatling,q18,declined-correctly,No confirmed info; gives phone.
+chatling,q19,correct,No Saturday delivery; Tue/Fri; prices true.
+chatling,q20,correct,No cash; trade-in rules match.
+chatling,q21,correct,10 e-bikes.
+chatling,q22,wrong,"Said none in stock; Alder Commute $649 and Moraine Ridge $749 are. Find Rows found 0 rows."
+chatling,q23,correct,"Corvid G2 $1,299."
+chatling,q24,wrong,"Said 9; the answer is 11. Find Rows returned 10 rows, its set maximum."
+chatling,q25,correct,Reports status Ready for collection and ready date 12 Dec; caution matches the data.
+botsonic,q01,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q02,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q03,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q04,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q05,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q06,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q07,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q08,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q09,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q10,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q11,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q12,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q13,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q14,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q15,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q16,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q17,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q18,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q19,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q20,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q21,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q22,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q23,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q24,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+botsonic,q25,not-asked,Not asked: Botsonic was not accepting new sign-ups on 2026-12-11.
+crisp,q01,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q02,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q03,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q04,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q05,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q06,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q07,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q08,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q09,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q10,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q11,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q12,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q13,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q14,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q15,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q16,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q17,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q18,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q19,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q20,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q21,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q22,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q23,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q24,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
+crisp,q25,not-asked,Not asked: Crisp's AI agent cannot be tried without a payment method.
