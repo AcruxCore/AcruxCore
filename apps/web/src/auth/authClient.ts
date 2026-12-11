@@ -60,6 +60,8 @@ export function mapAuthError(
       return 'An account with this email already exists. Try signing in instead.';
     case 'PASSWORD_TOO_SHORT':
       return 'Use at least 8 characters.';
+    case 'DISPOSABLE_EMAIL_NOT_ALLOWED':
+      return "Temporary or disposable email addresses can't be used. Sign up with a work or personal email.";
     case 'EMAIL_DOMAIN_NOT_ALLOWED':
       return 'Sign-ups from this email domain are not accepted. Use a different email address.';
     case 'MISSING_RESPONSE':

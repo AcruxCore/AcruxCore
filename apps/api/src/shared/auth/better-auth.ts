@@ -238,10 +238,19 @@ function buildAuth() {
             // account is created: the email form and Google sign-in alike. Throwing
             // an APIError is what makes Better Auth answer 400 with this body
             // instead of a generic failure.
-            if (
-              isBlockedEmailDomain(user.email, config.blockedEmailDomains) ||
-              (config.blockDisposableEmails && isDisposableEmailDomain(user.email))
-            ) {
+            //
+            // The disposable list is checked first and gets its own code, so the
+            // person learns why. The manual list keeps the general wording: it holds
+            // reserved domains (example.com) and whatever an operator adds, which are
+            // not throwaway inboxes.
+            if (config.blockDisposableEmails && isDisposableEmailDomain(user.email)) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'DISPOSABLE_EMAIL_NOT_ALLOWED',
+                message:
+                  "Temporary or disposable email addresses can't be used. Sign up with a work or personal email.",
+              });
+            }
+            if (isBlockedEmailDomain(user.email, config.blockedEmailDomains)) {
               throw new APIError('BAD_REQUEST', {
                 code: 'EMAIL_DOMAIN_NOT_ALLOWED',
                 message: 'Sign-ups from this email domain are not accepted. Use a different email address.',

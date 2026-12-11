@@ -215,13 +215,34 @@ describe('disposable email domains (the bundled list, on in production)', () => 
       const res = await request(app)
         .post('/api/v1/auth/sign-up/email')
         .send({ email, password: PASSWORD, name: 'Bot' });
-      expect({ email, status: res.status, code: res.body.code }).toEqual({
+      // Its own code and message, so the person learns why the address was refused.
+      // euploading.com is on the manual list too; the disposable answer wins.
+      expect({ email, status: res.status, body: res.body }).toEqual({
         email,
         status: 400,
-        code: 'EMAIL_DOMAIN_NOT_ALLOWED',
+        body: {
+          code: 'DISPOSABLE_EMAIL_NOT_ALLOWED',
+          message:
+            "Temporary or disposable email addresses can't be used. Sign up with a work or personal email.",
+        },
       });
     }
     expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('keeps the general answer for a manually blocked domain that is not disposable', async () => {
+    // example.com is reserved, not a throwaway inbox, so "temporary" would be wrong.
+    process.env.AUTH_BLOCK_DISPOSABLE_IN_TEST = 'true';
+    process.env.AUTH_BLOCKED_EMAIL_DOMAINS = 'example.com';
+    const app = rebuildApp();
+
+    const res = await request(app)
+      .post('/api/v1/auth/sign-up/email')
+      .send({ email: `pt-${randomUUID()}@example.com`, password: PASSWORD, name: 'Blocked' });
+    expect({ status: res.status, code: res.body.code }).toEqual({
+      status: 400,
+      code: 'EMAIL_DOMAIN_NOT_ALLOWED',
+    });
   });
 
   it('accepts an ordinary address while the list is on', async () => {
