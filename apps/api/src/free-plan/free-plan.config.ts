@@ -12,7 +12,8 @@ export const FREE_PLAN_DEFAULTS = {
   pdfPages: 50,
   spreadsheetFiles: 5,
   spreadsheetMb: 5,
-  chatModel: 'deepseek/deepseek-v4-flash',
+  // `:floor` makes OpenRouter pick the cheapest provider serving the model.
+  chatModel: 'deepseek/deepseek-v4-flash:floor',
   embeddingModel: 'openai/text-embedding-3-small',
   baseUrl: 'https://openrouter.ai/api/v1',
 } as const;

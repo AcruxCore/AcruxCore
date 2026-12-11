@@ -63,7 +63,7 @@ describe('free-plan settings', () => {
     process.env.PLATFORM_OPENROUTER_API_KEY = 'sk-or-platform-test';
     expect(loadFreePlanConfig()).toEqual({
       apiKey: 'sk-or-platform-test',
-      chatModel: 'deepseek/deepseek-v4-flash',
+      chatModel: 'deepseek/deepseek-v4-flash:floor',
       embeddingModel: 'openai/text-embedding-3-small',
       baseUrl: 'https://openrouter.ai/api/v1',
       limits: {
@@ -91,7 +91,7 @@ describe('free-plan settings', () => {
     process.env.PLATFORM_OPENROUTER_API_KEY = 'sk-or-platform-test';
     expect(loadFreePlanConfig()).toEqual({
       apiKey: 'sk-or-platform-test',
-      chatModel: 'deepseek/deepseek-v4-flash',
+      chatModel: 'deepseek/deepseek-v4-flash:floor',
       embeddingModel: 'openai/text-embedding-3-small',
       baseUrl: 'https://openrouter.ai/api/v1',
       limits: { answersPerMonth: 100, websitePages: 200, documents: 20, pdfPages: 50, spreadsheetFiles: 5, spreadsheetBytes: 5 * 1024 * 1024 },

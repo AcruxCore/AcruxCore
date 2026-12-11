@@ -58,7 +58,7 @@ const UNLOCKED_INDEXING =
   'This knowledge base uses the free embedding model, so only the dashboard can add to it. Add content from the dashboard, or use a knowledge base on an embedding model of your own.';
 const READ_ONLY = { code: 'MANAGED_READ_ONLY', message: 'This is a free model we provide; it cannot be changed.' };
 /** The managed chat model's default upstream: what the fake sees when free-chat is called. */
-const FREE_UPSTREAM = 'deepseek/deepseek-v4-flash';
+const FREE_UPSTREAM = 'deepseek/deepseek-v4-flash:floor';
 const CHUNK = 'Refunds are possible within 30 days of the purchase.';
 const SITE = 'https://shop.example.com';
 

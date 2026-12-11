@@ -77,7 +77,7 @@ describe('managed connection and models', () => {
     expect(models).toHaveLength(2);
     expect(chat).toMatchObject({
       publicName: 'free-chat',
-      upstreamModel: 'deepseek/deepseek-v4-flash',
+      upstreamModel: 'deepseek/deepseek-v4-flash:floor',
       credentialId: connections[0]!.id,
       inputPricePerM: 0.09,
       outputPricePerM: 0.18,
@@ -157,7 +157,7 @@ describe('managed connection and models', () => {
 
     const after = await managedRows(agent);
     expect(after.connections[0]).toMatchObject({ label: 'Free models', keyLastFour: 'free' });
-    expect(after.models.find((m) => m.id === chat.id)!.upstreamModel).toBe('deepseek/deepseek-v4-flash');
+    expect(after.models.find((m) => m.id === chat.id)!.upstreamModel).toBe('deepseek/deepseek-v4-flash:floor');
   });
 
   it('a managed model cannot be a fallback', async () => {
