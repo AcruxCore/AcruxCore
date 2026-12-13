@@ -8,7 +8,7 @@
  * leave the pricing page wrong. The page never reads a self-hoster's `.env`.
  */
 export const FREE_PLAN_PUBLIC_DEFAULTS = {
-  answersPerMonth: 100,
+  answersPerMonth: 500,
   websitePages: 200,
   documents: 20,
   pdfPages: 50,

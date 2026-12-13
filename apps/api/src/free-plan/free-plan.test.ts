@@ -67,7 +67,7 @@ describe('free-plan settings', () => {
       embeddingModel: 'openai/text-embedding-3-small',
       baseUrl: 'https://openrouter.ai/api/v1',
       limits: {
-        answersPerMonth: 100,
+        answersPerMonth: 500,
         websitePages: 200,
         documents: 20,
         pdfPages: 50,
@@ -94,7 +94,7 @@ describe('free-plan settings', () => {
       chatModel: 'deepseek/deepseek-v4-flash:floor',
       embeddingModel: 'openai/text-embedding-3-small',
       baseUrl: 'https://openrouter.ai/api/v1',
-      limits: { answersPerMonth: 100, websitePages: 200, documents: 20, pdfPages: 50, spreadsheetFiles: 5, spreadsheetBytes: 5 * 1024 * 1024 },
+      limits: { answersPerMonth: 500, websitePages: 200, documents: 20, pdfPages: 50, spreadsheetFiles: 5, spreadsheetBytes: 5 * 1024 * 1024 },
     });
   });
 
@@ -107,7 +107,7 @@ describe('free-plan settings', () => {
     expect(limits.documents).toBeNull();
     expect(limits.websitePages).toBe(0);
     expect(limits.spreadsheetBytes).toBeNull();
-    expect(limits.answersPerMonth).toBe(100);
+    expect(limits.answersPerMonth).toBe(500);
   });
 
   it('assertFreePlanConfig names the bad variable', () => {
@@ -159,7 +159,7 @@ describe('GET /api/v1/plan', () => {
     const fresh = await agent.get('/api/v1/plan').expect(200);
     expect(fresh.body).toMatchObject({
       plan: 'free',
-      limits: { answersPerMonth: 100, websitePages: 200, documents: 20, pdfPages: 50, spreadsheetFiles: 5, spreadsheetBytes: 5 * 1024 * 1024 },
+      limits: { answersPerMonth: 500, websitePages: 200, documents: 20, pdfPages: 50, spreadsheetFiles: 5, spreadsheetBytes: 5 * 1024 * 1024 },
       usage: { answersThisMonth: 0, websitePages: 0, documents: 0, spreadsheetFiles: 0, spreadsheetBytes: 0 },
       ownConnection: null,
     });

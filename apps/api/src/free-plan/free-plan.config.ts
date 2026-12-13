@@ -6,7 +6,7 @@ import type { FreePlanConfig, FreePlanLimits, Limit } from './free-plan.types';
  * offer.
  */
 export const FREE_PLAN_DEFAULTS = {
-  answersPerMonth: 100,
+  answersPerMonth: 500,
   websitePages: 200,
   documents: 20,
   pdfPages: 50,

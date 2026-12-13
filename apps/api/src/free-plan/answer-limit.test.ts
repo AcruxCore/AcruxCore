@@ -110,14 +110,14 @@ describe('free plan: monthly answer limit', () => {
     process.env.FREE_PLAN_ANSWERS_PER_MONTH = 'unlimited';
     const { agent, agentId, teamId } = await arrange();
     const now = new Date();
-    // Far more answers this month than the default limit of 100.
+    // Far more answers this month than the default limit of 500.
     await prisma.agentRun.createMany({
-      data: Array.from({ length: 150 }, () => ({ teamId, agentId, source: 'dashboard', input: {}, model: 'free-chat', status: 'succeeded', freeModel: true, startedAt: now, endedAt: now })),
+      data: Array.from({ length: 600 }, () => ({ teamId, agentId, source: 'dashboard', input: {}, model: 'free-chat', status: 'succeeded', freeModel: true, startedAt: now, endedAt: now })),
     });
 
     const res = await dashboardRun(agent, agentId).expect(200);
     expect(res.body.status).toBe('succeeded');
-    expect(await prisma.agentRun.count({ where: { agentId, freeModel: true } })).toBe(151);
+    expect(await prisma.agentRun.count({ where: { agentId, freeModel: true } })).toBe(601);
   });
 
   it('a free run the provider fails still counts as one answer', async () => {

@@ -19,7 +19,7 @@ describe('PricingPage free plan', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Free: start on our models' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Free: with your own key' })).toBeTruthy();
-    expect(screen.getByText('100 answers a month')).toBeTruthy();
+    expect(screen.getByText('500 answers a month')).toBeTruthy();
   });
 
   it('names decision models the way the agent builder labels them', () => {
