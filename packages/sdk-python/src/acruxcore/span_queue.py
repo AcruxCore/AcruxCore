@@ -115,7 +115,7 @@ def _merge_by_trace_id(batch: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         existing["spans"].extend(entry.get("spans") or [])
         # A later entry may carry context the first lacked — a session id adopted
         # part-way through a tool loop, for instance.
-        for key in ("sessionId", "name", "tags", "metadata"):
+        for key in ("sessionId", "userId", "name", "tags", "metadata"):
             if key not in existing and key in entry:
                 existing[key] = entry[key]
 

@@ -432,6 +432,7 @@ enum AuditEvent {
   agent_created
   agent_updated
   agent_deleted
+  trace_deleted
 }
 
 // ---------------------------------------------------------------------------
@@ -981,6 +982,7 @@ model Trace {
   id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   teamId        String      @map("team_id") @db.Uuid
   sessionId     String?     @map("session_id")
+  userId        String?     @map("user_id")
   name          String?
   /// True while `name` is a fallback the server picked (the request's message text or
   /// the start timestamp) rather than one a caller chose. The trace's root step may
@@ -1011,6 +1013,7 @@ model Trace {
 
   @@index([teamId, createdAt(sort: Desc)], map: "idx_traces_team_time")
   @@index([teamId, sessionId], map: "idx_traces_team_session")
+  @@index([teamId, userId], map: "idx_traces_team_user")
   @@index([tags], type: Gin, map: "idx_traces_tags_gin")
   @@index([metadata], type: Gin, map: "idx_traces_metadata_gin")
   @@map("traces")

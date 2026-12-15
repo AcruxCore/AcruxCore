@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { createApp } from '../../../app';
 import prisma from '../../shared/db/client';
@@ -102,6 +103,19 @@ describe('POST /api/v1/traces — ingestion', () => {
     expect(trace?.spanCount).toBe(3);
     expect(trace?.totalTokens).toBe(160);
     expect(Number(trace?.totalCostUsd)).toBeCloseTo(0.0000234, 9);
+  });
+
+  it('ingest does not overwrite an existing userId', async () => {
+    const { agent } = await signup();
+    const traceId = randomUUID();
+    const body = (userId?: string) => ({
+      traces: [{ traceId, ...(userId ? { userId } : {}), spans: [{ spanId: `s-${userId ?? 'none'}`, name: 'x', kind: 'llm', startTime: '2026-07-04T10:00:00.000Z' }] }],
+    });
+    await agent.post('/api/v1/traces').send(body()).expect(200);
+    await agent.post('/api/v1/traces').send(body('first')).expect(200);
+    await agent.post('/api/v1/traces').send(body('second')).expect(200);
+    const row = await prisma.$queryRaw<Array<{ user_id: string | null }>>`SELECT user_id FROM traces WHERE client_trace_id IS NULL AND id = ${traceId}::uuid`;
+    expect(row[0].user_id).toBe('first');
   });
 
   it('appends to a trace minted by a real gateway completion (one trace total)', async () => {

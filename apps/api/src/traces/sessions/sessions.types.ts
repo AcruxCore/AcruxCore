@@ -47,6 +47,7 @@ export interface SessionTraceItem {
   id: string;
   name: string | null;
   sessionId: string | null;
+  userId: string | null;
   status: string;
   startedAt: string;
   endedAt: string | null;

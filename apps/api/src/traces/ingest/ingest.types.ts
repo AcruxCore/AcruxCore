@@ -99,6 +99,7 @@ export const IngestTraceSchema = z
   .object({
     traceId: z.string().uuid().optional(),
     sessionId: z.string().min(1).optional(),
+    userId: z.string().min(1).max(255).optional(),
     name: z.string().min(1).optional(),
     capturePayloads: z.boolean().optional(),
     tags: z.array(z.string().min(1)).optional(),

@@ -387,6 +387,32 @@ describe('translateResourceSpans', () => {
     expect(traces[0].sessionId).toBe('sess-123');
   });
 
+  describe('end-user id', () => {
+    const tid = '3'.repeat(32);
+    const span = (spanId: string, attributes: ReturnType<typeof kv>[]) => ({
+      traceId: tid, spanId, name: 'n', startTimeUnixNano: '1700000000000000000', attributes,
+    });
+    const userOf = (spans: ReturnType<typeof span>[]) =>
+      translateResourceSpans([{ resourceAttributes: [], spans }])[0].userId;
+
+    it('otlp maps user.id on the root span to userId', () => {
+      expect(userOf([span('aa'.repeat(4), [kv('user.id', 'u1')])])).toBe('u1');
+    });
+    it('otlp maps enduser.id and langfuse.user.id', () => {
+      expect(userOf([span('aa'.repeat(4), [kv('enduser.id', 'u2')])])).toBe('u2');
+      expect(userOf([span('aa'.repeat(4), [kv('langfuse.user.id', 'u3')])])).toBe('u3');
+    });
+    it('otlp takes user.id from a child span when the root has none', () => {
+      expect(userOf([span('aa'.repeat(4), []), span('bb'.repeat(4), [kv('user.id', 'u4')])])).toBe('u4');
+    });
+    it('otlp maps an integer user.id to its string form', () => {
+      expect(userOf([span('aa'.repeat(4), [kv('user.id', 4821)])])).toBe('4821');
+    });
+    it('otlp leaves userId undefined when no span carries one', () => {
+      expect(userOf([span('aa'.repeat(4), [kv('user.id', '')])])).toBeUndefined();
+    });
+  });
+
   describe('OpenTelemetry GenAI semantic conventions (gen_ai.*) — issue #757', () => {
     /** One span carrying only `gen_ai.*` keys, translated on its own. */
     function genAiSpan(attributes: ReturnType<typeof kv>[], name = 'chat gpt-4o-mini') {

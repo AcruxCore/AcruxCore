@@ -444,6 +444,7 @@ function mergeByTraceId(batch: TraceInput[]): TraceInput[] {
     // A later entry may carry context the first lacked — a session id adopted
     // part-way through a tool loop, for instance.
     existing.sessionId ??= entry.sessionId;
+    existing.userId ??= entry.userId;
     existing.name ??= entry.name;
     existing.tags ??= entry.tags;
     existing.metadata ??= entry.metadata;

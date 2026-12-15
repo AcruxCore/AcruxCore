@@ -237,6 +237,12 @@ function stringAttr(attrs: Record<string, unknown>, key: string): string | undef
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
+/** Like {@link stringAttr}, but an id sent as an OTLP int (`user.id = 4821`) is kept as its string form. */
+function idAttr(attrs: Record<string, unknown>, key: string): string | undefined {
+  const value = attrs[key];
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : stringAttr(attrs, key);
+}
+
 /**
  * Returns the first of `keys` whose value is a valid token count: a non-negative integer
  * no larger than `INT4_MAX`. Anything else is ignored rather than passed on, because a
@@ -514,6 +520,7 @@ function deriveTraceName(spans: IngestSpan[]): string | undefined {
 export function translateResourceSpans(resourceSpans: RawResourceSpans[]): IngestTrace[] {
   const byTraceId = new Map<string, IngestSpan[]>();
   const sessionByTraceId = new Map<string, string>();
+  const userByTraceId = new Map<string, string>();
 
   for (const rs of resourceSpans) {
     for (const raw of rs.spans) {
@@ -532,6 +539,10 @@ export function translateResourceSpans(resourceSpans: RawResourceSpans[]): Inges
       // OpenInference's `session.id`, or the GenAI conventions' `gen_ai.conversation.id`.
       const sessionId = stringAttr(attrs, 'session.id') ?? stringAttr(attrs, 'gen_ai.conversation.id');
       if (sessionId && !sessionByTraceId.has(traceId)) sessionByTraceId.set(traceId, sessionId);
+
+      // End-user id: first non-empty value on any span (root or child) wins.
+      const userId = idAttr(attrs, 'user.id') ?? idAttr(attrs, 'enduser.id') ?? idAttr(attrs, 'langfuse.user.id');
+      if (userId && !userByTraceId.has(traceId)) userByTraceId.set(traceId, userId);
     }
   }
 
@@ -540,6 +551,7 @@ export function translateResourceSpans(resourceSpans: RawResourceSpans[]): Inges
     return {
       traceId,
       sessionId: sessionByTraceId.get(traceId),
+      userId: userByTraceId.get(traceId),
       ...(name ? { name } : {}),
       spans,
     };

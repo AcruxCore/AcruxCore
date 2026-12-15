@@ -150,6 +150,7 @@ export class SessionsRepository {
       id: t.id,
       name: t.name,
       sessionId: t.sessionId,
+      userId: t.userId,
       status: t.status,
       startedAt: t.startedAt.toISOString(),
       endedAt: t.endedAt === null ? null : t.endedAt.toISOString(),

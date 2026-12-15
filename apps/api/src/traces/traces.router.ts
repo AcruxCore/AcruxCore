@@ -2,6 +2,7 @@ import { Router, type IRouter } from 'express';
 import { settingsRouter } from './settings';
 import { analyticsRouter } from './analytics';
 import { facetsRouter } from './facets';
+import { deleteRouter } from './delete';
 
 /**
  * Aggregates the Phase 3 traces sub-routers under one router, mounted at
@@ -16,3 +17,4 @@ export const tracesRouter: IRouter = Router();
 tracesRouter.use(settingsRouter);
 tracesRouter.use(analyticsRouter);
 tracesRouter.use(facetsRouter);
+tracesRouter.use(deleteRouter);

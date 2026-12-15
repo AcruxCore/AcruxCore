@@ -57,6 +57,7 @@ class TracesNamespace:
         capture_input: bool = True,
         capture_output: bool = True,
         session_id: Optional[str] = None,
+        user_id: Optional[str] = None,
         tags: Optional[List[str]] = None,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> Step:
@@ -92,6 +93,8 @@ class TracesNamespace:
         :param capture_output: ``False`` to record no output. A decorated function's
             return value is the output; a ``with`` block sets ``step.output``.
         :param session_id: Session for the trace.
+        :param user_id: The end user the trace belongs to (up to 255 characters). Delete
+            everything for one user with :meth:`delete_many`.
         :param tags: Added to the trace's tags.
         :param metadata: Merged into the trace's metadata.
         :returns: A :class:`~acruxcore.steps.Step`. Values that are not JSON are stored
@@ -100,7 +103,7 @@ class TracesNamespace:
         return Step(
             name, kind=kind, sink=self._step_sink, input=input,
             capture_input=capture_input, capture_output=capture_output,
-            session_id=session_id, tags=tags, metadata=metadata,
+            session_id=session_id, user_id=user_id, tags=tags, metadata=metadata,
             owner=self._client._span_queue,
         )
 
@@ -418,6 +421,33 @@ class TracesNamespace:
         )
         return GetTraceResult.from_dict(self._client._parse_json_or_throw(response, "reading trace"))
 
+    async def delete(self, trace_id: str) -> None:
+        """Permanently delete one trace with its spans and feedback. Wraps ``DELETE /traces/:id``.
+
+        :raises AcruxCoreError: 404 if the trace is not in your team.
+        """
+        response = await self._client._request(
+            "DELETE", f"/traces/{quote(trace_id, safe='')}", None, "deleting trace"
+        )
+        if response.status_code >= 400:
+            self._client._parse_json_or_throw(response, "deleting trace")
+
+    async def delete_many(
+        self, *, ids: Optional[List[str]] = None, user_id: Optional[str] = None
+    ) -> int:
+        """Permanently delete traces by id (1 to 1000) or every trace of one user.
+        Wraps ``POST /traces/delete``. Pass exactly one of ``ids`` and ``user_id``.
+
+        :returns: How many traces were deleted.
+        :raises ValueError: If neither or both are given.
+        :raises AcruxCoreError: On a non-2xx response.
+        """
+        if (ids is None) == (user_id is None):
+            raise ValueError("delete_many needs exactly one of ids or user_id")
+        body: Dict[str, Any] = {"ids": ids} if ids is not None else {"userId": user_id}
+        response = await self._client._request("POST", "/traces/delete", body, "deleting traces")
+        return int(self._client._parse_json_or_throw(response, "deleting traces")["deleted"])
+
     async def list(
         self,
         *,
@@ -426,6 +456,7 @@ class TracesNamespace:
         status: Optional[str] = None,
         model: Optional[str] = None,
         session_id: Optional[str] = None,
+        user_id: Optional[str] = None,
         prompt_version_id: Optional[str] = None,
         prompt_id: Optional[str] = None,
         min_latency_ms: Optional[int] = None,
@@ -448,6 +479,7 @@ class TracesNamespace:
         :param status: Filter by span status.
         :param model: Filter by model.
         :param session_id: Filter by session id.
+        :param user_id: Filter by the end user the trace was tagged with.
         :param prompt_version_id: Filter by that exact prompt version.
         :param prompt_id: Filter by any version of that prompt.
         :param min_latency_ms: Minimum latency.
@@ -484,6 +516,8 @@ class TracesNamespace:
             params.append(("model", model))
         if session_id:
             params.append(("session_id", session_id))
+        if user_id:
+            params.append(("userId", user_id))
         if prompt_version_id:
             params.append(("prompt_version_id", prompt_version_id))
         if prompt_id:

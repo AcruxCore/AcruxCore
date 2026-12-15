@@ -66,6 +66,7 @@ export function buildTraceConditions(filters: TraceFilters, alias = 't'): Prisma
   if (filters.to) conds.push(Prisma.sql`${t}.created_at < ${filters.to}`);
   if (filters.status) conds.push(Prisma.sql`${t}.status = ${filters.status}::span_status`);
   if (filters.sessionId) conds.push(Prisma.sql`${t}.session_id = ${filters.sessionId}`);
+  if (filters.userId) conds.push(Prisma.sql`${t}.user_id = ${filters.userId}`);
 
   // All three read `spans.attributes`, written by the shared classifier in
   // `traces/spans/span-failure.ts`. `->>` rather than `->` so the comparison is against

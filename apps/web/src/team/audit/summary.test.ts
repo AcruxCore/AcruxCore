@@ -109,6 +109,11 @@ describe('auditSummary', () => {
     expect(auditSummary(entry('virtual_key_created', { name: 'ci', allowedModels: [] }))).toBe('ci · all models');
   });
 
+  it('counts deleted traces and says when one end user was erased, never naming them', () => {
+    expect(auditSummary(entry('trace_deleted', { count: 2, deleted: 1 }))).toBe('1 trace');
+    expect(auditSummary(entry('trace_deleted', { byUser: true, deleted: 12 }))).toBe('12 traces of one end user');
+  });
+
   it('says which way payload capture moved', () => {
     expect(auditSummary(entry('trace_settings_updated', { capturePayloads: true }))).toBe('payload capture on');
     expect(auditSummary(entry('trace_settings_updated', { capturePayloads: false }))).toBe('payload capture off');

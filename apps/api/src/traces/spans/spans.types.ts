@@ -11,6 +11,7 @@ export interface CreateTraceInput {
   id?: string;
   teamId: string;
   sessionId?: string | null;
+  userId?: string | null;
   name?: string | null;
   /**
    * `name` is a server fallback (message text, timestamp, a library default, or

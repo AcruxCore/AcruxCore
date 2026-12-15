@@ -74,6 +74,7 @@ export const TraceFilterQuerySchema = z.object({
   has_warning: BooleanParamSchema.optional(),
   model: z.string().min(1).optional(),
   session_id: z.string().min(1).optional(),
+  userId: z.string().min(1).optional(),
   prompt_id: z.string().uuid().optional(),
   prompt_version_id: z.string().uuid().optional(),
   min_latency_ms: z.coerce.number().int().min(0).optional(),
@@ -114,6 +115,7 @@ export interface TraceFilters {
   hasWarning?: boolean;
   model?: string;
   sessionId?: string;
+  userId?: string;
   promptId?: string;
   promptVersionId?: string;
   minLatencyMs?: number;
@@ -146,6 +148,7 @@ export function toTraceFilters(query: TraceFilterQuery): TraceFilters {
     hasWarning: query.has_warning,
     model: query.model,
     sessionId: query.session_id,
+    userId: query.userId,
     promptId: query.prompt_id,
     promptVersionId: query.prompt_version_id,
     minLatencyMs: query.min_latency_ms,

@@ -72,6 +72,7 @@ class _Root:
     #: The client this trace belongs to — its span queue. Only that client's calls join.
     owner: Any = None
     session_id: Optional[str] = None
+    user_id: Optional[str] = None
     tags: Optional[List[str]] = None
     metadata: Optional[Dict[str, Any]] = None
     spans: List[IngestSpan] = field(default_factory=list)
@@ -280,6 +281,8 @@ def route_report(payload: TraceInput, owner: Any = None) -> bool:
         # The rest is trace-level, merged the way a nested step's own values are. The
         # name is left alone: the root step names the trace.
         _merge_trace_context(root, payload.get("tags"), payload.get("metadata"), payload.get("sessionId"))
+        if payload.get("userId") and not root.user_id:
+            root.user_id = payload["userId"]
         return True
 
 
@@ -406,6 +409,8 @@ def _flush(root: _Root) -> None:
                 payload["name"] = root.name
             if root.session_id:
                 payload["sessionId"] = root.session_id
+            if root.user_id:
+                payload["userId"] = root.user_id
             if root.tags:
                 payload["tags"] = root.tags
             if root.metadata:
@@ -493,6 +498,7 @@ class Step:
         capture_input: bool = True,
         capture_output: bool = True,
         session_id: Optional[str] = None,
+        user_id: Optional[str] = None,
         tags: Optional[List[str]] = None,
         metadata: Optional[Dict[str, Any]] = None,
         owner: Any = None,
@@ -505,6 +511,7 @@ class Step:
         self._capture_input = capture_input
         self._capture_output = capture_output
         self._session_id = session_id
+        self._user_id = user_id
         self._tags = tags
         self._metadata = metadata
         #: The most recent entry, for reading ``span_id`` / ``output`` after a block ends.
@@ -556,12 +563,15 @@ class Step:
         with _lock:
             root = parent.root if parent else _Root(
                 trace_id=str(uuid.uuid4()), name=self.name, sink=self._sink, owner=self._owner,
-                session_id=self._session_id, tags=self._tags, metadata=self._metadata,
+                session_id=self._session_id, user_id=self._user_id,
+                tags=self._tags, metadata=self._metadata,
             )
             if parent:
                 # Tags, metadata and a session belong to the trace, so a nested step adds
                 # its own to the trace rather than having them silently ignored.
                 _merge_trace_context(root, self._tags, self._metadata, self._session_id)
+                if self._user_id and not root.user_id:
+                    root.user_id = self._user_id
             frame = _Frame(
                 span_id=_new_span_id(), root=root, step=self, outer=outer,
                 parent_span_id=parent.span_id if parent else None, start=_now_iso(),

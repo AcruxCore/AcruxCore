@@ -12,6 +12,11 @@ changelog: <https://docs.acruxcore.com/changelog>
 
 ## Unreleased
 
+### Added
+
+- `traces.step(..., user_id=)`, `traces.list(user_id=)` and `TraceSummary.user_id`: tag traces with an end user and find them.
+- `traces.delete(trace_id)` and `traces.delete_many(ids=... | user_id=...)` delete traces for good; `delete_many` returns the count.
+
 ## 0.26.0 — 2026-12-04
 
 ### Added

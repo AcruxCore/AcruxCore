@@ -12,6 +12,11 @@ changelog: <https://docs.acruxcore.com/changelog>
 
 ## Unreleased
 
+### Added
+
+- `userId` on `traces.step` options, `TraceInput`, `ListTracesOptions` and `TraceSummary`: tag traces with an end user and find them.
+- `traces.deleteTrace(id)` and `traces.deleteTraces({ ids } | { userId })` delete traces for good; `deleteTraces` returns the count.
+
 ## 0.26.0 — 2026-12-04
 
 ### Added

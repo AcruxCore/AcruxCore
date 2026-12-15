@@ -223,6 +223,7 @@ export class IngestService {
       const fresh = {
         teamId,
         sessionId: trace.sessionId ?? null,
+        userId: trace.userId ?? null,
         name: trace.name?.trim() || startedAt.toISOString(),
         nameIsDerived: mode.derivedName || !trace.name?.trim(),
         tags: trace.tags,
@@ -254,6 +255,7 @@ export class IngestService {
               tags: trace.tags,
               metadata: trace.metadata,
               sessionId: trace.sessionId,
+              userId: trace.userId,
               ...(derivedName ? { nameIfPlaceholder: derivedName } : {}),
               ...(rootName ? { nameIfDerived: rootName } : {}),
               // The call that opened the trace may have started after this batch's

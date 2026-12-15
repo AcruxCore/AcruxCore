@@ -312,6 +312,10 @@ const UUID_FIELDS: Record<string, { verdict: Verdict; by: string }> = {
     by: 'HandoversRepository.listChats ANDs it into a query already scoped by h.team_id; a foreign agent id lists nothing.',
   },
 
+  'traces/delete/delete.types.ts:DeleteTracesSchema.ids[]': {
+    verdict: 'ownership-checked',
+    by: 'TraceDeleteRepository.deleteByIds matches only rows with the caller\u2019s team_id; a foreign id deletes nothing.',
+  },
   'traces/feedback/feedback.types.ts:FeedbackFilterSchema.prompt_id': {
     verdict: 'filter-only',
     by: 'Narrows the team\u2019s own feedback rows.',

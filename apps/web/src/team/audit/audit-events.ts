@@ -113,6 +113,11 @@ export const AUDIT_EVENT_GROUPS: AuditEventGroup[] = [
     ],
   },
   {
+    id: 'traces',
+    label: 'Traces',
+    events: ['trace_deleted'],
+  },
+  {
     id: 'settings',
     label: 'Settings',
     events: ['trace_settings_updated'],
@@ -182,6 +187,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   eval_rule_deleted: 'Evaluation rule deleted',
 
   trace_settings_updated: 'Trace settings updated',
+  trace_deleted: 'Traces deleted',
 };
 
 /** Every known event name, flattened — the option list for the per-event filter. */

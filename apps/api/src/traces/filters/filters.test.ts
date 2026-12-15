@@ -47,6 +47,7 @@ async function addVersion(agent: Agent, promptId: string, content: string): Prom
 interface TraceOpts {
   name?: string;
   sessionId?: string;
+  userId?: string;
   promptVersionId?: string;
   tags?: string[];
   metadata?: Record<string, unknown>;
@@ -66,6 +67,7 @@ async function postTrace(agent: Agent, opts: TraceOpts = {}): Promise<string> {
         {
           name: opts.name ?? 'agent-run',
           ...(opts.sessionId ? { sessionId: opts.sessionId } : {}),
+          ...(opts.userId ? { userId: opts.userId } : {}),
           ...(opts.tags ? { tags: opts.tags } : {}),
           ...(opts.metadata ? { metadata: opts.metadata } : {}),
           ...(opts.capturePayloads !== undefined ? { capturePayloads: opts.capturePayloads } : {}),
@@ -300,5 +302,21 @@ describe('shared trace filters — feedback feed', () => {
     const stranger = await authedAgent(app, { email: nextEmail() });
     expect(await listFeedbackIds(stranger.agent, 'rating=down')).toEqual([]);
     expect(await listFeedbackIds(stranger.agent, 'tags=prod')).toEqual([]);
+  });
+});
+
+describe('user_id trace filter', () => {
+  it('GET /traces?userId=u1 returns only u1 traces of the caller\'s team', async () => {
+    const a = await authedAgent(app);
+    const b = await authedAgent(app, { email: nextEmail() });
+    const mine = await postTrace(a.agent, { userId: 'u1' });
+    await postTrace(a.agent, { userId: 'u2' });
+    await postTrace(b.agent, { userId: 'u1' });
+
+    const res = await a.agent.get('/api/v1/traces?userId=u1').expect(200);
+    expect(res.body.data.map((t: { id: string }) => t.id)).toEqual([mine]);
+    expect(res.body.data[0].userId).toBe('u1');
+    const detail = await a.agent.get(`/api/v1/traces/${mine}`).expect(200);
+    expect(detail.body.trace?.userId ?? detail.body.userId).toBe('u1');
   });
 });

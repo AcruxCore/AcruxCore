@@ -35,6 +35,7 @@ async function postTrace(
   agent: ReturnType<typeof request.agent>,
   opts: {
     sessionId?: string;
+    userId?: string;
     name: string;
     startTime: string;
     endTime: string;
@@ -49,6 +50,7 @@ async function postTrace(
       traces: [
         {
           ...(opts.sessionId ? { sessionId: opts.sessionId } : {}),
+          ...(opts.userId ? { userId: opts.userId } : {}),
           ...(opts.tags ? { tags: opts.tags } : {}),
           name: opts.name,
           spans: [
@@ -83,6 +85,13 @@ afterAll(async () => {
 });
 
 describe('GET /api/v1/sessions — rollups', () => {
+  it('session detail returns the userId of each trace', async () => {
+    const { agent } = await authedAgent(app);
+    await postTrace(agent, { sessionId: 's1', userId: 'u1', name: 'a', ...at(-DAY_MS), totalTokens: 1, costUsd: 0 });
+    const res = await agent.get(`/api/v1/sessions/s1`).expect(200);
+    expect(res.body.traces[0].userId).toBe('u1');
+  });
+
   it('lists distinct sessions with hand-summed rollups, newest activity first', async () => {
     const { agent } = await authedAgent(app);
     const t1 = at(-10 * DAY_MS);

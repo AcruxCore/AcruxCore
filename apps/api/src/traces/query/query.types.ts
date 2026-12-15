@@ -43,6 +43,7 @@ export interface TraceListItem {
   id: string;
   name: string | null;
   sessionId: string | null;
+  userId: string | null;
   status: string;
   startedAt: string;
   endedAt: string | null;
@@ -128,6 +129,7 @@ export interface TraceSummary {
   id: string;
   name: string | null;
   sessionId: string | null;
+  userId: string | null;
   status: string;
   startedAt: string;
   endedAt: string | null;

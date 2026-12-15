@@ -67,6 +67,7 @@ export class TraceQueryService {
       id: trace.id,
       name: trace.name,
       sessionId: trace.sessionId,
+      userId: trace.userId,
       status: trace.status,
       startedAt: trace.startedAt.toISOString(),
       endedAt: trace.endedAt ? trace.endedAt.toISOString() : null,

@@ -300,6 +300,7 @@ class TraceInput(TypedDict, total=False):
 
     traceId: str
     sessionId: str
+    userId: str
     name: str
     capturePayloads: bool
     tags: List[str]
@@ -575,6 +576,7 @@ class TraceSummary:
     total_cost_usd: Optional[float]
     total_tokens: Optional[int]
     duration_ms: Optional[int] = None
+    user_id: Optional[str] = None
     raw: Dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -590,6 +592,7 @@ class TraceSummary:
             total_cost_usd=d.get("totalCostUsd"),
             total_tokens=d.get("totalTokens"),
             duration_ms=d.get("durationMs"),
+            user_id=d.get("userId"),
             raw=d,
         )
 

@@ -12,6 +12,7 @@ interface TraceListRaw {
   id: string;
   name: string | null;
   sessionId: string | null;
+  userId: string | null;
   status: string;
   startedAt: Date;
   endedAt: Date | null;
@@ -46,6 +47,7 @@ export class TraceQueryRepository {
       id: r.id,
       name: r.name,
       sessionId: r.sessionId,
+      userId: r.userId,
       status: r.status,
       startedAt: r.startedAt.toISOString(),
       endedAt: r.endedAt ? r.endedAt.toISOString() : null,
@@ -153,6 +155,7 @@ export class TraceQueryRepository {
         t.id,
         t.name,
         t.session_id AS "sessionId",
+        t.user_id AS "userId",
         t.status::text AS "status",
         t.started_at AS "startedAt",
         t.ended_at AS "endedAt",

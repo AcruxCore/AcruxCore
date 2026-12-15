@@ -18,6 +18,7 @@ import type {
   TraceResult,
   TraceSettings,
 } from './types';
+import { acruxcoreError } from './error';
 import { randomUUID } from 'node:crypto';
 import type { NamespaceHost } from './host';
 import type { SpanQueue } from './span-queue';
@@ -416,6 +417,35 @@ export class TracesNamespace {
   }
 
   /**
+   * Permanently deletes one trace with its spans and feedback. Wraps `DELETE /traces/:id`.
+   *
+   * @param id - The trace id.
+   * @throws {acruxcoreError} API_ERROR with statusCode 404 if the trace is not in your team.
+   */
+  async deleteTrace(id: string): Promise<void> {
+    const response = await this.client._request('DELETE', `/traces/${encodeURIComponent(id)}`, undefined, 'deleting trace');
+    if (!response.ok) await this.client._parseJsonOrThrow(response, 'deleting trace');
+  }
+
+  /**
+   * Permanently deletes traces by id (1 to 1000) or every trace of one user. Wraps
+   * `POST /traces/delete`. Pass exactly one of `ids` and `userId`.
+   *
+   * @returns How many traces were deleted.
+   * @throws {acruxcoreError} VALIDATION_ERROR if neither or both are given; API_ERROR on a non-2xx response.
+   */
+  async deleteTraces(opts: { ids: string[] } | { userId: string }): Promise<number> {
+    const { ids, userId } = opts as { ids?: string[]; userId?: string };
+    if ((ids === undefined) === (userId === undefined)) {
+      throw new acruxcoreError('deleteTraces needs exactly one of ids or userId', 'VALIDATION_ERROR');
+    }
+    const body = ids !== undefined ? { ids } : { userId };
+    const response = await this.client._request('POST', '/traces/delete', body, 'deleting traces');
+    const json = (await this.client._parseJsonOrThrow(response, 'deleting traces')) as { deleted: number };
+    return json.deleted;
+  }
+
+  /**
    * Lists traces, newest first, with optional filters. Wraps `GET /traces`.
    *
    * @param options - Optional filters and pagination.
@@ -429,6 +459,7 @@ export class TracesNamespace {
     if (options.status) params.set('status', options.status);
     if (options.model) params.set('model', options.model);
     if (options.sessionId) params.set('session_id', options.sessionId);
+    if (options.userId) params.set('userId', options.userId);
     if (options.promptVersionId) params.set('prompt_version_id', options.promptVersionId);
     if (options.promptId) params.set('prompt_id', options.promptId);
     if (options.minLatencyMs !== undefined) params.set('min_latency_ms', String(options.minLatencyMs));

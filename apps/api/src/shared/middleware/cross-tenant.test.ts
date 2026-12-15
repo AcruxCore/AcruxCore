@@ -560,6 +560,7 @@ function probesFor(a: Fixture, b: Fixture): Record<string, Probe> {
     'DELETE /api/v1/trace-views/:id': { url: `/api/v1/trace-views/${a.viewId}` },
 
     'GET /api/v1/traces/:id': { url: `/api/v1/traces/${a.traceId}` },
+    'DELETE /api/v1/traces/:id': { url: `/api/v1/traces/${a.traceId}` },
     'GET /api/v1/traces/:id/feedback': { url: `/api/v1/traces/${a.traceId}/feedback` },
     'POST /api/v1/traces/:id/feedback': { url: `/api/v1/traces/${a.traceId}/feedback`, body: { rating: -1 } },
     'PATCH /api/v1/traces/:id/feedback/:feedbackId': {

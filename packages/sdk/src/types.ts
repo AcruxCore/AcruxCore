@@ -1194,6 +1194,8 @@ export interface TraceSummary {
   id: string;
   name: string | null;
   sessionId: string | null;
+  /** The end user the trace was tagged with, or `null`. */
+  userId: string | null;
   status: string;
   startedAt: string;
   endedAt: string | null;
@@ -1274,6 +1276,8 @@ export interface ListTracesOptions {
   status?: SpanStatus;
   model?: string;
   sessionId?: string;
+  /** Traces tagged with this end user. */
+  userId?: string;
   /** Traces with a span using this exact prompt version. */
   promptVersionId?: string;
   /**
@@ -1416,6 +1420,8 @@ export interface IngestSpan {
 export interface TraceInput {
   traceId?: string;
   sessionId?: string;
+  /** The end user the trace belongs to (up to 255 characters); delete their traces with `traces.deleteTraces({ userId })`. */
+  userId?: string;
   name?: string;
   /** Per-trace override to force payload capture on, regardless of the team default. */
   capturePayloads?: boolean;

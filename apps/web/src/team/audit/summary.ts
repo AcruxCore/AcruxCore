@@ -151,6 +151,13 @@ export function auditSummary(entry: AuditEntry): string | null {
     case 'eval_rule_deleted':
       return str('name');
 
+    // ── Traces ──────────────────────────────────────────────────────────────
+    case 'trace_deleted': {
+      const n = num('deleted');
+      if (n === null) return null;
+      return `${n} ${n === 1 ? 'trace' : 'traces'}${m.byUser === true ? ' of one end user' : ''}`;
+    }
+
     // ── Settings ────────────────────────────────────────────────────────────
     case 'trace_settings_updated':
       if (typeof m.capturePayloads === 'boolean') {

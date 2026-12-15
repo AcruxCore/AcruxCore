@@ -38,6 +38,7 @@ export class SpansRepository {
         ...(input.id ? { id: input.id } : {}),
         teamId: input.teamId,
         sessionId: input.sessionId ?? null,
+        userId: input.userId ?? null,
         name: input.name ?? null,
         nameIsDerived: input.nameIsDerived,
         status: input.status ?? 'unset',
@@ -83,9 +84,9 @@ export class SpansRepository {
 
     const tags = input.tags ?? [];
     const inserted = await client.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      INSERT INTO traces (id, team_id, session_id, name, name_is_derived, status, started_at, tags, metadata)
+      INSERT INTO traces (id, team_id, session_id, user_id, name, name_is_derived, status, started_at, tags, metadata)
       VALUES (
-        ${input.id}::uuid, ${input.teamId}::uuid, ${input.sessionId ?? null}, ${input.name ?? null},
+        ${input.id}::uuid, ${input.teamId}::uuid, ${input.sessionId ?? null}, ${input.userId ?? null}, ${input.name ?? null},
         ${input.nameIsDerived}, ${input.status ?? 'unset'}::span_status, ${input.startedAt},
         ${tags}::text[], ${JSON.stringify(input.metadata ?? {})}::jsonb
       )
@@ -99,9 +100,9 @@ export class SpansRepository {
 
     // Another team holds this id: this team's trace takes a server-generated id instead.
     const aliased = await client.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      INSERT INTO traces (team_id, client_trace_id, session_id, name, name_is_derived, status, started_at, tags, metadata)
+      INSERT INTO traces (team_id, client_trace_id, session_id, user_id, name, name_is_derived, status, started_at, tags, metadata)
       VALUES (
-        ${input.teamId}::uuid, ${input.id}::uuid, ${input.sessionId ?? null}, ${input.name ?? null},
+        ${input.teamId}::uuid, ${input.id}::uuid, ${input.sessionId ?? null}, ${input.userId ?? null}, ${input.name ?? null},
         ${input.nameIsDerived}, ${input.status ?? 'unset'}::span_status, ${input.startedAt},
         ${tags}::text[], ${JSON.stringify(input.metadata ?? {})}::jsonb
       )
@@ -176,6 +177,7 @@ export class SpansRepository {
       tags?: string[];
       metadata?: Record<string, unknown>;
       sessionId?: string;
+      userId?: string;
       startedAt?: Date;
     },
     tx?: Prisma.TransactionClient,
@@ -207,6 +209,9 @@ export class SpansRepository {
     // the session when a client later reports spans with it (e.g. runToolLoop).
     if (patch.sessionId) {
       sets.push(Prisma.sql`session_id = COALESCE(session_id, ${patch.sessionId})`);
+    }
+    if (patch.userId) {
+      sets.push(Prisma.sql`user_id = COALESCE(user_id, ${patch.userId})`);
     }
     if (patch.tags && patch.tags.length > 0) {
       sets.push(

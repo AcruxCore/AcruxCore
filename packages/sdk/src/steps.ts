@@ -46,6 +46,8 @@ export interface StepOptions {
   captureOutput?: boolean;
   /** Session for the trace. Only the first one set on a trace is kept. */
   sessionId?: string;
+  /** End user the trace belongs to (up to 255 characters). Only the first one set on a trace is kept. */
+  userId?: string;
   /** Tags for the trace. A nested step's tags are added to the root's. */
   tags?: string[];
   /** Metadata for the trace, shallow-merged with the root's. */
@@ -94,6 +96,7 @@ interface Root {
   /** Every `parentSpanId` a buffered span names: such a step is kept over the limit. */
   parents: Set<string>;
   sessionId?: string;
+  userId?: string;
   tags?: string[];
   metadata?: Record<string, unknown>;
   spans: IngestSpan[];
@@ -240,6 +243,7 @@ export function routeReport(payload: TraceInput, owner: unknown): boolean {
   // Trace-level fields are merged the way a nested step's own are. The name is left
   // alone: the root step names the trace.
   mergeTraceContext(root, payload.tags, payload.metadata, payload.sessionId);
+  root.userId ??= payload.userId;
   return true;
 }
 
@@ -375,6 +379,7 @@ function flush(root: Root): void {
       traceId: root.traceId,
       ...(first ? { name: root.name } : {}),
       ...(root.sessionId ? { sessionId: root.sessionId } : {}),
+      ...(root.userId ? { userId: root.userId } : {}),
       ...(root.tags?.length ? { tags: root.tags } : {}),
       ...(root.metadata && Object.keys(root.metadata).length ? { metadata: root.metadata } : {}),
       spans: parentFirst(ready),
@@ -460,9 +465,12 @@ class OpenStep implements Step {
     const root: Root = parent?.root ?? {
       traceId: randomUUID(), name, sink, owner, spans: [], riders: [], open: new Set(), sent: false,
       dropped: 0, droppedIds: new Set(), parents: new Set(),
-      sessionId: options.sessionId, tags: options.tags, metadata: options.metadata,
+      sessionId: options.sessionId, userId: options.userId, tags: options.tags, metadata: options.metadata,
     };
-    if (parent) mergeTraceContext(root, options.tags, options.metadata, options.sessionId);
+    if (parent) {
+      mergeTraceContext(root, options.tags, options.metadata, options.sessionId);
+      root.userId ??= options.userId;
+    }
     if (!roots.has(root.traceId)) roots.set(root.traceId, root);
     this.name = name;
     this.traceId = root.traceId;
