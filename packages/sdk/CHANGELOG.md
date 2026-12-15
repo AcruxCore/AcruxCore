@@ -12,6 +12,8 @@ changelog: <https://docs.acruxcore.com/changelog>
 
 ## Unreleased
 
+## 0.27.0 — 2026-12-15
+
 ### Added
 
 - `userId` on `traces.step` options, `TraceInput`, `ListTracesOptions` and `TraceSummary`: tag traces with an end user and find them.
