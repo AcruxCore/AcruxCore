@@ -110,7 +110,7 @@ describe('ReservedDomainGuard', () => {
 
     const { providerMessageId } = await guard.send({
       ...message,
-      to: 'talha@acruxcore.com',
+      to: 'support@acruxcore.com',
     });
 
     expect(providerMessageId).toBe('memory-1');
