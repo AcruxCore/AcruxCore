@@ -422,7 +422,7 @@ class TracesNamespace:
         return GetTraceResult.from_dict(self._client._parse_json_or_throw(response, "reading trace"))
 
     async def delete(self, trace_id: str) -> None:
-        """Permanently delete one trace with its spans and feedback. Wraps ``DELETE /traces/:id``.
+        """Permanently delete one trace with its spans, feedback, online-eval scores and their judge traces. Wraps ``DELETE /traces/:id``.
 
         :raises AcruxCoreError: 404 if the trace is not in your team.
         """

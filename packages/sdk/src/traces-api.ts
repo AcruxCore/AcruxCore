@@ -417,7 +417,7 @@ export class TracesNamespace {
   }
 
   /**
-   * Permanently deletes one trace with its spans and feedback. Wraps `DELETE /traces/:id`.
+   * Permanently deletes one trace with its spans, feedback, online-eval scores and their judge traces. Wraps `DELETE /traces/:id`.
    *
    * @param id - The trace id.
    * @throws {acruxcoreError} API_ERROR with statusCode 404 if the trace is not in your team.
