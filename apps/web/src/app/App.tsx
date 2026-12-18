@@ -69,6 +69,7 @@ import {
   FaqPage,
   BestLlmOpsPlatformsPage,
   WebsiteAssistantPage,
+  AgentDevelopmentPage,
   AgentsPage,
 } from '@/marketing';
 
@@ -97,6 +98,7 @@ export function App() {
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/sdk" element={<SdkPage />} />
       <Route path="/website-assistant" element={<WebsiteAssistantPage />} />
+      <Route path="/ai-agent-development" element={<AgentDevelopmentPage />} />
       <Route path="/platform" element={<PlatformPage />} />
       {/* One page per platform pillar, generated from the same list that drives the
           footer and the prerender manifest so the three cannot drift apart. */}

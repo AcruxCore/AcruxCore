@@ -584,6 +584,7 @@ const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
     title: 'Company',
     links: [
       { label: 'About', to: '/about' },
+      { label: 'Agent development', to: '/ai-agent-development' },
       { label: 'Contact', to: '/contact' },
       { label: 'Security', to: '/security' },
       { label: 'Privacy', to: '/privacy' },

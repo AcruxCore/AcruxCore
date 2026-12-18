@@ -68,7 +68,7 @@ describe('platform counts', () => {
       fileURLToPath(new URL('../../../docs/blog/2026-07-27-hands-on-llm-ops-comparison.md', import.meta.url)),
       'utf8',
     );
-    const title = post.match(/^title: "(\d+) /m);
+    const title = post.match(/^title: "\D*(\d+) /m);
     expect(Number(title?.[1])).toBe(HANDS_ON_PLATFORM_COUNT);
   });
 

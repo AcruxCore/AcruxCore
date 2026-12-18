@@ -17,6 +17,8 @@ import { BestLlmOpsPlatformsPage } from './pages/BestLlmOpsPlatformsPage';
 import { WebsiteAssistantPage, WEBSITE_ASSISTANT_TITLE } from './pages/WebsiteAssistantPage';
 import { websiteAssistantFaqStructuredData } from './website-assistant-faq';
 import { AgentsPage } from './pages/AgentsPage';
+import { AgentDevelopmentPage, AGENT_DEVELOPMENT_TITLE } from './pages/AgentDevelopmentPage';
+import { agentDevelopmentFaqStructuredData } from './agent-development-faq';
 import { agentsFaqStructuredData } from './agents-faq';
 import { platformFaqStructuredData } from './platform-faq';
 import { PlatformPage } from './pages/PlatformPage';
@@ -249,6 +251,18 @@ export const ROUTES: PrerenderRoute[] = [
     priority: 0.9,
     changefreq: 'monthly',
     structuredData: websiteAssistantFaqStructuredData(),
+  },
+  {
+    path: '/ai-agent-development',
+    out: 'ai-agent-development/index.html',
+    title: AGENT_DEVELOPMENT_TITLE,
+    description:
+      'Custom AI agent development: we build chat agents, voice agents and RAG on AcruxCore, with tracing, versioned prompts and evals from day one.',
+    component: AgentDevelopmentPage,
+    sourceFiles: ['src/marketing/pages/AgentDevelopmentPage.tsx', 'src/marketing/agent-development-faq.ts'],
+    priority: 0.8,
+    changefreq: 'monthly',
+    structuredData: agentDevelopmentFaqStructuredData(),
   },
   {
     // The agents pillar has its own landing page. Its meta still comes from the

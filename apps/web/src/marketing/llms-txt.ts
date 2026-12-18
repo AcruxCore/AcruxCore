@@ -75,6 +75,8 @@ const SUMMARIES: Record<string, string> = {
     'An AI chatbot for a website, built from its pages with no code and no API key: it answers visitors from the site, hands a visitor who asks for a person to a teammate for a live chat in the same widget, and collects contact details when nobody is free. Covers the setup, live chat, lead capture and the free plan limits.',
   '/sdk':
     'The TypeScript and Python clients: cached prompt rendering, OpenAI-compatible chat, single-trace tool loops, and feedback, with the same surface in both.',
+  '/ai-agent-development':
+    'The service where the AcruxCore team builds an agent for a business: website and support agents, agents with HTTP tools and SQL, custom RAG and voice agents, all run on AcruxCore. How to start, and an FAQ on scope, cost and hosting.',
   '/about': 'Who builds AcruxCore and why it is one platform rather than five separate tools.',
   '/security':
     'How provider keys, prompts and trace data are handled: team isolation, encryption, payload-capture controls, self-hosting, and responsible disclosure.',
@@ -116,7 +118,7 @@ const SECTIONS: Section[] = [
   },
   {
     heading: 'Company',
-    paths: ['/about', '/security', '/contact', '/press'],
+    paths: ['/about', '/ai-agent-development', '/security', '/contact', '/press'],
   },
   {
     heading: 'Optional',

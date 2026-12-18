@@ -86,6 +86,7 @@ const BREADCRUMB_NAMES: Record<string, string> = {
   '/pricing': 'Pricing',
   '/sdk': 'SDKs',
   '/website-assistant': 'Website assistant',
+  '/ai-agent-development': 'AI agent development',
   '/platform': 'Platform overview',
   '/compare': 'Compare',
   '/faq': 'FAQ',
