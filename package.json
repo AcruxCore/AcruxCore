@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "turbo dev",
+    "dev:infisical": "infisical-local run --path / --path /web -- turbo dev --env-mode=loose",
     "build": "turbo build",
     "test": "turbo test"
   },
