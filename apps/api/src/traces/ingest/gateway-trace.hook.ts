@@ -143,6 +143,33 @@ export function defaultLlmSpanName(
   return ctx.spanName?.trim() || requestedModel?.trim() || startedAt.toISOString();
 }
 
+/** The row a new trace starts as; shared by the Prisma and the plain-SQL write. */
+function freshTrace(
+  ctx: GatewayCallContext,
+  request: GatewayCompletionRequest,
+  capture: boolean,
+  startedAt: Date,
+) {
+  return {
+    teamId: ctx.teamId,
+    sessionId: ctx.sessionId ?? null,
+    // Precedence on create: the caller's instruction, then a client library's default,
+    // then the request's own text (only when capture is on), then the Q12 timestamp.
+    name:
+      ctx.traceName?.trim() ||
+      ctx.traceNameIfUnset?.trim() ||
+      (capture ? deriveTraceInputName(request.messages) : null) ||
+      startedAt.toISOString(),
+    // Only `x-trace-name` is a caller's choice; everything after it is a fallback the
+    // trace's root step may still replace (FAQ Q48, issue #791).
+    nameIsDerived: !ctx.traceName?.trim(),
+    tags: ctx.traceTags,
+    metadata: ctx.traceMetadata,
+    status: 'unset' as SpanStatus,
+    startedAt,
+  };
+}
+
 /**
  * Finds or opens the trace a gateway call's `llm` span lands in. The success and the error
  * hook share it, so a failed round names, tags and joins a trace exactly as a successful
@@ -170,24 +197,7 @@ async function resolveGatewayTrace(
   startedAt: Date,
   tx: Prisma.TransactionClient,
 ): Promise<TraceRow> {
-  const fresh = {
-    teamId: ctx.teamId,
-    sessionId: ctx.sessionId ?? null,
-    // Precedence on create: the caller's instruction, then a client library's default,
-    // then the request's own text (only when capture is on), then the Q12 timestamp.
-    name:
-      ctx.traceName?.trim() ||
-      ctx.traceNameIfUnset?.trim() ||
-      (capture ? deriveTraceInputName(request.messages) : null) ||
-      startedAt.toISOString(),
-    // Only `x-trace-name` is a caller's choice; everything after it is a fallback the
-    // trace's root step may still replace (FAQ Q48, issue #791).
-    nameIsDerived: !ctx.traceName?.trim(),
-    tags: ctx.traceTags,
-    metadata: ctx.traceMetadata,
-    status: 'unset' as SpanStatus,
-    startedAt,
-  };
+  const fresh = freshTrace(ctx, request, capture, startedAt);
   if (!ctx.traceId) return spansRepo.createTrace(fresh, tx);
 
   const { trace, created } = await spansRepo.createTraceIfAbsent({ ...fresh, id: ctx.traceId }, tx);
@@ -253,7 +263,11 @@ export async function recordGatewaySpan(args: {
 }): Promise<{ traceId: string; spanRef: string; spanId: string } | undefined> {
   const { ctx, result, request, gatewayRequestId, promptVariables } = args;
   try {
-    const written = await runInTransaction(async (tx) => {
+    // The common call (new trace, no tools) skips Prisma; joining a trace or storing a
+    // tool set keeps the general path below.
+    const reqRowHeld = args.row;
+    const common = reqRowHeld && !ctx.traceId && request.tools === undefined && request.tool_choice == null;
+    const written = common ? await writeNewTraceSpan({ ...args, row: reqRowHeld }) : await runInTransaction(async (tx) => {
       const reqRow = args.row ?? (await gatewayRepo.findById(gatewayRequestId, tx));
       if (!reqRow) return undefined; // nothing to mirror — ledger row not found
 
@@ -333,6 +347,64 @@ export async function recordGatewaySpan(args: {
     console.error('[trace] span write failed', err);
     return undefined;
   }
+}
+
+/**
+ * {@link recordGatewaySpan}'s write for the common call: it opens a new trace and sent no
+ * tools. Same rows as the Prisma path, in plain SQL: a settings read, then one transaction
+ * of three inserts (the trace is born with its one span's rollups, so nothing is re-read).
+ *
+ * @param args - As {@link recordGatewaySpan}, with the ledger row required.
+ * @returns The new trace's id, the span's ref and its id.
+ * @throws Any database error; the caller logs it and writes nothing.
+ */
+async function writeNewTraceSpan(args: {
+  ctx: GatewayCallContext;
+  result: GatewayResult;
+  request: GatewayCompletionRequest;
+  row: GatewayRequestRow;
+  promptVariables?: Record<string, unknown> | null;
+  spanRef?: string;
+}): Promise<{ traceId: string; spanRef: string; spanId: string }> {
+  const { ctx, result, request, row: reqRow, promptVariables } = args;
+  const endedAt = reqRow.createdAt;
+  const startedAt = new Date(reqRow.createdAt.getTime() - (reqRow.latencyMs ?? 0));
+  const spanStatus: SpanStatus = reqRow.status === 'error' ? 'error' : 'ok';
+  const capture = shouldCapture((await settingsRepo.getCapturePayloads(ctx.teamId)) ?? true, ctx.capturePayloads);
+  const spanRef = args.spanRef ?? randomUUID();
+  const { trace, span } = await spansRepo.createTraceWithSpan(
+    freshTrace(ctx, request, capture, startedAt),
+    {
+      teamId: ctx.teamId,
+      spanRef,
+      parentSpanRef: ctx.parentSpanRef ?? null,
+      kind: 'llm',
+      name: defaultLlmSpanName(ctx, reqRow.requestedModel, startedAt),
+      status: spanStatus,
+      startedAt,
+      endedAt,
+      latencyMs: reqRow.latencyMs,
+      model: reqRow.resolvedModel ?? result.model,
+      provider: reqRow.provider ?? result.provider,
+      promptTokens: reqRow.promptTokens,
+      completionTokens: reqRow.completionTokens,
+      totalTokens: reqRow.totalTokens,
+      cachedTokens: result.body.usage.cached_tokens ?? null,
+      costUsd: reqRow.costUsd == null ? null : reqRow.costUsd.toNumber(),
+      promptVersionId: reqRow.promptVersionId,
+      gatewayRequestId: reqRow.id,
+      errorMessage: reqRow.errorCode,
+      attributes: {
+        cacheHit: result.cacheHit,
+        ...retryAttributes(reqRow.meta),
+        ...(spanStatus === 'ok' ? rescueWarning(reqRow.meta) : {}),
+      },
+      tags: ctx.spanTags,
+      metadata: ctx.spanMetadata,
+    },
+    capture ? { input: request.messages, output: result.body, variables: promptVariables ?? undefined } : null,
+  );
+  return { traceId: trace.id, spanRef, spanId: span.id };
 }
 
 /**

@@ -7,6 +7,7 @@ import { closeKbIngestQueue } from '../knowledge/ingest/ingest.queue';
 import { closeKbCrawlQueue } from '../knowledge/website/crawl.queue';
 import { closeLiveChatBus } from '../live-chat/events/live-chat-bus';
 import prisma from '../shared/db/client';
+import { closeSqlPool } from '../shared/db/sql';
 
 /**
  * Global test teardown, wired in via `setupFilesAfterEnv`.
@@ -52,4 +53,5 @@ afterAll(async () => {
   await closeRedisConnection();
   await closeRateLimitRedis();
   await prisma.$disconnect();
+  await closeSqlPool();
 });

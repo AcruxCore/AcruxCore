@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import prisma from '../../shared/db/client';
+import { inSqlTransaction, insertRow } from '../../shared/db/sql';
 import type { TraceRow, SpanRow } from '../../shared/db/schema';
 import type { CreateTraceInput, CreateSpanInput } from './spans.types';
 import { redactPayloadValue } from './redact';
@@ -548,5 +549,79 @@ export class SpansRepository {
       WHERE s.id = ${spanId}::uuid AND t.hash = ${hash}
     `);
     return rows[0]?.id ?? null;
+  }
+
+  /**
+   * Opens a new trace holding exactly one span, and the span's payload, in one plain-SQL
+   * transaction. The gateway's per-call write: three statements instead of
+   * {@link createTrace} + {@link appendSpan} + {@link writePayload}'s six through Prisma.
+   *
+   * The trace is inserted with its rollups already set to what {@link appendSpan} would
+   * leave on a trace with no other span: one span, the span's tokens and cost (capped
+   * like there), status `error` or `ok`, and the span's end time.
+   *
+   * @param trace - The new trace. `id` may be preset; no trace with that id may exist.
+   * @param span - The span, without `traceId` (it is the new trace's).
+   * @param payload - Input, output and variables to store, or null when capture is off.
+   *   A call with tools goes through {@link writePayload}; this stores no tool set.
+   * @returns The inserted trace and span rows.
+   * @throws The Postgres error of any statement, after rolling all three back.
+   */
+  async createTraceWithSpan(
+    trace: CreateTraceInput,
+    span: Omit<CreateSpanInput, 'traceId'>,
+    payload: { input?: unknown; output?: unknown; variables?: unknown } | null,
+  ): Promise<{ trace: TraceRow; span: SpanRow }> {
+    return inSqlTransaction(async (c) => {
+      const traceRow = await insertRow<TraceRow>(c, 'Trace', {
+        id: trace.id,
+        teamId: trace.teamId,
+        sessionId: trace.sessionId ?? null,
+        userId: trace.userId ?? null,
+        name: trace.name ?? null,
+        nameIsDerived: trace.nameIsDerived,
+        status: span.status === 'error' ? 'error' : 'ok',
+        startedAt: trace.startedAt,
+        endedAt: span.endedAt ?? null,
+        spanCount: 1,
+        totalTokens: Math.min(span.totalTokens ?? 0, INT4_MAX),
+        totalCostUsd: span.costUsd == null ? null : Prisma.Decimal.min(new Prisma.Decimal(span.costUsd), MAX_COST_USD),
+        tags: trace.tags ?? [],
+        metadata: trace.metadata ?? {},
+      });
+      const spanRow = await insertRow<SpanRow>(c, 'Span', {
+        teamId: span.teamId,
+        traceId: traceRow.id,
+        spanRef: span.spanRef,
+        parentSpanRef: span.parentSpanRef ?? null,
+        kind: span.kind,
+        name: span.name,
+        status: span.status ?? 'unset',
+        startedAt: span.startedAt,
+        endedAt: span.endedAt ?? null,
+        latencyMs: span.latencyMs ?? null,
+        model: span.model ?? null,
+        provider: span.provider ?? null,
+        promptTokens: span.promptTokens ?? null,
+        completionTokens: span.completionTokens ?? null,
+        totalTokens: span.totalTokens ?? null,
+        cachedTokens: span.cachedTokens ?? null,
+        costUsd: span.costUsd ?? null,
+        promptVersionId: span.promptVersionId ?? null,
+        gatewayRequestId: span.gatewayRequestId ?? null,
+        errorMessage: span.errorMessage ?? null,
+        attributes: span.attributes ?? {},
+        tags: span.tags ?? [],
+        metadata: span.metadata ?? {},
+      });
+      if (payload) {
+        const json = (v: unknown) => (v === undefined ? null : JSON.stringify(redactPayloadValue(v)));
+        await c.query(
+          'INSERT INTO span_payloads (span_id, team_id, input, output, variables) VALUES ($1, $2, $3, $4, $5)',
+          [spanRow.id, span.teamId, json(payload.input), json(payload.output), json(payload.variables)],
+        );
+      }
+      return { trace: traceRow, span: spanRow };
+    });
   }
 }

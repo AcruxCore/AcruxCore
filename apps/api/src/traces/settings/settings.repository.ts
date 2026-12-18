@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../shared/db/client';
+import { sqlPool } from '../../shared/db/sql';
 import type { TeamTraceSettings } from '../../shared/db/schema';
 
 /**
@@ -17,6 +18,21 @@ export class TraceSettingsRepository {
   async get(teamId: string, tx?: Prisma.TransactionClient): Promise<TeamTraceSettings | null> {
     const client = tx ?? prisma;
     return client.teamTraceSettings.findUnique({ where: { teamId } });
+  }
+
+  /**
+   * The team's `capture_payloads` flag alone, in plain SQL: {@link get} for the gateway's
+   * per-call span write, without Prisma's per-query cost.
+   *
+   * @param teamId - The team's UUID.
+   * @returns The flag, or null when the team has no settings row yet.
+   */
+  async getCapturePayloads(teamId: string): Promise<boolean | null> {
+    const { rows } = await sqlPool.query<{ capture_payloads: boolean }>(
+      'SELECT capture_payloads FROM team_trace_settings WHERE team_id = $1',
+      [teamId],
+    );
+    return rows[0]?.capture_payloads ?? null;
   }
 
   /**

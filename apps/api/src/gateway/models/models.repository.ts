@@ -1,3 +1,5 @@
+import { fromRow, sqlPool } from '../../shared/db/sql';
+import type { GatewayModelFallback, ProviderConnection } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import type { GatewayModel, GatewayModelKind } from '@prisma/client';
 import prisma from '../../shared/db/client';
@@ -123,11 +125,30 @@ export class ModelsRepository {
     teamId: string,
     publicName: string,
   ): Promise<GatewayModelWithRelations | undefined> {
-    const row = await prisma.gatewayModel.findFirst({
-      where: { teamId, publicName },
-      include: modelInclude,
-    });
-    return row ?? undefined;
+    const { rows } = await sqlPool.query(
+      `SELECT row_to_json(m) AS m, row_to_json(c) AS c,
+         COALESCE((SELECT json_agg(json_build_object('f', row_to_json(f), 'fm', row_to_json(fm), 'fc', row_to_json(fc)) ORDER BY f.position)
+                   FROM gateway_model_fallbacks f
+                   JOIN gateway_models fm ON fm.id = f.fallback_model_id
+                   JOIN provider_connections fc ON fc.id = fm.credential_id
+                   WHERE f.model_id = m.id), '[]') AS fbs
+       FROM gateway_models m JOIN provider_connections c ON c.id = m.credential_id
+       WHERE m.team_id = $1 AND m.public_name = $2 LIMIT 1`,
+      [teamId, publicName],
+    );
+    const r = rows[0] as { m: Record<string, unknown>; c: Record<string, unknown>; fbs: Array<Record<string, Record<string, unknown>>> } | undefined;
+    if (!r) return undefined;
+    return {
+      ...fromRow<GatewayModel>('GatewayModel', r.m),
+      credential: fromRow<ProviderConnection>('ProviderConnection', r.c),
+      fallbacks: r.fbs.map((x) => ({
+        ...fromRow<GatewayModelFallback>('GatewayModelFallback', x.f),
+        fallbackModel: {
+          ...fromRow<GatewayModel>('GatewayModel', x.fm),
+          credential: fromRow<ProviderConnection>('ProviderConnection', x.fc),
+        },
+      })),
+    };
   }
 
   /**

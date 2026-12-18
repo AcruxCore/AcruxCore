@@ -1,3 +1,4 @@
+import { fromRow, sqlPool } from '../../shared/db/sql';
 import { Prisma } from '@prisma/client';
 import prisma from '../../shared/db/client';
 import { computeResetsAt } from './period';
@@ -18,15 +19,11 @@ export class BudgetsRepository {
    * @returns Matching budget rows (0–2 for a single period each).
    */
   async applicableBudgets(teamId: string, virtualKeyId?: string): Promise<Budget[]> {
-    return prisma.budget.findMany({
-      where: {
-        teamId,
-        OR: [
-          { virtualKeyId: null },
-          ...(virtualKeyId ? [{ virtualKeyId }] : []),
-        ],
-      },
-    });
+    const { rows } = await sqlPool.query(
+      'SELECT * FROM budgets WHERE team_id = $1 AND (virtual_key_id IS NULL OR virtual_key_id = $2)',
+      [teamId, virtualKeyId ?? null],
+    );
+    return rows.map((r) => fromRow<Budget>('Budget', r as Record<string, unknown>));
   }
 
   /**

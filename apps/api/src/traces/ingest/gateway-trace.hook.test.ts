@@ -317,3 +317,68 @@ describe('recordGatewaySpan', () => {
     expect(await prisma.trace.count()).toBe(0);
   });
 });
+
+describe('recordGatewaySpan — the plain-SQL write for a new trace', () => {
+  /** The trace, span and payload a write left, without the fields that differ by design. */
+  async function written(traceId: string) {
+    const trace = await prisma.trace.findUniqueOrThrow({ where: { id: traceId } });
+    const span = await prisma.span.findFirstOrThrow({ where: { traceId } });
+    const payload = await prisma.spanPayload.findUnique({ where: { spanId: span.id } });
+    const { id: _t, createdAt: _tc, ...traceRest } = trace;
+    const { id: _s, traceId: _st, spanRef: _sr, createdAt: _sc, ...spanRest } = span;
+    const payloadRest = payload && (({ spanId: _p, createdAt: _pc, ...rest }) => rest)(payload);
+    return { trace: traceRest, span: spanRest, payload: payloadRest };
+  }
+
+  /** Writes one ledger row twice: through the plain-SQL path (row held) and Prisma's (read by id). */
+  async function bothPaths(
+    teamId: string,
+    ctx: GatewayCallContext,
+    overrides: Partial<Parameters<GatewayRepository['recordRequest']>[0]> = {},
+    promptVariables?: Record<string, unknown> | null,
+  ) {
+    const row = await seedSuccessRow(teamId, overrides);
+    const args = { ctx, result: makeResult(), request: baseRequest, gatewayRequestId: row.id, promptVariables };
+    const sql = await recordGatewaySpan({ ...args, row });
+    const viaPrisma = await recordGatewaySpan(args);
+    expect(sql).toBeDefined();
+    expect(viaPrisma).toBeDefined();
+    return { sql: await written(sql!.traceId), prisma: await written(viaPrisma!.traceId) };
+  }
+
+  it('leaves the same trace, span and payload as the Prisma path, capture on, with tags and variables', async () => {
+    const { teamId } = await signupTestUser(app);
+    await settingsRepo.upsert(teamId, true);
+    const ctx: GatewayCallContext = {
+      teamId,
+      traceTags: ['a', 'b'],
+      traceMetadata: { env: 'test' },
+      spanName: 'step',
+      spanTags: ['s'],
+      spanMetadata: { k: 1 },
+      parentSpanRef: 'parent-1',
+    };
+    const { sql, prisma: viaPrisma } = await bothPaths(teamId, ctx, {}, { city: 'Lahore' });
+
+    expect(sql).toEqual(viaPrisma);
+    expect(sql.trace).toMatchObject({ spanCount: 1, totalTokens: 15, status: 'ok', tags: ['a', 'b'] });
+    expect(sql.payload).toMatchObject({ input: [{ role: 'user', content: 'hi' }], variables: { city: 'Lahore' } });
+  });
+
+  it('matches the Prisma path for a failed call with no cost, capture off', async () => {
+    const { teamId } = await signupTestUser(app);
+    await settingsRepo.upsert(teamId, false);
+    const { sql, prisma: viaPrisma } = await bothPaths(teamId, { teamId }, {
+      status: 'error',
+      errorCode: 'upstream_500',
+      costUsd: null,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+    });
+
+    expect(sql).toEqual(viaPrisma);
+    expect(sql.trace).toMatchObject({ status: 'error', totalCostUsd: null });
+    expect(sql.payload).toBeNull();
+  });
+});

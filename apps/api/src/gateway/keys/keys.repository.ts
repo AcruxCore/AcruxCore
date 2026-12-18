@@ -1,3 +1,4 @@
+import { fromRow, sqlPool } from '../../shared/db/sql';
 import prisma from '../../shared/db/client';
 import { VirtualKey } from '../../shared/db/schema';
 
@@ -64,10 +65,11 @@ export class VirtualKeysRepository {
    * @returns The active key row, or undefined if unknown or revoked.
    */
   async findActiveByHash(keyHash: string): Promise<VirtualKey | undefined> {
-    const row = await prisma.virtualKey.findFirst({
-      where: { keyHash, revokedAt: null },
-    });
-    return row ?? undefined;
+    const { rows } = await sqlPool.query(
+      'SELECT * FROM virtual_keys WHERE key_hash = $1 AND revoked_at IS NULL LIMIT 1',
+      [keyHash],
+    );
+    return rows[0] ? fromRow<VirtualKey>('VirtualKey', rows[0] as Record<string, unknown>) : undefined;
   }
 
   /**

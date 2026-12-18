@@ -1,3 +1,4 @@
+import { insertRow, sqlPool } from '../../shared/db/sql';
 import { Prisma } from '@prisma/client';
 import prisma from '../../shared/db/client';
 import type { GatewayRequestRow } from '../../shared/db/schema';
@@ -13,35 +14,36 @@ export class GatewayRepository {
    *
    * @param input - All row fields; optional numeric/id fields default to null.
    * @param tx - Optional Prisma transaction client. When provided, the insert runs
-   *   inside that transaction (used by G4's budget-increment `$transaction`); a no-op
-   *   in G2 where it defaults to the shared prisma client.
+   *   inside that transaction (the budget-increment `$transaction`). Without one it is a
+   *   single autocommitted plain-SQL insert, the per-call hot path.
    * @returns The inserted row.
    */
   async recordRequest(input: RecordRequestInput, tx?: Prisma.TransactionClient): Promise<GatewayRequestRow> {
-    const client = tx ?? prisma;
-    return client.gatewayRequest.create({
-      data: {
-        ...(input.id ? { id: input.id } : {}),
-        teamId: input.teamId,
-        virtualKeyId: input.virtualKeyId ?? null,
-        providerConnectionId: input.providerConnectionId ?? null,
-        gatewayModelId: input.gatewayModelId ?? null,
-        provider: input.provider ?? null,
-        requestedModel: input.requestedModel,
-        resolvedModel: input.resolvedModel ?? null,
-        status: input.status,
-        promptTokens: input.promptTokens,
-        completionTokens: input.completionTokens,
-        totalTokens: input.totalTokens,
-        costUsd: input.costUsd ?? null,
-        latencyMs: input.latencyMs ?? null,
-        cacheHit: input.cacheHit,
-        promptVersionId: input.promptVersionId ?? null,
-        errorCode: input.errorCode ?? null,
-        meta: (input.meta ?? {}) as Prisma.InputJsonValue, // ← G5 fallback telemetry
-      },
-    });
+    const data = {
+      ...(input.id ? { id: input.id } : {}),
+      teamId: input.teamId,
+      virtualKeyId: input.virtualKeyId ?? null,
+      providerConnectionId: input.providerConnectionId ?? null,
+      gatewayModelId: input.gatewayModelId ?? null,
+      provider: input.provider ?? null,
+      requestedModel: input.requestedModel,
+      resolvedModel: input.resolvedModel ?? null,
+      status: input.status,
+      promptTokens: input.promptTokens,
+      completionTokens: input.completionTokens,
+      totalTokens: input.totalTokens,
+      costUsd: input.costUsd ?? null,
+      latencyMs: input.latencyMs ?? null,
+      cacheHit: input.cacheHit,
+      promptVersionId: input.promptVersionId ?? null,
+      errorCode: input.errorCode ?? null,
+      meta: (input.meta ?? {}) as Prisma.InputJsonValue, // ← G5 fallback telemetry
+    };
+    // Outside a transaction this runs on every gateway call: plain SQL skips Prisma's engine.
+    if (!tx) return insertRow<GatewayRequestRow>(sqlPool, 'GatewayRequest', data);
+    return tx.gatewayRequest.create({ data });
   }
+
 
   /**
    * Reads one gateway_requests row by id. Used by the T1 trace hook to mirror the

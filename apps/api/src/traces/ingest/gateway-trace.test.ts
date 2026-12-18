@@ -459,12 +459,14 @@ describe('trace name with payload capture off', () => {
 });
 
 describe('best-effort guarantee (FAQ Q2/Q6)', () => {
-  it('a forced appendSpan failure still returns 200 and leaves the gateway_requests cost row committed', async () => {
+  it('a forced span-write failure still returns 200 and leaves the gateway_requests cost row committed', async () => {
     const { agent, teamId } = await signupOwner();
     const credId = await createConnection(agent);
     await registerModel(agent, credId);
 
+    // Both writers: a call that opens a new trace uses the plain-SQL one (FAQ Q172).
     jest.spyOn(SpansRepository.prototype, 'appendSpan').mockRejectedValue(new Error('boom'));
+    jest.spyOn(SpansRepository.prototype, 'createTraceWithSpan').mockRejectedValue(new Error('boom'));
     const res = await complete(agent).expect(200);
 
     // The completion succeeded with the normal body.

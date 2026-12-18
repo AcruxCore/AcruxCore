@@ -44,7 +44,7 @@ import { resolveDeployments, callWithFallback, FallbackExhaustedError } from './
 import { assertModelKind } from '../models/model-kind';
 import { raceDeadline } from './deadline';
 import type { DeploymentInvoker, FallbackTrailEntry, ResolvedDeployment } from './router';
-import type { GatewayCallContext, GatewayCompletionRequest, GatewayResult } from './completions.types';
+import type { GatewayCallContext, GatewayCompletionRequest, GatewayResult, RecordRequestInput } from './completions.types';
 import { CacheRepository } from '../cache/cache.repository';
 import { computeCacheKey } from '../cache/cache-key';
 import { recordGatewaySpan, recordGatewayErrorSpan } from '../../traces/ingest/gateway-trace.hook';
@@ -1104,37 +1104,38 @@ export class GatewayService {
     const cacheHit = false; // ← G6 cache sets this true on a cache hit
     const spendDelta = cacheHit ? 0 : costUsd ?? 0;
     const crossed: BudgetCrossingRecord[] = [];
-    const row = await runInTransaction(async (tx) => {
-      const created = await this.gatewayRepo.recordRequest(
-        {
-          teamId: ctx.teamId,
-          virtualKeyId: ctx.virtualKeyId ?? null,
-          providerConnectionId: servedDeployment.credential.id, // served credential
-          gatewayModelId: servedDeployment.model.id, // served registered model
-          provider: servedDeployment.credential.provider,
-          requestedModel: normalized.model,
-          resolvedModel: response.model || servedDeployment.model.upstreamModel,
-          status: 'success',
-          promptTokens: response.usage.prompt_tokens,
-          completionTokens: response.usage.completion_tokens,
-          totalTokens: response.usage.total_tokens,
-          costUsd,
-          latencyMs,
-          cacheHit,
-          promptVersionId, // ← G8 lineage
-          meta: { attempts: served.meta.attempts, trail: served.meta.trail }, // ← G5
-        },
-        tx,
-      );
-      if (reservedBudgets.length > 0) {
-        // Collected, not sent: this is still inside the transaction, which may
-        // yet roll back. Sending happens after the commit below. Reconciles to
-        // the real cost regardless of spendDelta — the reservation above may
-        // have added a non-zero estimate even when the real cost is 0/null.
-        crossed.push(...(await this.reconcileBudgets(tx, reservedBudgets, estimatedCostUsd, spendDelta)));
-      }
-      return created;
-    });
+    const successRow: RecordRequestInput = {
+      teamId: ctx.teamId,
+      virtualKeyId: ctx.virtualKeyId ?? null,
+      providerConnectionId: servedDeployment.credential.id, // served credential
+      gatewayModelId: servedDeployment.model.id, // served registered model
+      provider: servedDeployment.credential.provider,
+      requestedModel: normalized.model,
+      resolvedModel: response.model || servedDeployment.model.upstreamModel,
+      status: 'success',
+      promptTokens: response.usage.prompt_tokens,
+      completionTokens: response.usage.completion_tokens,
+      totalTokens: response.usage.total_tokens,
+      costUsd,
+      latencyMs,
+      cacheHit,
+      promptVersionId, // ← G8 lineage
+      meta: { attempts: served.meta.attempts, trail: served.meta.trail }, // ← G5
+    };
+    // With no budget to settle there is nothing to keep atomic with the row: one autocommitted
+    // insert, not a transaction (saves a BEGIN/COMMIT round trip on most calls).
+    const row =
+      reservedBudgets.length === 0
+        ? await this.gatewayRepo.recordRequest(successRow)
+        : await runInTransaction(async (tx) => {
+          const created = await this.gatewayRepo.recordRequest(successRow, tx);
+          // Collected, not sent: this is still inside the transaction, which may
+          // yet roll back. Sending happens after the commit below. Reconciles to
+          // the real cost regardless of spendDelta — the reservation above may
+          // have added a non-zero estimate even when the real cost is 0/null.
+          crossed.push(...(await this.reconcileBudgets(tx, reservedBudgets, estimatedCostUsd, spendDelta)));
+          return created;
+        });
 
     // The reservation's crossings are sent with the reconciliation's: the
     // reservation already committed its own transaction, and this point is after
