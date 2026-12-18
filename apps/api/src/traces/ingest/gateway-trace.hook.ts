@@ -11,7 +11,7 @@ import type {
   GatewayCompletionRequest,
   GatewayResult,
 } from '../../gateway/completions/completions.types';
-import type { SpanStatus, TraceRow } from '../../shared/db/schema';
+import type { GatewayRequestRow, SpanStatus, TraceRow } from '../../shared/db/schema';
 import type { Prisma } from '@prisma/client';
 import { buildFailureAttributes } from '../spans/span-failure';
 import type { ChatMessage } from '../../gateway/providers/types';
@@ -230,6 +230,8 @@ async function resolveGatewayTrace(
  * @param args.gatewayRequestId - The id of the committed gateway_requests ledger row.
  * @param args.promptVariables - Raw prompt variables for a prompt-ref call (null for
  *   raw-message calls); stored only when capture is on.
+ * @param args.row - The committed ledger row itself, when the caller holds it; saves
+ *   re-reading it by `gatewayRequestId`, one query on every call. Omitted → read by id.
  * @param args.spanRef - Pre-minted span ref to use instead of generating one. The
  *   streaming path needs this: its response headers must be flushed before the first
  *   chunk, but the span is only written once the stream ends, so the id has to exist
@@ -247,11 +249,12 @@ export async function recordGatewaySpan(args: {
   gatewayRequestId: string;
   promptVariables?: Record<string, unknown> | null;
   spanRef?: string;
+  row?: GatewayRequestRow;
 }): Promise<{ traceId: string; spanRef: string; spanId: string } | undefined> {
   const { ctx, result, request, gatewayRequestId, promptVariables } = args;
   try {
     const written = await runInTransaction(async (tx) => {
-      const reqRow = await gatewayRepo.findById(gatewayRequestId, tx);
+      const reqRow = args.row ?? (await gatewayRepo.findById(gatewayRequestId, tx));
       if (!reqRow) return undefined; // nothing to mirror — ledger row not found
 
       // Reconstruct timings from the ledger row (createdAt = end; back off latency).
@@ -356,6 +359,7 @@ export async function recordGatewaySpan(args: {
  * @param args.ctx - The call context, with its trace fields.
  * @param args.request - The pipeline request, for the input-messages payload.
  * @param args.gatewayRequestId - Id of the committed error row in `gateway_requests`.
+ * @param args.row - The committed error row, when the caller holds it; omitted → read by id.
  * @param args.spanRef - Pre-minted span ref (the streaming path mints one up front).
  * @returns The `{ traceId, spanRef }` the span landed on, or `undefined` when nothing
  *   was written (ledger row missing, or the best-effort write threw and was swallowed).
@@ -365,11 +369,12 @@ export async function recordGatewayErrorSpan(args: {
   request: GatewayCompletionRequest;
   gatewayRequestId: string;
   spanRef?: string;
+  row?: GatewayRequestRow;
 }): Promise<{ traceId: string; spanRef: string } | undefined> {
   const { ctx, request, gatewayRequestId } = args;
   try {
     return await runInTransaction(async (tx) => {
-      const reqRow = await gatewayRepo.findById(gatewayRequestId, tx);
+      const reqRow = args.row ?? (await gatewayRepo.findById(gatewayRequestId, tx));
       if (!reqRow) return undefined;
 
       const endedAt = reqRow.createdAt;

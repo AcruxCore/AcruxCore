@@ -1,4 +1,3 @@
-import type { Agent } from 'undici';
 import { ProviderError, GATEWAY_TIMEOUT_MS, summarizeProviderDetail, parseRetryAfter, OWN_TIMEOUT_CODE } from './adapter';
 import { providerCallSignal } from './timeout';
 import { guardedFetch } from './guarded-fetch';
@@ -28,9 +27,8 @@ export async function postProviderJson(
   deadline?: AbortSignal,
 ): Promise<unknown> {
   let res: Response;
-  let dispatcher: Agent | undefined;
   try {
-    ({ res, dispatcher } = await guardedFetch(
+    ({ res } = await guardedFetch(
       url,
       {
         method: 'POST',
@@ -53,22 +51,18 @@ export async function postProviderJson(
       true,
     );
   }
-  try {
-    if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      throw new ProviderError(
-        `${label} request failed with status ${res.status}`,
-        res.status,
-        undefined,
-        res.status === 429 || res.status >= 500,
-        summarizeProviderDetail(detail),
-        parseRetryAfter(res.headers),
-      );
-    }
-    return await readJsonBody(res, label);
-  } finally {
-    if (dispatcher) await dispatcher.close();
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new ProviderError(
+      `${label} request failed with status ${res.status}`,
+      res.status,
+      undefined,
+      res.status === 429 || res.status >= 500,
+      summarizeProviderDetail(detail),
+      parseRetryAfter(res.headers),
+    );
   }
+  return await readJsonBody(res, label);
 }
 
 /**

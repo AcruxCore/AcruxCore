@@ -3,6 +3,7 @@ import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { guardedFetch } from './guarded-fetch';
 import { parseSseStream, SSE_DRAIN_TIMEOUT_MS } from './sse-parse';
 import { GATEWAY_TIMEOUT_MS } from './timeout';
+import { allowLoopbackForTests, resetSsrfAllowlist } from '../../tools/execute/safe-fetch';
 
 /**
  * Starts a real local HTTP server for the duration of one test. These cases are about
@@ -224,6 +225,29 @@ describe('guardedFetch — idle provider connections stay open for reuse (PR #81
       await srv.close();
     }
   }, 15_000);
+});
+
+describe('guardedFetch — a custom base URL reuses its connection', () => {
+  beforeAll(() => allowLoopbackForTests());
+  afterAll(() => resetSsrfAllowlist());
+
+  it('sends the second call on the first call\'s socket instead of opening a new one', async () => {
+    const srv = await rawTcpServer((socket) => socket.write(PLAIN_OK));
+    const call = async (): Promise<void> => {
+      const { res } = await guardedFetch(srv.url, { method: 'POST', headers: {}, body: '{}' }, true, 'OpenAI-compatible');
+      await res.text();
+    };
+    try {
+      await call();
+      // undici hands the socket back to the pool just after the re-wrapped body ends.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await call();
+      expect(srv.ports).toHaveLength(2);
+      expect(srv.ports[1]).toBe(srv.ports[0]);
+    } finally {
+      await srv.close();
+    }
+  });
 });
 
 /**

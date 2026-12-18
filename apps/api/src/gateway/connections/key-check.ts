@@ -45,7 +45,7 @@ export function keyCheckKind(provider: ProviderKind, baseUrl: string | undefined
  * @throws {DOMException} `TimeoutError` when no response headers arrive within 10 s.
  */
 export async function probeKeyEndpoint(baseUrl: string, creds: ProviderCredentials): Promise<void> {
-  const { res, dispatcher } = await guardedFetch(
+  const { res } = await guardedFetch(
     `${baseUrl.replace(/\/+$/, '')}/key`,
     { method: 'GET', headers: { Accept: 'application/json', ...(creds.headers ?? {}), Authorization: `Bearer ${creds.apiKey}` } },
     true,
@@ -53,12 +53,8 @@ export async function probeKeyEndpoint(baseUrl: string, creds: ProviderCredentia
     PROBE_TIMEOUT_MS,
     true,
   );
-  try {
-    const text = await res.text();
-    if (!res.ok) {
-      throw new ProviderError(`The provider refused the key (HTTP ${res.status}): ${text.slice(0, 200)}`, res.status, 'PROVIDER_ERROR', false);
-    }
-  } finally {
-    await dispatcher?.close();
+  const text = await res.text();
+  if (!res.ok) {
+    throw new ProviderError(`The provider refused the key (HTTP ${res.status}): ${text.slice(0, 200)}`, res.status, 'PROVIDER_ERROR', false);
   }
 }

@@ -127,7 +127,7 @@ export type ProviderKind = z.infer<typeof ProviderKindSchema>;
 /**
  * True when `base_url` fails plain URL validation, or resolves (as a literal IP)
  * to a blocked SSRF target. A hostname base_url always passes here — the real,
- * DNS-resolving guard is applied at request time by `createSsrfSafeDispatcher`.
+ * DNS-resolving guard is applied at request time by `pooledSsrfSafeDispatcher`.
  */
 function isInvalidOrBlockedBaseUrl(baseUrl: unknown): boolean {
   return !z.string().url().safeParse(baseUrl).success || isBlockedUrlLiteral(baseUrl as string);

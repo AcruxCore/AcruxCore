@@ -1,4 +1,3 @@
-import type { Agent } from 'undici';
 import type { ProviderKind } from '../connections/connections.types';
 import { ProviderAdapter, ProviderError, GATEWAY_TIMEOUT_MS, summarizeProviderDetail, parseRetryAfter, OWN_TIMEOUT_CODE } from './adapter';
 import { providerCallSignal } from './timeout';
@@ -275,9 +274,8 @@ export class OpenAiAdapter implements ProviderAdapter {
     const payload: Record<string, unknown> = { ...this.buildPayload(req, baseUrl), stream: false, ...creds.bodyFields };
 
     let res: Response;
-    let dispatcher: Agent | undefined;
     try {
-      ({ res, dispatcher } = await guardedFetch(
+      ({ res } = await guardedFetch(
         url,
         {
           method: 'POST',
@@ -308,59 +306,55 @@ export class OpenAiAdapter implements ProviderAdapter {
       );
     }
 
-    try {
-      if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        console.error(`${this.label} upstream error ${res.status}:`, detail);
-        throw new ProviderError(
-          `${this.label} request failed with status ${res.status}`,
-          res.status,
-          undefined,
-          res.status === 429 || res.status >= 500,
-          summarizeProviderDetail(detail),
-          parseRetryAfter(res.headers),
-        );
-      }
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      console.error(`${this.label} upstream error ${res.status}:`, detail);
+      throw new ProviderError(
+        `${this.label} request failed with status ${res.status}`,
+        res.status,
+        undefined,
+        res.status === 429 || res.status >= 500,
+        summarizeProviderDetail(detail),
+        parseRetryAfter(res.headers),
+      );
+    }
 
-      const data = (await readJsonBody(res, this.label)) as OpenAiResponseBody;
-      if (!Array.isArray(data.choices)) throw errorFromSuccessBody(data, this.label);
-      const offered = new Set((req.tools ?? []).map((t) => t.function.name));
-      return {
-        id: data.id,
-        model: data.model,
-        object: data.object ?? 'chat.completion',
-        created: data.created ?? Math.floor(Date.now() / 1000),
-        choices: data.choices.map((c) => {
-          // A DeepSeek upstream can write its tool calls as DSML text (issue #929).
-          const dsml = c.message.tool_calls?.length || !c.message.content ? null : parseDsmlToolCalls(c.message.content, offered);
-          if (dsml) {
-            return {
-              index: c.index,
-              message: { role: 'assistant' as const, content: dsml.content, tool_calls: dsml.toolCalls },
-              finish_reason: 'tool_calls',
-            };
-          }
+    const data = (await readJsonBody(res, this.label)) as OpenAiResponseBody;
+    if (!Array.isArray(data.choices)) throw errorFromSuccessBody(data, this.label);
+    const offered = new Set((req.tools ?? []).map((t) => t.function.name));
+    return {
+      id: data.id,
+      model: data.model,
+      object: data.object ?? 'chat.completion',
+      created: data.created ?? Math.floor(Date.now() / 1000),
+      choices: data.choices.map((c) => {
+        // A DeepSeek upstream can write its tool calls as DSML text (issue #929).
+        const dsml = c.message.tool_calls?.length || !c.message.content ? null : parseDsmlToolCalls(c.message.content, offered);
+        if (dsml) {
           return {
             index: c.index,
-            message: {
-              role: 'assistant' as const,
-              content: c.message.content ?? '',
-              ...(c.message.tool_calls ? { tool_calls: c.message.tool_calls } : {}),
-            },
-            finish_reason: c.finish_reason,
+            message: { role: 'assistant' as const, content: dsml.content, tool_calls: dsml.toolCalls },
+            finish_reason: 'tool_calls',
           };
-        }),
-        usage: {
-          prompt_tokens: data.usage.prompt_tokens,
-          completion_tokens: data.usage.completion_tokens,
-          total_tokens: data.usage.total_tokens,
-          ...cachedTokens(data.usage.prompt_tokens_details),
-          ...reasoningTokens(data.usage.completion_tokens_details),
-        },
-      };
-    } finally {
-      if (dispatcher) await dispatcher.close();
-    }
+        }
+        return {
+          index: c.index,
+          message: {
+            role: 'assistant' as const,
+            content: c.message.content ?? '',
+            ...(c.message.tool_calls ? { tool_calls: c.message.tool_calls } : {}),
+          },
+          finish_reason: c.finish_reason,
+        };
+      }),
+      usage: {
+        prompt_tokens: data.usage.prompt_tokens,
+        completion_tokens: data.usage.completion_tokens,
+        total_tokens: data.usage.total_tokens,
+        ...cachedTokens(data.usage.prompt_tokens_details),
+        ...reasoningTokens(data.usage.completion_tokens_details),
+      },
+    };
   }
 
   /**
@@ -385,9 +379,8 @@ export class OpenAiAdapter implements ProviderAdapter {
     };
 
     let res: Response;
-    let dispatcher: Agent | undefined;
     try {
-      ({ res, dispatcher } = await guardedFetch(
+      ({ res } = await guardedFetch(
         url,
         {
           method: 'POST',
@@ -415,60 +408,54 @@ export class OpenAiAdapter implements ProviderAdapter {
       );
     }
 
-    try {
-      if (!res.ok || !res.body) {
-        const detail = await res.text().catch(() => '');
-        console.error(`${this.label} stream upstream error ${res.status}:`, detail);
-        throw new ProviderError(
-          `${this.label} stream request failed with status ${res.status}`,
-          res.status,
-          undefined,
-          res.status === 429 || res.status >= 500,
-          summarizeProviderDetail(detail),
-          parseRetryAfter(res.headers),
-        );
-      }
+    if (!res.ok || !res.body) {
+      const detail = await res.text().catch(() => '');
+      console.error(`${this.label} stream upstream error ${res.status}:`, detail);
+      throw new ProviderError(
+        `${this.label} stream request failed with status ${res.status}`,
+        res.status,
+        undefined,
+        res.status === 429 || res.status >= 500,
+        summarizeProviderDetail(detail),
+        parseRetryAfter(res.headers),
+      );
+    }
 
-      // A per-request dispatcher is closed in `finally`, so its socket is never reused and
-      // a drain after [DONE] would only hold that close open.
-      for await (const data of parseSseStream(res.body, signal, undefined, { drainAfterDone: !dispatcher })) {
-        let frame: OpenAiStreamFrame;
-        try {
-          frame = JSON.parse(data) as OpenAiStreamFrame;
-        } catch {
-          continue; // ignore malformed keep-alive lines
-        }
-        if (frame.error !== undefined && !frame.choices?.length) throw errorFromSuccessBody({ error: frame.error }, this.label);
-        const choice = frame.choices?.[0];
-        const delta = choice?.delta?.content ?? '';
-        const rawToolCalls = choice?.delta?.tool_calls;
-        const finishReason = choice?.finish_reason ?? null;
-        const usage = frame.usage
-          ? {
-              prompt_tokens: frame.usage.prompt_tokens,
-              completion_tokens: frame.usage.completion_tokens,
-              total_tokens: frame.usage.total_tokens,
-              ...cachedTokens(frame.usage.prompt_tokens_details),
-              ...reasoningTokens(frame.usage.completion_tokens_details),
-            }
-          : undefined;
-        // Map partial OpenAI tool-call deltas to the canonical ToolCall shape (fields
-        // may be split/partial across frames — id/name typically arrive on the first
-        // frame for a given tool call, arguments stream in afterward).
-        const toolCalls = rawToolCalls?.map((t) => ({
-          id: t.id ?? '',
-          type: 'function' as const,
-          function: { name: t.function?.name ?? '', arguments: t.function?.arguments ?? '' },
-          // Preserve the wire index so callers can correlate fragments of the same
-          // parallel tool call across chunks (see canonical ToolCall.index doc).
-          index: t.index,
-        }));
-        // Skip empty keep-alives, but always forward finish, usage, and tool-call frames.
-        if (delta === '' && finishReason === null && !usage && !toolCalls) continue;
-        yield { delta, finish_reason: finishReason, usage, ...(toolCalls ? { tool_calls: toolCalls } : {}) };
+    for await (const data of parseSseStream(res.body, signal)) {
+      let frame: OpenAiStreamFrame;
+      try {
+        frame = JSON.parse(data) as OpenAiStreamFrame;
+      } catch {
+        continue; // ignore malformed keep-alive lines
       }
-    } finally {
-      if (dispatcher) await dispatcher.close();
+      if (frame.error !== undefined && !frame.choices?.length) throw errorFromSuccessBody({ error: frame.error }, this.label);
+      const choice = frame.choices?.[0];
+      const delta = choice?.delta?.content ?? '';
+      const rawToolCalls = choice?.delta?.tool_calls;
+      const finishReason = choice?.finish_reason ?? null;
+      const usage = frame.usage
+        ? {
+            prompt_tokens: frame.usage.prompt_tokens,
+            completion_tokens: frame.usage.completion_tokens,
+            total_tokens: frame.usage.total_tokens,
+            ...cachedTokens(frame.usage.prompt_tokens_details),
+            ...reasoningTokens(frame.usage.completion_tokens_details),
+          }
+        : undefined;
+      // Map partial OpenAI tool-call deltas to the canonical ToolCall shape (fields
+      // may be split/partial across frames — id/name typically arrive on the first
+      // frame for a given tool call, arguments stream in afterward).
+      const toolCalls = rawToolCalls?.map((t) => ({
+        id: t.id ?? '',
+        type: 'function' as const,
+        function: { name: t.function?.name ?? '', arguments: t.function?.arguments ?? '' },
+        // Preserve the wire index so callers can correlate fragments of the same
+        // parallel tool call across chunks (see canonical ToolCall.index doc).
+        index: t.index,
+      }));
+      // Skip empty keep-alives, but always forward finish, usage, and tool-call frames.
+      if (delta === '' && finishReason === null && !usage && !toolCalls) continue;
+      yield { delta, finish_reason: finishReason, usage, ...(toolCalls ? { tool_calls: toolCalls } : {}) };
     }
   }
 

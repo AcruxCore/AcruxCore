@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { Agent } from 'undici';
 import { ProviderAdapter, ProviderError, GATEWAY_TIMEOUT_MS, summarizeProviderDetail, parseRetryAfter, OWN_TIMEOUT_CODE } from './adapter';
 import { providerCallSignal } from './timeout';
 import type {
@@ -353,9 +352,8 @@ export class GeminiAdapter implements ProviderAdapter {
     const usesCustomBaseUrl = creds.baseUrl !== undefined;
 
     let res: Response;
-    let dispatcher: Agent | undefined;
     try {
-      ({ res, dispatcher } = await guardedFetch(
+      ({ res } = await guardedFetch(
         url,
         {
           method: 'POST',
@@ -383,54 +381,50 @@ export class GeminiAdapter implements ProviderAdapter {
       );
     }
 
-    try {
-      if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        console.error(`Gemini upstream error ${res.status}:`, detail);
-        throw new ProviderError(
-          `Gemini request failed with status ${res.status}`,
-          res.status,
-          undefined,
-          res.status === 429 || res.status >= 500,
-          summarizeProviderDetail(detail),
-          parseRetryAfter(res.headers),
-        );
-      }
-
-      const data = (await readJsonBody(res, 'Gemini')) as GeminiResponseBody;
-      const candidate = data.candidates?.[0];
-      const parts = candidate?.content?.parts ?? [];
-      const text = parts
-        .filter((p) => typeof p.text === 'string' && !p.thought)
-        .map((p) => p.text as string)
-        .join('');
-      const toolCalls = parts.filter((p) => p.functionCall).map(toToolCall);
-      // Gemini's own finishReason is typically STOP even for a function-calling turn,
-      // so force 'tool_calls' when the model actually emitted one, matching OpenAI's
-      // and the Anthropic adapter's finish_reason semantics.
-      const finishReason = toolCalls.length > 0 ? 'tool_calls' : mapFinishReason(candidate?.finishReason);
-
-      return {
-        id: `chatcmpl-${randomUUID()}`,
-        model: req.model,
-        object: 'chat.completion',
-        created: Math.floor(Date.now() / 1000),
-        choices: [
-          {
-            index: 0,
-            message: {
-              role: 'assistant',
-              content: text,
-              ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
-            },
-            finish_reason: finishReason,
-          },
-        ],
-        usage: toUsage(data.usageMetadata ?? {}),
-      };
-    } finally {
-      if (dispatcher) await dispatcher.close();
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      console.error(`Gemini upstream error ${res.status}:`, detail);
+      throw new ProviderError(
+        `Gemini request failed with status ${res.status}`,
+        res.status,
+        undefined,
+        res.status === 429 || res.status >= 500,
+        summarizeProviderDetail(detail),
+        parseRetryAfter(res.headers),
+      );
     }
+
+    const data = (await readJsonBody(res, 'Gemini')) as GeminiResponseBody;
+    const candidate = data.candidates?.[0];
+    const parts = candidate?.content?.parts ?? [];
+    const text = parts
+      .filter((p) => typeof p.text === 'string' && !p.thought)
+      .map((p) => p.text as string)
+      .join('');
+    const toolCalls = parts.filter((p) => p.functionCall).map(toToolCall);
+    // Gemini's own finishReason is typically STOP even for a function-calling turn,
+    // so force 'tool_calls' when the model actually emitted one, matching OpenAI's
+    // and the Anthropic adapter's finish_reason semantics.
+    const finishReason = toolCalls.length > 0 ? 'tool_calls' : mapFinishReason(candidate?.finishReason);
+
+    return {
+      id: `chatcmpl-${randomUUID()}`,
+      model: req.model,
+      object: 'chat.completion',
+      created: Math.floor(Date.now() / 1000),
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: 'assistant',
+            content: text,
+            ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+          },
+          finish_reason: finishReason,
+        },
+      ],
+      usage: toUsage(data.usageMetadata ?? {}),
+    };
   }
 
   /**
@@ -451,9 +445,8 @@ export class GeminiAdapter implements ProviderAdapter {
     const usesCustomBaseUrl = creds.baseUrl !== undefined;
 
     let res: Response;
-    let dispatcher: Agent | undefined;
     try {
-      ({ res, dispatcher } = await guardedFetch(
+      ({ res } = await guardedFetch(
         url,
         {
           method: 'POST',
@@ -478,57 +471,53 @@ export class GeminiAdapter implements ProviderAdapter {
       );
     }
 
-    try {
-      if (!res.ok || !res.body) {
-        const detail = await res.text().catch(() => '');
-        console.error(`Gemini stream upstream error ${res.status}:`, detail);
-        throw new ProviderError(
-          `Gemini stream request failed with status ${res.status}`,
-          res.status,
-          undefined,
-          res.status === 429 || res.status >= 500,
-          summarizeProviderDetail(detail),
-          parseRetryAfter(res.headers),
-        );
-      }
+    if (!res.ok || !res.body) {
+      const detail = await res.text().catch(() => '');
+      console.error(`Gemini stream upstream error ${res.status}:`, detail);
+      throw new ProviderError(
+        `Gemini stream request failed with status ${res.status}`,
+        res.status,
+        undefined,
+        res.status === 429 || res.status >= 500,
+        summarizeProviderDetail(detail),
+        parseRetryAfter(res.headers),
+      );
+    }
 
-      // Tool calls seen so far in this stream. Gemini sends each call whole, but parallel
-      // calls can arrive in separate frames, so the ordinal is counted across frames.
-      let callCount = 0;
-      for await (const data of parseSseStream(res.body, signal)) {
-        let frame: GeminiResponseBody;
-        try {
-          frame = JSON.parse(data) as GeminiResponseBody;
-        } catch {
-          continue; // ignore malformed keep-alive lines
-        }
-        const candidate = frame.candidates?.[0];
-        const parts = candidate?.content?.parts ?? [];
-        const delta = parts
-          .filter((p) => typeof p.text === 'string' && !p.thought)
-          .map((p) => p.text as string)
-          .join('');
-        // Gemini sends each functionCall whole rather than as partial JSON (unlike
-        // OpenAI/Anthropic), so each part here is a complete call. `index` is the call's
-        // ordinal among all tool calls in the stream, the "position among parallel tool
-        // calls" meaning `ToolCall.index` has for the other adapters, so a consumer
-        // reassembling calls by index keeps calls from separate frames apart.
-        const toolCallParts = parts.filter((p) => p.functionCall);
-        const toolCalls =
-          toolCallParts.length > 0
-            ? toolCallParts.map((p) => ({ ...toToolCall(p), index: callCount++ }))
-            : undefined;
-        // As in the non-streaming path, report 'tool_calls' once the stream has carried
-        // a functionCall — Gemini's own finishReason is typically STOP even then.
-        const mapped = mapFinishReason(candidate?.finishReason);
-        const finishReason = toolCalls || (mapped !== null && callCount > 0) ? 'tool_calls' : mapped;
-        const usage = frame.usageMetadata ? toUsage(frame.usageMetadata) : undefined;
-        // Skip empty keep-alives, but always forward finish, usage, and tool-call frames.
-        if (delta === '' && finishReason === null && !usage && !toolCalls) continue;
-        yield { delta, finish_reason: finishReason, usage, tool_calls: toolCalls };
+    // Tool calls seen so far in this stream. Gemini sends each call whole, but parallel
+    // calls can arrive in separate frames, so the ordinal is counted across frames.
+    let callCount = 0;
+    for await (const data of parseSseStream(res.body, signal)) {
+      let frame: GeminiResponseBody;
+      try {
+        frame = JSON.parse(data) as GeminiResponseBody;
+      } catch {
+        continue; // ignore malformed keep-alive lines
       }
-    } finally {
-      if (dispatcher) await dispatcher.close();
+      const candidate = frame.candidates?.[0];
+      const parts = candidate?.content?.parts ?? [];
+      const delta = parts
+        .filter((p) => typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text as string)
+        .join('');
+      // Gemini sends each functionCall whole rather than as partial JSON (unlike
+      // OpenAI/Anthropic), so each part here is a complete call. `index` is the call's
+      // ordinal among all tool calls in the stream, the "position among parallel tool
+      // calls" meaning `ToolCall.index` has for the other adapters, so a consumer
+      // reassembling calls by index keeps calls from separate frames apart.
+      const toolCallParts = parts.filter((p) => p.functionCall);
+      const toolCalls =
+        toolCallParts.length > 0
+          ? toolCallParts.map((p) => ({ ...toToolCall(p), index: callCount++ }))
+          : undefined;
+      // As in the non-streaming path, report 'tool_calls' once the stream has carried
+      // a functionCall — Gemini's own finishReason is typically STOP even then.
+      const mapped = mapFinishReason(candidate?.finishReason);
+      const finishReason = toolCalls || (mapped !== null && callCount > 0) ? 'tool_calls' : mapped;
+      const usage = frame.usageMetadata ? toUsage(frame.usageMetadata) : undefined;
+      // Skip empty keep-alives, but always forward finish, usage, and tool-call frames.
+      if (delta === '' && finishReason === null && !usage && !toolCalls) continue;
+      yield { delta, finish_reason: finishReason, usage, tool_calls: toolCalls };
     }
   }
 

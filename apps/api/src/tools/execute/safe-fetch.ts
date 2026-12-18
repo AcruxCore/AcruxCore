@@ -233,6 +233,46 @@ export async function createSsrfSafeDispatcher(rawUrl: string): Promise<{ url: U
   return { url, dispatcher };
 }
 
+/** How long a pooled pinned connection may sit idle before it is closed; matches `PROVIDER_KEEP_ALIVE_MS`. */
+const POOLED_KEEP_ALIVE_MS = 60_000;
+
+/** Most pinned pools kept at once; the oldest is closed (after its in-flight requests) past it. */
+const MAX_POOLED_AGENTS = 64;
+
+const pooledAgents = new Map<string, Agent>();
+
+/**
+ * Like {@link createSsrfSafeDispatcher}, but reuses one keep-alive `Agent` per origin and
+ * validated address, so repeated calls to the same host skip the TCP and TLS handshakes.
+ *
+ * The SSRF guarantee is unchanged: the URL is resolved and validated on every call, and the
+ * returned agent can only ever connect to the address it was keyed by. A host whose DNS
+ * answer changes simply gets a new agent for the new (validated) address. Callers must NOT
+ * close the agent; it is shared.
+ *
+ * @param rawUrl - The absolute http(s) URL the caller intends to fetch.
+ * @returns A shared `Agent` pinned to the validated address.
+ * @throws {SsrfError} On a bad scheme, an unresolvable host, or any blocked address.
+ */
+export async function pooledSsrfSafeDispatcher(rawUrl: string): Promise<Agent> {
+  const { url, pinnedIp, pinnedFamily } = await resolveAndValidateTarget(rawUrl);
+  const key = `${url.origin}|${pinnedIp}`;
+  const existing = pooledAgents.get(key);
+  if (existing) return existing;
+  if (pooledAgents.size >= MAX_POOLED_AGENTS) {
+    const [oldestKey, oldest] = pooledAgents.entries().next().value as [string, Agent];
+    pooledAgents.delete(oldestKey);
+    void oldest.close();
+  }
+  const agent = new Agent({
+    keepAliveTimeout: POOLED_KEEP_ALIVE_MS,
+    allowH2: false,
+    connect: { lookup: createPinnedLookup(pinnedIp, pinnedFamily) },
+  });
+  pooledAgents.set(key, agent);
+  return agent;
+}
+
 /** Result of a guarded fetch. `body` is the parsed JSON when possible, else the raw text. */
 export interface SafeFetchResult {
   status: number;

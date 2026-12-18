@@ -581,6 +581,8 @@ export class GatewayService {
     for (const b of applicable) {
       rolled.push(await this.budgetsRepo.resetIfElapsed(b));
     }
+    // No budget applies: skip the transaction, which would otherwise BEGIN and COMMIT nothing.
+    if (rolled.length === 0) return { reserved: [], crossed: [] };
 
     let exhausted: FreshBudget | undefined;
     try {
@@ -984,7 +986,7 @@ export class GatewayService {
 
         // T1: cache hits also record a span (attributes.cacheHit=true). The
         // cache_hit ledger row was already committed by recordRequest above.
-        const traced = await recordGatewaySpan({ ctx, result, request: req, gatewayRequestId: row.id, promptVariables });
+        const traced = await recordGatewaySpan({ ctx, result, request: req, gatewayRequestId: row.id, row, promptVariables });
         result.traceId = traced?.traceId;
         result.spanRef = traced?.spanRef;
 
@@ -1061,7 +1063,7 @@ export class GatewayService {
         // The row above only reaches the usage page. Without this the trace view showed
         // nothing at all for a failed round, so an agent loop's trace simply stopped mid-run
         // with every span green (issue #452).
-        const traced = await recordGatewayErrorSpan({ ctx, request: req, gatewayRequestId: errorRow.id });
+        const traced = await recordGatewayErrorSpan({ ctx, request: req, gatewayRequestId: errorRow.id, row: errorRow });
         // The caller is told `PROVIDER_ADDRESS_BLOCKED`, but an unattended agent loop
         // may not read the code, and a mixed chain still answers a retriable 503. The
         // team owner gets the notice either way. Same notice, same dedupe key.
@@ -1141,7 +1143,9 @@ export class GatewayService {
     if (allCrossings.length > 0)
       await this.notifyBudgetCrossings(allCrossings, ctx.teamId, ctx.contributingSource);
 
-    this.verifyServedConnection(servedDeployment.credential.id);
+    // Only an untested own connection needs the write; skipping it otherwise keeps an UPDATE off every call.
+    if (!servedDeployment.credential.managed && servedDeployment.credential.verifiedAt === null)
+      this.verifyServedConnection(servedDeployment.credential.id);
 
     // A deployment in this chain was refused for its address, yet the call
     // still returned 200 — so this is the only thing that will ever say so.
@@ -1177,7 +1181,7 @@ export class GatewayService {
 
     // T1: mirror the committed ledger row into a span — AFTER the money tx
     // committed, best-effort (the hook owns its own tx and never rethrows).
-    const traced = await recordGatewaySpan({ ctx, result, request: req, gatewayRequestId: row.id, promptVariables });
+    const traced = await recordGatewaySpan({ ctx, result, request: req, gatewayRequestId: row.id, row, promptVariables });
     result.traceId = traced?.traceId;
     result.spanRef = traced?.spanRef;
 

@@ -2,7 +2,7 @@ import { Readable } from 'node:stream';
 import { request as undiciRequest, type Agent, type Dispatcher } from 'undici';
 import { ProviderError } from './adapter';
 import { GATEWAY_TIMEOUT_MS } from './timeout';
-import { createSsrfSafeDispatcher, SsrfError } from '../../tools/execute/safe-fetch';
+import { pooledSsrfSafeDispatcher, SsrfError } from '../../tools/execute/safe-fetch';
 import { capResponseBody } from './response-cap';
 import { PROVIDER_DISPATCHER } from './provider-dispatcher';
 
@@ -35,13 +35,13 @@ function toResponseHeaders(headers: Dispatcher.ResponseData['headers']): Headers
  * Performs the upstream provider fetch, routing a caller-supplied base URL through the
  * SSRF-safe dispatcher while leaving the hardcoded default base URL on plain global
  * `fetch`. Shared by every HTTP-calling provider adapter (`openai.adapter.ts`,
- * `gemini.adapter.ts`, …) so the SSRF-safety and cleanup behavior lives in exactly one
+ * `gemini.adapter.ts`, …) so the SSRF-safety behavior lives in exactly one
  * place instead of being forked per adapter.
  *
  * A caller-supplied `creds.baseUrl` is untrusted (it came from a connection's `config`,
  * which the Zod schema only rejects when it is a *literal* blocked IP — a hostname
  * resolving to an internal address at request time is still possible), so that path is
- * routed through {@link createSsrfSafeDispatcher}'s DNS-resolve-then-pin guard, using
+ * routed through {@link pooledSsrfSafeDispatcher}'s DNS-resolve-then-pin guard, using
  * undici's low-level `request()` (not its `fetch()` wrapper, whose abort-listener cleanup
  * throws under Jest — the same incompatibility documented on `safeFetch`) and re-wrapping
  * the result as a standard `Response` so callers can keep using
@@ -49,13 +49,9 @@ function toResponseHeaders(headers: Dispatcher.ResponseData['headers']): Headers
  * needs no such guard and uses global `fetch` with {@link PROVIDER_DISPATCHER}, which
  * keeps an idle connection open for 60 s instead of the default 4 s.
  *
- * If the dispatcher is created successfully but the subsequent `undiciRequest` call then
- * fails (host down, TLS failure, timeout — reachable any time the SSRF DNS check passes
- * but the real connection attempt then fails), the dispatcher is closed right here before
- * the error is rethrown. This matters because the caller only receives `dispatcher` in the
- * function's *return value* — on a thrown error there is no return value, so a caller-side
- * `finally { dispatcher?.close() }` can never run. Without this internal cleanup, every such
- * failure would leak the already-created `Agent` (and its socket).
+ * The custom-base-URL path reuses a keep-alive pool per origin and validated address (see
+ * {@link pooledSsrfSafeDispatcher}), so a second call to the same host skips the TCP and TLS
+ * handshakes. The address is still validated on every call; callers never close the pool.
  *
  * @param url - The absolute request URL.
  * @param init - Method/headers/body/signal, same shape as `RequestInit`.
@@ -80,8 +76,7 @@ function toResponseHeaders(headers: Dispatcher.ResponseData['headers']): Headers
  *   ceiling would instead cut a long answer off part-way: SSE framing costs roughly 170
  *   bytes per token, which puts a 128k-token reply within reach of 25 MB. What should
  *   bound a stream is a separate question, tracked in the FAQ beside this one (#509).
- * @returns The response, plus the pinned dispatcher (if one was created) so the caller can
- *   close it once the response body is fully consumed.
+ * @returns The response. Read or cancel its body so the pooled connection can be reused.
  * @throws {ProviderError} 502 `SSRF_BLOCKED` (non-retriable) if the target resolves to a
  *   disallowed address.
  * @throws {DOMException} `TimeoutError` if no response headers arrive within
@@ -98,7 +93,7 @@ export async function guardedFetch(
   providerLabel: string,
   timeoutMs: number = GATEWAY_TIMEOUT_MS,
   buffersBody: boolean = false,
-): Promise<{ res: Response; dispatcher?: Agent }> {
+): Promise<{ res: Response }> {
   // A headers deadline, armed here rather than per adapter: the streaming paths
   // forwarded only the caller's signal, so a provider that completed the TCP handshake
   // and then sent nothing held the request, its budget reservation and its rate-limit
@@ -136,7 +131,7 @@ export async function guardedFetch(
   }
   let dispatcher: Agent;
   try {
-    ({ dispatcher } = await createSsrfSafeDispatcher(url));
+    dispatcher = await pooledSsrfSafeDispatcher(url);
   } catch (err) {
     clearTimeout(timer);
     if (err instanceof SsrfError) {
@@ -163,12 +158,7 @@ export async function guardedFetch(
     );
     // This is the path that most needs the cap: `usesCustomBaseUrl` means the
     // destination came from the team, the same as a tool executor's URL.
-    return { res: buffersBody ? capResponseBody(res, providerLabel) : res, dispatcher };
-  } catch (err) {
-    // The dispatcher was created but the connection attempt itself failed — close it here
-    // so it never leaks, since the caller has no reference to it once we throw.
-    await dispatcher.close();
-    throw err;
+    return { res: buffersBody ? capResponseBody(res, providerLabel) : res };
   } finally {
     clearTimeout(timer);
   }

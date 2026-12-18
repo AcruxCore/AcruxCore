@@ -243,7 +243,7 @@ export async function listProviderModels(provider: ProviderKind, creds: Provider
   if (provider === 'jina' || provider === 'cohere') return [];
   const label = LABELS[provider];
   const target = targetFor(provider, creds);
-  const { res, dispatcher } = await guardedFetch(
+  const { res } = await guardedFetch(
     target.url,
     { method: 'GET', headers: { Accept: 'application/json', ...target.headers } },
     target.usesCustomBaseUrl,
@@ -251,27 +251,23 @@ export async function listProviderModels(provider: ProviderKind, creds: Provider
     LIST_TIMEOUT_MS,
     true,
   );
-  try {
-    const text = await res.text();
-    if (!res.ok) {
-      throw new ProviderError(
-        `${label} refused the model list (HTTP ${res.status}): ${text.slice(0, 200)}`,
-        res.status,
-        'PROVIDER_ERROR',
-        false,
-      );
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      throw new ProviderError(`${label} returned a model list that is not JSON`, 502, 'BAD_RESPONSE', false);
-    }
-    // First entry wins on a duplicate id, then sorted for a stable dropdown.
-    const unique = new Map<string, ListedModel>();
-    for (const m of target.extract(body)) if (!unique.has(m.id)) unique.set(m.id, m);
-    return [...unique.values()].sort((a, b) => a.id.localeCompare(b.id));
-  } finally {
-    await dispatcher?.close();
+  const text = await res.text();
+  if (!res.ok) {
+    throw new ProviderError(
+      `${label} refused the model list (HTTP ${res.status}): ${text.slice(0, 200)}`,
+      res.status,
+      'PROVIDER_ERROR',
+      false,
+    );
   }
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new ProviderError(`${label} returned a model list that is not JSON`, 502, 'BAD_RESPONSE', false);
+  }
+  // First entry wins on a duplicate id, then sorted for a stable dropdown.
+  const unique = new Map<string, ListedModel>();
+  for (const m of target.extract(body)) if (!unique.has(m.id)) unique.set(m.id, m);
+  return [...unique.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
