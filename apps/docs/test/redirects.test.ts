@@ -51,6 +51,12 @@ describe('blogTargetFromDocsHost', () => {
     const entry = BLOG_REDIRECTS.find((e) => e.from === '/blog/acruxcore-hands-on-walkthrough');
     assert.equal(entry?.to, 'https://docs.acruxcore.com/docs/getting-started/dashboard-tour');
   });
+
+  it('sends the retired three-way post to Langfuse vs LangSmith', () => {
+    const entry = BLOG_REDIRECTS.find((e) => e.from === '/blog/acruxcore-vs-langfuse-vs-langsmith');
+    assert.equal(entry?.to, '/blog/langfuse-vs-langsmith');
+    assert.equal(blogTargetFromDocsHost(entry?.to ?? ''), 'https://acruxcore.com/blog/langfuse-vs-langsmith');
+  });
 });
 
 describe('old blog rules', () => {

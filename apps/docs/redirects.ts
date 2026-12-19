@@ -71,6 +71,9 @@ export const REDIRECTS: readonly RedirectEntry[] = [
     from: '/blog/acruxcore-hands-on-walkthrough',
     to: `${DOCS_ORIGIN}/docs/getting-started/dashboard-tour`,
   },
+  // A three-way post that competed with Langfuse vs LangSmith for the same
+  // query. Its AcruxCore section moved into that post.
+  { from: '/blog/acruxcore-vs-langfuse-vs-langsmith', to: '/blog/langfuse-vs-langsmith' },
   // Tags removed from blog/tags.yml as thin pages. Search Console still
   // showed them in results, so each points at the page that now holds
   // its intent: a competitor tag goes to that competitor's comparison
