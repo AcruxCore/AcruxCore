@@ -1,9 +1,10 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MarketingShell, ContentHeader } from '../MarketingShell';
 import { cssToStyle, Eyebrow, Ic, BLOG_URL, GITHUB_URL, ExternalArrow } from '../marketing-chrome';
 import { ACRUX_CORE, PLATFORMS_BY_COMMUNITY, type Comparison } from '../comparisons';
-import { COMPETITOR_COUNT, HANDS_ON_PLATFORM_COUNT, PLATFORM_COUNT, countWord } from '../platform-counts';
+import { HANDS_ON_PLATFORM_COUNT, PLATFORM_COUNT, countWord } from '../platform-counts';
+import { NeedPicker, matchingPlatforms, type PlatformSlug } from '../llmops-needs';
 
 /**
  * `/best-open-source-llmops-platforms` — a category page answering the query
@@ -30,6 +31,8 @@ import { COMPETITOR_COUNT, HANDS_ON_PLATFORM_COUNT, PLATFORM_COUNT, countWord } 
  * @returns The rendered category page.
  */
 export function BestLlmOpsPlatformsPage(): ReactNode {
+  const [selected, setSelected] = useState<string[]>([]);
+  const matches = matchingPlatforms(selected);
   return (
     <MarketingShell>
       <ContentHeader
@@ -47,32 +50,25 @@ export function BestLlmOpsPlatformsPage(): ReactNode {
         <h2 style={cssToStyle('font-size:17px;font-weight:650;letter-spacing:-.01em;margin:0 0 10px;')}>
           The short answer
         </h2>
-        <p className="acx-prose" style={cssToStyle('margin:0 0 12px;')}>
-          Every platform here is an LLM gateway, an observability tool, or both. A gateway sits{' '}
-          <strong>in the request path</strong>, so it can route, cache, and cap spending before a
-          call reaches the provider. An observability tool{' '}
-          <strong>records the calls your own client already makes</strong>, so you can trace and
-          evaluate them afterwards. AcruxCore, MLflow, and Helicone are both. Langfuse, Phoenix,
-          Opik, and Laminar only observe. Agenta can call the model for a stored prompt, but it
-          does not cap spending or cache a response.
+        <p className="acx-prose" style={cssToStyle('margin:0 0 10px;')}>
+          No single platform is best. Pick the one that matches what you need most:
         </p>
+        <ul className="acx-prose" style={cssToStyle('margin:0 0 14px;padding-left:20px;')}>
+          {PLATFORMS_BY_COMMUNITY.map((platform) => (
+            <li key={platform.slug} style={cssToStyle('margin:0 0 6px;')}>
+              <strong>{platform.name}</strong>: {PICK_IF[platform.slug]}
+            </li>
+          ))}
+          <li>
+            <strong>{ACRUX_CORE.name}</strong>: {PICK_IF.acruxcore}
+          </li>
+        </ul>
         <p className="acx-prose" style={cssToStyle('margin:0;')}>
-          AcruxCore is the only platform in this comparison where you{' '}
-          <strong>define the tools a model can call, version them, and let the gateway run them</strong>.
-          Each tool has its own version history, so you can add, change, or roll back a tool
-          without deploying application code. AcruxCore is also the only platform here whose{' '}
-          <strong>audit trail needs no paid plan</strong>. Hosted or self-hosted, every change
-          anyone makes is recorded with their name. Every platform here has an MCP server, and
-          AcruxCore&rsquo;s is the only one that{' '}
-          <strong>runs a stored, versioned prompt through a gateway</strong>.{' '}
-          <strong>Langfuse</strong> has the
-          largest community and an organization layer above projects. <strong>MLflow</strong>{' '}
-          has a prompt registry, tracing, and a gateway, and many teams already run it for
-          classic ML. <strong>Opik</strong> is built around datasets, experiments, and online
-          scoring rules. <strong>Laminar</strong> traces agent runs, with SQL over spans and
-          three workspace roles. <strong>Agenta</strong> has 11 built-in evaluator types plus five regex presets,
-          annotation queues, and an agent builder. AcruxCore has the smallest community here, a single team layer with
-          no organization above it, and one role per member.
+          A gateway sits in the request path, so it can route, cache, and cap spending before a
+          call reaches the provider. An observability tool records the calls your client already
+          makes. AcruxCore, MLflow, and Helicone are both. Langfuse, Phoenix, Opik, and Laminar
+          observe, and Langfuse and Opik each have a gateway in beta.{' '}
+          <a href="#platforms">Filter the platforms by what you need</a>.
         </p>
       </section>
 
@@ -83,7 +79,7 @@ export function BestLlmOpsPlatformsPage(): ReactNode {
             'font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.02em;font-weight:700;margin:12px 0 16px;',
           )}
         >
-          How to choose: eight questions
+          How to choose: {countWord(DECISION_POINTS.length)} questions
         </h2>
         <div className="acx-prose">
           {DECISION_POINTS.map((point) => (
@@ -91,16 +87,31 @@ export function BestLlmOpsPlatformsPage(): ReactNode {
               key={point.question}
               style={cssToStyle('padding:16px 0;border-bottom:1px solid var(--line-soft);')}
             >
-              <h3 style={cssToStyle('font-size:15.5px;font-weight:650;margin:0 0 8px;line-height:1.4;')}>
+              <h3 style={cssToStyle('font-size:15.5px;font-weight:650;margin:0 0 6px;line-height:1.4;')}>
                 {point.question}
               </h3>
-              <p style={cssToStyle('margin:0;')}>{point.answer}</p>
+              <p style={cssToStyle('margin:0 0 8px;')}>{point.verdict}</p>
+              <details>
+                <summary style={cssToStyle('cursor:pointer;font-size:13.5px;color:var(--accent);font-weight:550;')}>
+                  How each platform handles it
+                </summary>
+                <div style={cssToStyle('margin:10px 0 0;color:var(--muted);')}>
+                  {point.intro ? <p style={cssToStyle('margin:0 0 8px;')}>{point.intro}</p> : null}
+                  <ul style={cssToStyle('margin:0;padding-left:20px;')}>
+                    {point.byPlatform.map(([platforms, finding]) => (
+                      <li key={platforms} style={cssToStyle('margin:0 0 6px;')}>
+                        <strong style={cssToStyle('color:var(--fg, inherit);')}>{platforms}:</strong> {finding}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </details>
             </div>
           ))}
         </div>
       </section>
 
-      <section style={cssToStyle('margin:0 0 clamp(36px,5vw,56px);')}>
+      <section id="platforms" style={cssToStyle('margin:0 0 clamp(36px,5vw,56px);scroll-margin-top:80px;')}>
         <Eyebrow>The platforms</Eyebrow>
         <h2
           style={cssToStyle(
@@ -109,17 +120,32 @@ export function BestLlmOpsPlatformsPage(): ReactNode {
         >
           {countWord(PLATFORM_COUNT, { capitalize: true })} LLMOps platforms compared
         </h2>
-        <p className="acx-prose" style={cssToStyle('margin:0 0 24px;color:var(--muted);')}>
+        <p className="acx-prose" style={cssToStyle('margin:0 0 20px;color:var(--muted);')}>
           Competitors are listed by community size, with AcruxCore last. The order is not a
           ranking. Each card shows the date we checked it. The comparison matrix links every claim
           to the platform&rsquo;s own documentation.
         </p>
 
+        <NeedPicker
+          platforms={PICKER_PLATFORMS}
+          selected={selected}
+          onToggle={(id) => {
+            const on = !selected.includes(id);
+            setSelected(on ? [...selected, id] : selected.filter((s) => s !== id));
+            window.gtag?.('event', 'llmops_need_toggle', { need: id, on });
+          }}
+          onClear={() => setSelected([])}
+        />
+
         {PLATFORMS_BY_COMMUNITY.map((platform) => (
-          <PlatformCard key={platform.slug} platform={platform} />
+          <Dimmable key={platform.slug} dimmed={!!matches && !matches.has(platform.slug)}>
+            <PlatformCard platform={platform} />
+          </Dimmable>
         ))}
 
-        <AcruxCoreCard />
+        <Dimmable dimmed={!!matches && !matches.has('acruxcore')}>
+          <AcruxCoreCard />
+        </Dimmable>
       </section>
 
       <section style={cssToStyle('margin:0 0 clamp(36px,5vw,56px);')}>
@@ -194,49 +220,146 @@ export function BestLlmOpsPlatformsPage(): ReactNode {
   );
 }
 
-/** The distinctions that decide the answer, rather than the ones that fill a feature table. */
-export const DECISION_POINTS: { question: string; answer: string }[] = [
-  {
-    question: 'Do you need an LLM gateway, observability, or both?',
-    answer:
-      'An LLM gateway controls requests before they reach a provider. An observability tool records traces so you can inspect what happened. AcruxCore, MLflow’s gateway, and Helicone sit in the request path and act as a proxy. There they can route a call, cache it, check a budget, and hold the provider key. Langfuse and Opik record traces beside your calls, and each also offers a gateway in beta. Langfuse’s beta covers 10 providers, with budgets and guardrails but no fallbacks yet, and Opik’s is for development and testing. Phoenix and Laminar collect traces without sitting in the request path, so they add no proxy. Agenta calls the model for a stored prompt through its invoke endpoint, but that endpoint has no budget check or cache.',
-  },
-  {
-    question: 'Can you add and version the tools a model calls without deploying code?',
-    answer:
-      'In AcruxCore you define a tool once, keep every version of it, and the gateway runs it when the model calls it. So the tool the model sees and the code that ran are always the same version. You can add a tool, change it, or roll it back without deploying application code. No other platform in this comparison keeps versions of a tool and also runs it. Langfuse saves a tool schema in its playground, but does not version it or run it. Laminar stores tool schemas inside playground entries. Agenta runs third-party actions from Composio, but you cannot add your own tool to its catalog. Phoenix, Opik, and Helicone have no tool catalog. MLflow catalogs whole MCP servers rather than individual tools. In the MLflow workflow we tested, a single tool had no version history, and nothing ran the call.',
-  },
-  {
-    question: 'What can an AI assistant do with your prompts over MCP?',
-    answer:
-      'Every platform here has an MCP server. Agenta’s only searches Agenta’s documentation, and an assistant such as Claude Code can read traces through each of the others. AcruxCore’s server can commit a prompt version, promote it, run it through AcruxCore’s gateway, and read the resulting trace. No other MCP server in this comparison runs a stored prompt through a gateway. Langfuse and Phoenix can create prompts and point a label or tag at a new version, and Opik can save a prompt version. Helicone’s server sends chat messages that you write through Helicone’s gateway, but it cannot send a stored prompt. MLflow’s and Laminar’s servers have no prompt tools. Langfuse’s server also has tools for datasets, scores, annotation queues, and dashboards. Phoenix’s hosted server can call every endpoint of the Phoenix REST API, and it also has SQL analytics and GraphQL tools.',
-  },
+/**
+ * The distinctions that decide the answer, rather than the ones that fill a feature table.
+ *
+ * `verdict` is the one-line answer a reader sees first; `byPlatform` is the full,
+ * platform-by-platform version, kept in the page inside a `<details>` block so it
+ * is still in the prerendered HTML. Questions any buyer asks come first; the two
+ * only AcruxCore answers "yes" to come last. Whether you need a gateway at all is
+ * in the short answer above, not here.
+ */
+/**
+ * One decision question. `byPlatform` groups platforms that answer it the same
+ * way, one `[platforms, finding]` pair per distinct answer, so the full detail
+ * reads as a short list instead of one paragraph naming all eight.
+ */
+export interface DecisionPoint {
+  question: string;
+  verdict: string;
+  intro?: string;
+  byPlatform: [platforms: string, finding: string][];
+}
+
+export const DECISION_POINTS: DecisionPoint[] = [
   {
     question: 'Can you update prompts without deploying code?',
-    answer:
-      'Every platform here except Laminar has a prompt registry, so you can change a prompt without redeploying code. The registries differ in templating. AcruxCore, MLflow, and Agenta support Jinja2 conditionals and loops, so a prompt can branch on its inputs. Langfuse, Opik, and Helicone substitute variables only, and any branching logic stays in your application code. Phoenix uses Mustache, which has sections but no Jinja-style if/for syntax. Laminar’s playground had no prompt versions, aliases, or variables.',
-  },
-  {
-    question: 'What team structure and permissions do you need?',
-    answer:
-      'AcruxCore has members, invites, and roles inside a single team, with nothing above it, and one role per member. In the self-hosted versions we tested, Langfuse and Laminar had an organization or workspace layer above projects. Laminar had three workspace roles. Agenta had organizations, workspaces, and projects, with six roles. Phoenix, Opik, and MLflow had no team, member, or invite management on our installs, where login was off. Per their docs, Phoenix has three roles once authentication is on, and MLflow has opt-in roles and Workspaces. Helicone had one organization tier with owner, admin and member roles, set in its members list.',
-  },
-  {
-    question: 'Can you see who changed what and when, and does it cost extra?',
-    answer:
-      `Yes, in AcruxCore, and it costs nothing extra. Every prompt and every tool keeps its own change history. Owners and admins also see one audit trail for the whole team in the dashboard. That trail records 39 event types across eight areas: prompts, tools, members and invites, API keys, gateway credentials and budgets, secrets, evaluations, and trace settings. You can filter the trail by area, by one event type, or by person. Entries stay in the trail after the person who made them leaves the team, so you can still filter by that person. The trail is on by default, whether hosted or self-hosted, with nothing to pay and nothing to switch on. Of the other ${countWord(COMPETITOR_COUNT)} platforms, Langfuse and Agenta are the only ones where we found an audit log. Both put it on their Enterprise plan, even if you self-host. For Phoenix, Opik, Helicone, MLflow and Laminar we found no activity audit option in the platform.`,
+    verdict:
+      'Every platform except Laminar can. For if/for logic inside the prompt itself, pick AcruxCore, MLflow, or Agenta.',
+    intro: 'Every platform here except Laminar has a prompt registry, so you can change a prompt without redeploying code. The registries differ in templating.',
+    byPlatform: [
+      ['AcruxCore, MLflow, Agenta', 'Jinja2 conditionals and loops, so a prompt can branch on its inputs.'],
+      ['Langfuse, Opik, Helicone', 'Variables only. Any branching logic stays in your application code.'],
+      ['Phoenix', 'Mustache, which has sections but no Jinja-style if/for syntax.'],
+      ['Laminar', 'No prompt registry. Its playground had no prompt versions, aliases, or variables.'],
+    ],
   },
   {
     question: 'How do you turn feedback into better prompts?',
-    answer:
-      'AcruxCore labels end-user feedback and developer notes separately, and both can be added to a dataset of test cases. Experiments run those cases against different prompt versions and models so you can compare the results. Automated rules score live traffic as it arrives. The optimizer uses a large language model to propose rewrites and tests them on the same cases as your production prompt. You can edit the prompt that instructs the optimizer, so the rewrites follow your own rules for a good prompt. Promoting a better rewrite creates a numbered version and moves the alias, so your app picks it up without a deployment. Opik and MLflow also have optimizers, with more algorithms than AcruxCore. Both run from the SDK only and cannot be started from the UI. Langfuse, Phoenix, Helicone, and Agenta have no optimizer in the product, and Laminar has no stored prompt to optimize.',
+    verdict:
+      'AcruxCore runs its optimizer from the UI. Opik and MLflow have more optimizer algorithms, run from the SDK only.',
+    byPlatform: [
+      ['AcruxCore', 'End-user feedback and developer notes are labelled separately, and both can be added to a dataset of test cases. Experiments run those cases against different prompt versions and models. Automated rules score live traffic as it arrives. The optimizer proposes rewrites and tests them on the same cases as your production prompt. You can edit the prompt that instructs the optimizer. Promoting a rewrite creates a numbered version and moves the alias, so your app picks it up without a deployment.'],
+      ['Opik, MLflow', 'Optimizers with more algorithms than AcruxCore. Both run from the SDK only and cannot be started from the UI.'],
+      ['Langfuse, Phoenix, Helicone, Agenta', 'No optimizer in the product.'],
+      ['Laminar', 'No stored prompt to optimize.'],
+    ],
+  },
+  {
+    question: 'What team structure and permissions do you need?',
+    verdict:
+      'For an organization above projects, pick Langfuse, Laminar, or Agenta. AcruxCore has one flat team with one role per member.',
+    intro: 'In the self-hosted versions we tested:',
+    byPlatform: [
+      ['AcruxCore', 'Members, invites, and roles inside a single team, with nothing above it, and one role per member.'],
+      ['Langfuse', 'An organization layer above projects.'],
+      ['Laminar', 'A workspace layer above projects, with three workspace roles.'],
+      ['Agenta', 'Organizations, workspaces, and projects, with six roles.'],
+      ['Helicone', 'One organization tier with owner, admin, and member roles, set in its members list.'],
+      ['Phoenix', 'No team, member, or invite management on our install, where login was off. Per its docs, it has three roles once authentication is on.'],
+      ['MLflow', 'No team, member, or invite management on our install, where login was off. Per its docs, it has opt-in roles and Workspaces.'],
+      ['Opik', 'No team, member, or invite management on our install, where login was off.'],
+    ],
+  },
+  {
+    question: 'Can you see who changed what and when, and does it cost extra?',
+    verdict:
+      'AcruxCore has an audit log with nothing to pay. Langfuse and Agenta have one on their Enterprise plan. We found none in the other five.',
+    byPlatform: [
+      ['AcruxCore', 'On by default, hosted or self-hosted, with nothing to pay and nothing to switch on. Every prompt and every tool keeps its own change history. Owners and admins also see one audit trail for the whole team. It records 39 event types across eight areas: prompts, tools, members and invites, API keys, gateway credentials and budgets, secrets, evaluations, and trace settings. You can filter it by area, by event type, or by person, including people who have left the team.'],
+      ['Langfuse, Agenta', 'An audit log on the Enterprise plan, even if you self-host.'],
+      ['Phoenix, Opik, Helicone, MLflow, Laminar', 'We found no activity audit option in the platform.'],
+    ],
   },
   {
     question: 'What does the license include?',
-    answer:
-      'Opik, Helicone, MLflow, Laminar, and AcruxCore are Apache 2.0, with no folder under a separate paid license. Langfuse and Agenta have an MIT-licensed core and one folder under a separate license. Both put their audit log on the Enterprise plan, even if you self-host. Phoenix uses Elastic License 2.0, which is source-available rather than OSI-approved open source.',
+    verdict:
+      'Opik, Helicone, MLflow, Laminar, and AcruxCore are Apache 2.0 throughout. Langfuse and Agenta keep one folder under a paid license. Phoenix is Elastic 2.0.',
+    byPlatform: [
+      ['Opik, Helicone, MLflow, Laminar, AcruxCore', 'Apache 2.0, with no folder under a separate paid license.'],
+      ['Langfuse, Agenta', 'An MIT-licensed core and one folder under a separate license. Both put their audit log on the Enterprise plan, even if you self-host.'],
+      ['Phoenix', 'Elastic License 2.0, which is source-available rather than OSI-approved open source.'],
+    ],
+  },
+  {
+    question: 'Can you add and version the tools a model calls without deploying code?',
+    verdict:
+      'Only AcruxCore versions a tool and runs it in its gateway. The others either store a schema that nothing runs or have no tool catalog.',
+    byPlatform: [
+      ['AcruxCore', 'You define a tool once, keep every version of it, and the gateway runs it when the model calls it. The tool the model sees and the code that ran are always the same version. You can add a tool, change it, or roll it back without deploying application code.'],
+      ['Langfuse', 'Saves a tool schema in its playground, but does not version it or run it.'],
+      ['Laminar', 'Stores tool schemas inside playground entries.'],
+      ['Agenta', 'Runs third-party actions from Composio, but you cannot add your own tool to its catalog.'],
+      ['MLflow', 'Catalogs whole MCP servers rather than individual tools. In the MLflow workflow we tested, a single tool had no version history, and nothing ran the call.'],
+      ['Phoenix, Opik, Helicone', 'No tool catalog.'],
+    ],
+  },
+  {
+    question: 'What can an AI assistant do with your prompts over MCP?',
+    verdict:
+      'To run a stored prompt from an assistant, pick AcruxCore. Langfuse, Phoenix, and Opik can create prompt versions over MCP.',
+    intro: 'Every platform here has an MCP server. Through every one except Agenta’s, an assistant such as Claude Code can read traces.',
+    byPlatform: [
+      ['AcruxCore', 'Commits a prompt version, promotes it, runs it through AcruxCore’s gateway, and reads the resulting trace. No other MCP server here runs a stored prompt through a gateway.'],
+      ['Langfuse', 'Creates prompts and points a label at a new version. It also has tools for datasets, scores, annotation queues, and dashboards.'],
+      ['Phoenix', 'Creates prompts and points a tag at a new version. Its hosted server can call every endpoint of the Phoenix REST API, and has SQL analytics and GraphQL tools.'],
+      ['Opik', 'Saves a prompt version.'],
+      ['Helicone', 'Sends chat messages that you write through Helicone’s gateway, but cannot send a stored prompt.'],
+      ['MLflow, Laminar', 'No prompt tools.'],
+      ['Agenta', 'Only searches Agenta’s documentation.'],
+    ],
   },
 ];
+
+/**
+ * One line per platform for the short answer: when to pick it. Each restates the
+ * platform's `bestFor` in `comparisons.tsx`, shortened, never a new claim.
+ */
+const PICK_IF: Record<PlatformSlug, string> = {
+  langfuse: 'the largest community here, and an organization layer above projects.',
+  phoenix: 'tracing and evaluation from a notebook on one machine, with no account to create.',
+  opik: 'evaluation with datasets, experiments, and online scoring rules.',
+  helicone: 'a request-path gateway with per-user rate limits and alerts, or one bill for 100+ providers.',
+  mlflow: 'a prompt registry, tracing, and a gateway in the MLflow you may already run for classic ML.',
+  laminar: 'tracing agent runs, with SQL over spans.',
+  agenta: 'evaluation with people in the loop: 11 built-in evaluator types and annotation queues.',
+  acruxcore:
+    'tools you version and its gateway runs, and an audit log with no paid plan. It has the smallest community and one team with no organization above it.',
+};
+
+/** Every platform, in the order the cards show them, for the picker's status line. */
+const PICKER_PLATFORMS: { slug: PlatformSlug; name: string }[] = [
+  ...PLATFORMS_BY_COMMUNITY.map((p) => ({ slug: p.slug, name: p.name })),
+  { slug: 'acruxcore', name: ACRUX_CORE.name },
+];
+
+/**
+ * Fades a card that does not match the selected needs. The card stays in the
+ * page and in the accessibility tree; only its emphasis changes.
+ */
+function Dimmable({ dimmed, children }: { dimmed: boolean; children: ReactNode }): ReactNode {
+  return <div style={cssToStyle(`opacity:${dimmed ? 0.35 : 1};transition:opacity .2s;`)}>{children}</div>;
+}
 
 /**
  * Which of the five facts a card row is, which decides its icon and colour.

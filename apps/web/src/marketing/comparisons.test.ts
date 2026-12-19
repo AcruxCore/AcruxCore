@@ -127,7 +127,7 @@ describe('platform list structured data', () => {
 describe('best-open-source-llmops-platforms decision points', () => {
   it('keeps every sentence under 230 characters', () => {
     for (const point of DECISION_POINTS) {
-      for (const sentence of point.answer.split(/(?<=[.!?])\s+/)) {
+      for (const sentence of [point.verdict, point.intro ?? '', ...point.byPlatform.map(([, f]) => f)].join(' ').split(/(?<=[.!?])\s+/)) {
         expect(sentence.length, `too long in "${point.question}": ${sentence}`).toBeLessThan(230);
       }
     }
@@ -140,7 +140,8 @@ describe('best-open-source-llmops-platforms decision points', () => {
     const audit = DECISION_POINTS.find((point) => /audit|who changed/i.test(point.question));
     expect(audit, 'no decision point asks about the audit trail').toBeDefined();
     expect(audit!.question).toMatch(/who changed what/i);
-    expect(audit!.answer).toMatch(/nothing to pay/);
-    expect(audit!.answer).toMatch(/Enterprise|top paid plan/);
+    const detail = audit!.byPlatform.map(([, finding]) => finding).join(' ');
+    expect(detail).toMatch(/nothing to pay/);
+    expect(detail).toMatch(/Enterprise|top paid plan/);
   });
 });
